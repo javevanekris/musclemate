@@ -1,0 +1,413 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import {
+  clearAllData, loadDemoData, memoryStorage, setStorage, useNutrition, useSettings,
+} from '@/data';
+import type { Dish, Food } from '@/domain/types';
+import type { KitchenScaleService } from '@/services/kitchenScale/types';
+import { setKitchenScale } from '@/services/kitchenScale';
+
+// Donderdag 3 december 2026, 17:00: de dag van de ontwerpen en de demodata.
+const NOW = new Date(2026, 11, 3, 17);
+
+// De eerste test laadt de hele routeboom; met een koude cache duurt dat langer dan 5 s.
+jest.setTimeout(30000);
+
+let fetchMock: jest.Mock;
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW });
+  setStorage(memoryStorage());
+  clearAllData();
+  fetchMock = jest.fn();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+const open = (url: string) => renderRouter('./app', { initialUrl: url });
+const noNaN = () => expect(JSON.stringify(screen.toJSON())).not.toContain('NaN');
+const tick = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+const reply = (body: unknown, status = 200) =>
+  Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) } as Response);
+
+const kwark: Food = {
+  id: 'kwark', name: 'Kwark mager', kcal100: 59, protein100: 10.4, carbs100: 3.6, fat100: 0.3, portionG: 250, source: 'eigen',
+};
+const havermout: Food = {
+  id: 'havermout', name: 'Havermout', kcal100: 370, protein100: 13, carbs100: 60, fat100: 7, portionG: 60, source: 'eigen',
+};
+const bowl: Dish = {
+  id: 'bowl', name: 'Kwark met muesli', favorite: true,
+  ingredients: [{ food: kwark, grams: 250 }, { food: havermout, grams: 40 }],
+};
+
+const urls = ['/voeding', '/voeding/week', '/voeding/toevoegen', '/voeding/scan', '/voeding/gerecht/nieuw'];
+
+describe('lege stores', () => {
+  it.each(urls)('%s rendert zonder NaN', async (url) => {
+    await open(url);
+    expect(screen).toHavePathname(url);
+    noNaN();
+  });
+
+  it('Dag toont "Nog niets gegeten vandaag" en het hele dagdoel als restant', async () => {
+    await open('/voeding');
+    expect(screen.getByText('Nog niets gegeten vandaag')).toBeTruthy();
+    expect(screen.getByText('2.400')).toBeTruthy();
+    expect(screen.getByText('0 gegeten van 2.400')).toBeTruthy();
+    expect(screen.getByText('Donderdag 3 december')).toBeTruthy();
+  });
+
+  it('Week toont een hint zonder gemiddelde', async () => {
+    await open('/voeding/week');
+    expect(screen.getByText('Nog geen volledige dagen')).toBeTruthy();
+  });
+
+  it('Toevoegen toont "Handmatig invoeren" en een hint onder Recent', async () => {
+    await open('/voeding/toevoegen');
+    expect(screen.getByText('Handmatig invoeren')).toBeTruthy();
+    expect(screen.getByText('Nog niets recent')).toBeTruthy();
+  });
+
+  it('een onbekend gerecht toont "Gerecht niet gevonden"', async () => {
+    await open('/voeding/gerecht/bestaat-niet');
+    expect(screen.getByText('Gerecht niet gevonden')).toBeTruthy();
+  });
+
+  it('Favorieten en Eigen gerechten tonen een lege staat', async () => {
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Favorieten'));
+    expect(screen.getByText('Nog geen favorieten')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Eigen gerechten'));
+    expect(screen.getByText('Nog geen gerechten')).toBeTruthy();
+    noNaN();
+  });
+});
+
+describe('met demodata', () => {
+  beforeEach(() => loadDemoData(NOW));
+
+  it.each(urls)('%s rendert zonder NaN', async (url) => {
+    await open(url);
+    expect(screen).toHavePathname(url);
+    noNaN();
+  });
+
+  it('Dag toont het restant, de macro\'s en de maaltijden van de ontwerpen', async () => {
+    await open('/voeding');
+    expect(screen.getByText('760')).toBeTruthy();
+    expect(screen.getByText('kcal over')).toBeTruthy();
+    expect(screen.getByText('1.640 gegeten van 2.400')).toBeTruthy();
+    expect(screen.getByText('Havermout met banaan')).toBeTruthy();
+    expect(screen.getByText('07:30')).toBeTruthy();
+    expect(screen.getByText('112')).toBeTruthy();
+    expect(screen.getByText('/ 160 g')).toBeTruthy();
+    expect(screen.getByLabelText('Vijf eetmomenten vullen samen 68 procent van het dagdoel')).toBeTruthy();
+  });
+
+  it('boven het doel staat er "kcal te veel"', async () => {
+    useSettings.getState().update({ goalKcal: 1500 });
+    await open('/voeding');
+    expect(screen.getByText('140')).toBeTruthy();
+    expect(screen.getByText('kcal te veel')).toBeTruthy();
+  });
+
+  it('een maaltijd kan verwijderd worden', async () => {
+    await open('/voeding');
+    await fireEvent.press(screen.getByText('Appel'));
+    await fireEvent.press(screen.getByText('Verwijderen'));
+    expect(useNutrition.getState().entries.some((e) => e.name === 'Appel')).toBe(false);
+    expect(screen.queryByText('Appel')).toBeNull();
+    expect(screen.getByText('855')).toBeTruthy();
+  });
+
+  it('Week toont het gemiddelde over de volledige dagen en de tabel', async () => {
+    await open('/voeding/week');
+    expect(screen.getByText('2.347')).toBeTruthy();
+    expect(screen.getByText('kcal per dag')).toBeTruthy();
+    expect(screen.getByText('Gemiddeld over maandag tot woensdag, doel 2.400')).toBeTruthy();
+    expect(screen.getByText('Week 49')).toBeTruthy();
+    expect(screen.getByText('2.310')).toBeTruthy();
+    expect(screen.getByText('2.480')).toBeTruthy();
+    expect(screen.getAllByText('1.640').length).toBeGreaterThan(0);
+    expect(screen.getByText('tot nu toe')).toBeTruthy();
+    // De demodata verdeelt eiwit als 20 procent van de kcal (115, 124 en 112 g), niet zoals de ontwerpen.
+    expect(screen.getByText('115 g')).toBeTruthy();
+    expect(screen.getAllByText('112 g')).toHaveLength(2);
+    expect(screen.getByText('Gemiddeld eiwit')).toBeTruthy();
+    expect(screen.getByText('117 g')).toBeTruthy();
+  });
+
+  it('de link Week opent het weekscherm', async () => {
+    await open('/voeding');
+    await fireEvent.press(screen.getByText('Week'));
+    expect(screen).toHavePathname('/voeding/week');
+  });
+});
+
+describe('Toevoegen', () => {
+  it('een product uit Recent toevoegen met de portiestappen', async () => {
+    useNutrition.setState({ foods: [kwark, havermout] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByLabelText('Kwark mager toevoegen'));
+    expect(screen.getByLabelText('Gewicht in gram').props.value).toBe('250');
+    await fireEvent.press(screen.getByLabelText('50 gram meer'));
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    const entry = useNutrition.getState().entries[0];
+    expect(entry).toMatchObject({ name: 'Kwark mager', grams: 300, kcal: 177, foodId: 'kwark', date: '2026-12-03', time: '17:00' });
+    expect(screen).toHavePathname('/voeding');
+    expect(screen.queryByText('Nog niets gegeten vandaag')).toBeNull();
+  });
+
+  it('het gewicht kan getypt worden met een komma', async () => {
+    useNutrition.setState({ foods: [kwark] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByLabelText('Kwark mager toevoegen'));
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in gram'), '82,5');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().entries[0].grams).toBe(82.5);
+  });
+
+  it('handmatig invoeren: 82,5 in het gewichtsveld wordt 82.5 en het eten komt onder Recent', async () => {
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.changeText(screen.getByLabelText('Naam'), 'Pindakaas');
+    await fireEvent.changeText(screen.getByLabelText('Kcal per 100 g'), '600');
+    await fireEvent.changeText(screen.getByLabelText('Eiwit per 100 g'), '25,5');
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in gram'), '82,5');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    const { entries, foods } = useNutrition.getState();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].grams).toBe(82.5);
+    expect(entries[0].kcal).toBe(495);
+    expect(foods).toHaveLength(1);
+    expect(foods[0]).toMatchObject({ name: 'Pindakaas', source: 'eigen', kcal100: 600, protein100: 25.5 });
+    expect(entries[0].foodId).toBe(foods[0].id);
+    expect(screen).toHavePathname('/voeding');
+  });
+
+  it('handmatig invoeren zonder naam of kcal geeft een melding en bewaart niets', async () => {
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(screen.getByText('Vul een naam in')).toBeTruthy();
+    expect(useNutrition.getState().entries).toHaveLength(0);
+    await fireEvent.changeText(screen.getByLabelText('Naam'), 'Water');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(screen.getByText('Vul de kcal per 100 g in')).toBeTruthy();
+    expect(useNutrition.getState().foods).toHaveLength(0);
+  });
+
+  it('zoeken wacht 400 ms en begint pas bij 3 tekens', async () => {
+    fetchMock.mockReturnValue(
+      reply({ products: [{ code: '8710398500434', product_name: 'Magere kwark', nutriments: { 'energy-kcal_100g': 59 } }] }),
+    );
+    await open('/voeding/toevoegen');
+    await fireEvent.changeText(screen.getByLabelText('Zoek product of gerecht'), 'kw');
+    await tick(1000);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText('Zoek product of gerecht'), 'kwark');
+    await tick(399);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await tick(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('search_terms=kwark&');
+    expect(await screen.findByText('Magere kwark, 100 g')).toBeTruthy();
+    // Toevoegen bewaart het product ook als Food, zodat het onder Recent staat.
+    await fireEvent.press(screen.getByLabelText('Magere kwark toevoegen'));
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().foods[0]).toMatchObject({ name: 'Magere kwark', source: 'openfoodfacts', barcode: '8710398500434' });
+    expect(useNutrition.getState().entries[0].kcal).toBe(59);
+  });
+
+  it('een zoekfout toont de melding en de handmatige invoer blijft', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await open('/voeding/toevoegen');
+    await fireEvent.changeText(screen.getByLabelText('Zoek product of gerecht'), 'kwark');
+    await tick(400);
+    expect(await screen.findByText('Geen verbinding met Open Food Facts')).toBeTruthy();
+    expect(screen.getByText('Handmatig invoeren')).toBeTruthy();
+  });
+
+  it('Eigen gerechten toont gerechten met een link naar de editor en voegt een portie toe', async () => {
+    useNutrition.setState({ dishes: [bowl] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Eigen gerechten'));
+    expect(screen.getByText('Nieuw gerecht')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Kwark met muesli toevoegen'));
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().entries[0]).toMatchObject({ name: 'Kwark met muesli', dishId: 'bowl', grams: 290, kcal: 296 });
+  });
+
+  it('Favorieten toont alleen favoriete gerechten', async () => {
+    useNutrition.setState({ dishes: [bowl, { ...bowl, id: 'ander', name: 'Soep', favorite: false }] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Favorieten'));
+    expect(screen.getByText('Kwark met muesli')).toBeTruthy();
+    expect(screen.queryByText('Soep')).toBeNull();
+  });
+});
+
+describe('Scan', () => {
+  it('zonder camera typ je de barcode in en kiest een portie', async () => {
+    fetchMock.mockReturnValue(
+      reply({
+        status: 1,
+        product: {
+          code: '8710398500434', product_name: 'Magere kwark', serving_quantity: 250,
+          nutriments: { 'energy-kcal_100g': 59, proteins_100g: 10.4, carbohydrates_100g: 3.6, fat_100g: 0.3 },
+        },
+      }),
+    );
+    await open('/voeding/scan');
+    await fireEvent.changeText(screen.getByLabelText('Barcode intypen'), '8710398500434');
+    await fireEvent.press(screen.getByText('Zoek barcode'));
+    expect(await screen.findByText('Magere kwark')).toBeTruthy();
+    expect(screen.getByText('Per 100 g: 59 kcal, 10,4 g eiwit, 3,6 g koolhydraten, 0,3 g vet')).toBeTruthy();
+    expect(screen.getByText('148')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().entries[0]).toMatchObject({ name: 'Magere kwark', grams: 250, kcal: 148 });
+    expect(useNutrition.getState().foods[0].barcode).toBe('8710398500434');
+    expect(screen).toHavePathname('/voeding');
+  });
+
+  it('een mislukte opzoeking toont de foutmelding en de handmatige invoer met de barcode', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    await open('/voeding/scan');
+    await fireEvent.changeText(screen.getByLabelText('Barcode intypen'), '8710398500434');
+    await fireEvent.press(screen.getByText('Zoek barcode'));
+    expect(await screen.findByText('Geen verbinding met Open Food Facts')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Naam'), 'Kwark');
+    await fireEvent.changeText(screen.getByLabelText('Kcal per 100 g'), '59');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().foods[0]).toMatchObject({ name: 'Kwark', source: 'eigen', barcode: '8710398500434' });
+  });
+
+  it('een onbekende barcode zegt dat het product niet gevonden is', async () => {
+    fetchMock.mockReturnValue(reply({ status: 0 }, 404));
+    await open('/voeding/scan');
+    await fireEvent.changeText(screen.getByLabelText('Barcode intypen'), '0000');
+    await fireEvent.press(screen.getByText('Zoek barcode'));
+    expect(await screen.findByText('Product niet gevonden')).toBeTruthy();
+    expect(screen.getByLabelText('Naam')).toBeTruthy();
+  });
+});
+
+describe('keukenweegschaal', () => {
+  const fakeScale = (grams: number, stable: boolean, find = true): KitchenScaleService => ({
+    scan: (onDevice) => {
+      if (find) onDevice({ id: 'k1', name: 'KN2432LB' });
+      return () => undefined;
+    },
+    watch: (_id, onWeight) => {
+      onWeight(grams, stable);
+      return () => undefined;
+    },
+  });
+
+  afterEach(() => setKitchenScale(null));
+
+  it('"Gebruik dit gewicht" zet de portie op 250 g', async () => {
+    setKitchenScale(fakeScale(250, true));
+    useNutrition.setState({ foods: [havermout] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByLabelText('Havermout toevoegen'));
+    expect(screen.getByLabelText('Gewicht in gram').props.value).toBe('60');
+    await fireEvent.press(screen.getByText('Weeg met keukenweegschaal'));
+    expect(screen.getByText('250 g')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Gebruik dit gewicht'));
+    expect(screen.getByLabelText('Gewicht in gram').props.value).toBe('250');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().entries[0]).toMatchObject({ grams: 250, kcal: 925 });
+  });
+
+  it('Tarra onthoudt de huidige waarde als nul', async () => {
+    let push: (g: number, s: boolean) => void = () => undefined;
+    setKitchenScale({
+      scan: (cb) => {
+        cb({ id: 'k1', name: 'KN2432LB' });
+        return () => undefined;
+      },
+      watch: (_id, onWeight) => {
+        push = onWeight;
+        onWeight(120, true);
+        return () => undefined;
+      },
+    });
+    useNutrition.setState({ foods: [havermout] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByLabelText('Havermout toevoegen'));
+    await fireEvent.press(screen.getByText('Weeg met keukenweegschaal'));
+    await fireEvent.press(screen.getByText('Tarra'));
+    expect(screen.getByText('0 g')).toBeTruthy();
+    await act(() => push(195, true));
+    expect(screen.getByText('75 g')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Gebruik dit gewicht'));
+    expect(screen.getByLabelText('Gewicht in gram').props.value).toBe('75');
+  });
+
+  it('zonder weegschaal meldt het na 15 s "Geen keukenweegschaal gevonden" en blijft handmatig mogelijk', async () => {
+    setKitchenScale(fakeScale(0, false, false));
+    useNutrition.setState({ foods: [havermout] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByLabelText('Havermout toevoegen'));
+    await fireEvent.press(screen.getByText('Weeg met keukenweegschaal'));
+    expect(screen.queryByText('Geen keukenweegschaal gevonden')).toBeNull();
+    await tick(14999);
+    expect(screen.queryByText('Geen keukenweegschaal gevonden')).toBeNull();
+    await tick(1);
+    expect(screen.getByText('Geen keukenweegschaal gevonden')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in gram'), '45');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().entries[0].grams).toBe(45);
+  });
+
+  it('de standaardweegschaal vindt nooit iets', async () => {
+    useNutrition.setState({ foods: [havermout] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByLabelText('Havermout toevoegen'));
+    await fireEvent.press(screen.getByText('Weeg met keukenweegschaal'));
+    await tick(15000);
+    expect(screen.getByText('Geen keukenweegschaal gevonden')).toBeTruthy();
+  });
+});
+
+describe('Gerecht', () => {
+  it('een nieuw gerecht samenstellen en opslaan', async () => {
+    useNutrition.setState({ foods: [kwark, havermout] });
+    await open('/voeding/gerecht/nieuw');
+    expect(screen.getByText('Nog geen ingrediënten')).toBeTruthy();
+    expect(screen.getByText('Opslaan')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Naam van het gerecht'), 'Ontbijt');
+    await fireEvent.press(screen.getByText('Ingrediënt toevoegen'));
+    await fireEvent.press(screen.getByLabelText('Kwark mager toevoegen'));
+    expect(screen.getByText('148')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Kwark mager, 250 g aanpassen'));
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in gram'), '200');
+    expect(screen.getByText('kcal per portie')).toBeTruthy();
+    expect(screen.getByText('118')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Favoriet'));
+    await fireEvent.press(screen.getByText('Opslaan'));
+    const dish = useNutrition.getState().dishes[0];
+    expect(dish).toMatchObject({ name: 'Ontbijt', favorite: true });
+    expect(dish.ingredients).toEqual([{ food: expect.objectContaining({ id: 'kwark' }), grams: 200 }]);
+  });
+
+  it('een bestaand gerecht toont de totalen en ingrediënten uit het ontwerp', async () => {
+    useNutrition.setState({ dishes: [bowl] });
+    await open('/voeding/gerecht/bowl');
+    expect(screen.getByText('296')).toBeTruthy();
+    expect(screen.getByText('Eiwit 31 g, koolhydraten 33 g, vet 4 g')).toBeTruthy();
+    expect(screen.getByText('Kwark mager')).toBeTruthy();
+    expect(screen.getByText('Aan')).toBeTruthy();
+  });
+
+  it('Opslaan kan niet zonder naam of ingrediënten', async () => {
+    await open('/voeding/gerecht/nieuw');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(useNutrition.getState().dishes).toHaveLength(0);
+  });
+});

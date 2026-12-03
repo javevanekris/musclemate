@@ -1,0 +1,128 @@
+import { lookupBarcode, parseOffProduct, searchFoods } from '../off';
+
+const kwark = {
+  status: 1,
+  product: {
+    code: '8710398500434',
+    product_name: 'Magere kwark',
+    brands: 'Campina, Melkunie',
+    serving_quantity: '125',
+    nutriments: { 'energy-kcal_100g': 59, proteins_100g: 10.4, carbohydrates_100g: 3.6, fat_100g: 0.3 },
+  },
+};
+
+const okResponse = (body: unknown, status = 200) =>
+  Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) } as Response);
+
+let fetchMock: jest.Mock;
+beforeEach(() => {
+  fetchMock = jest.fn();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+});
+
+describe('parseOffProduct', () => {
+  it('maakt een Food van een product met kcal', () => {
+    const food = parseOffProduct({
+      product: {
+        product_name: 'Magere kwark',
+        nutriments: { 'energy-kcal_100g': 59, proteins_100g: 10.4, carbohydrates_100g: 3.6, fat_100g: 0.3 },
+        code: '8710398500434',
+      },
+      status: 1,
+    });
+    expect(food).toMatchObject({
+      name: 'Magere kwark',
+      kcal100: 59,
+      protein100: 10.4,
+      carbs100: 3.6,
+      fat100: 0.3,
+      portionG: 100,
+      source: 'openfoodfacts',
+      barcode: '8710398500434',
+    });
+    expect(food?.id).toBeTruthy();
+  });
+
+  it('neemt het eerste merk en de portiegrootte over', () => {
+    expect(parseOffProduct(kwark)).toMatchObject({ brand: 'Campina', portionG: 125 });
+  });
+
+  it('geeft null zonder energy-kcal_100g', () => {
+    expect(parseOffProduct({ status: 1, product: { product_name: 'X', code: '1', nutriments: { proteins_100g: 3 } } })).toBeNull();
+    expect(parseOffProduct({ status: 1, product: { product_name: 'X', code: '1' } })).toBeNull();
+  });
+
+  it('geeft null bij status 0 of rommel', () => {
+    expect(parseOffProduct({ status: 0 })).toBeNull();
+    expect(parseOffProduct(null)).toBeNull();
+    expect(parseOffProduct('x')).toBeNull();
+  });
+
+  it('vult ontbrekende macro\'s met 0 en negeert onzin als portie', () => {
+    const food = parseOffProduct({
+      status: 1,
+      product: { product_name: 'Appel', code: '2', serving_quantity: 'abc', nutriments: { 'energy-kcal_100g': '52' } },
+    });
+    expect(food).toMatchObject({ kcal100: 52, protein100: 0, carbs100: 0, fat100: 0, portionG: 100 });
+  });
+});
+
+describe('lookupBarcode', () => {
+  it('weigt met een Error als er geen verbinding is', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    await expect(lookupBarcode('8710398500434')).rejects.toThrow(new Error('Geen verbinding met Open Food Facts'));
+    await expect(lookupBarcode('8710398500434')).rejects.toBeInstanceOf(Error);
+  });
+
+  it('geeft dezelfde fout bij een serverfout of kapotte JSON', async () => {
+    fetchMock.mockReturnValueOnce(okResponse({}, 503));
+    await expect(lookupBarcode('1')).rejects.toThrow('Geen verbinding met Open Food Facts');
+    fetchMock.mockReturnValueOnce(Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new Error('bad json')) }));
+    await expect(lookupBarcode('1')).rejects.toThrow('Geen verbinding met Open Food Facts');
+  });
+
+  it('vraagt alleen om de barcode en geeft het product terug', async () => {
+    fetchMock.mockReturnValue(okResponse(kwark));
+    const food = await lookupBarcode(' 8710398500434 ');
+    expect(food?.name).toBe('Magere kwark');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      'https://world.openfoodfacts.org/api/v2/product/8710398500434.json?fields=code,product_name,brands,nutriments,serving_quantity',
+    );
+    expect(init.headers['User-Agent']).toBe('Halterstang/0.1 (persoonlijke app)');
+  });
+
+  it('geeft null voor een onbekend product (404 met status 0)', async () => {
+    fetchMock.mockReturnValue(okResponse({ status: 0, status_verbose: 'product not found' }, 404));
+    await expect(lookupBarcode('0000')).resolves.toBeNull();
+  });
+});
+
+describe('searchFoods', () => {
+  it('zoekt pas vanaf 3 tekens', async () => {
+    await expect(searchFoods('ka')).resolves.toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('geeft bruikbare producten terug en slaat die zonder kcal over', async () => {
+    fetchMock.mockReturnValue(
+      okResponse({
+        products: [
+          kwark.product,
+          { code: '9', product_name: 'Zonder', nutriments: {} },
+        ],
+      }),
+    );
+    const found = await searchFoods('kwark & co');
+    expect(found.map((f) => f.name)).toEqual(['Magere kwark']);
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      'https://world.openfoodfacts.org/cgi/search.pl?search_terms=kwark%20%26%20co&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments,serving_quantity&lc=nl&cc=nl',
+    );
+  });
+
+  it('meldt een netwerkfout als Error', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await expect(searchFoods('kwark')).rejects.toThrow('Geen verbinding met Open Food Facts');
+  });
+});

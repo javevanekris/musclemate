@@ -13,6 +13,11 @@ const built = new Set([
   '/training/historie',
   '/training/records',
   '/training/schijven',
+  '/voeding',
+  '/voeding/week',
+  '/voeding/toevoegen',
+  '/voeding/scan',
+  '/voeding/gerecht/nieuw',
 ]);
 
 // Elke route uit de routetabel in ARCHITECTURE.md moet in jest renderen.
@@ -34,8 +39,8 @@ const routes: [url: string, title: string][] = [
   ['/training/schijven', 'Schijven rekenen'],
   ['/voeding/toevoegen', 'Eten toevoegen'],
   ['/voeding/scan', 'Barcode scannen'],
-  ['/voeding/gerecht/kwark', 'Gerecht'],
-  ['/voeding/week', 'Voeding per week'],
+  ['/voeding/gerecht/nieuw', 'Opslaan'],
+  ['/voeding/week', 'Nog geen volledige dagen'],
   ['/slaap/trend', 'Slaap per week'],
   ['/gewicht/wegen', 'Wegen'],
   ['/gewicht/lichaam', 'Lichaamssamenstelling'],
@@ -73,7 +78,7 @@ const focusScreens = [
   '/training/schijven',
   '/voeding/toevoegen',
   '/voeding/scan',
-  '/voeding/gerecht/kwark',
+  '/voeding/gerecht/nieuw',
   '/gewicht/wegen',
   '/gewicht/lichaam',
   '/start/doel',

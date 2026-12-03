@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Week } from '@/features/voeding/Week';
 
 export default function WeekRoute() {
-  return (
-    <Screen tabBar>
-      <Header back={{ label: 'Voeding', href: '/voeding' }} />
-      <EmptyState title="Voeding per week" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Week />;
 }

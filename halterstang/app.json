@@ -34,6 +34,12 @@
         }
       ],
       "react-native-ble-plx",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Halterstang gebruikt de camera om de barcode van een product te scannen."
+        }
+      ],
       "@kingstinct/react-native-healthkit",
       "expo-font"
     ],

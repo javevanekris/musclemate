@@ -1,0 +1,283 @@
+import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useNutrition } from '@/data';
+import { nl } from '@/domain/format';
+import { dishTotals, macrosFor } from '@/domain/nutrition';
+import type { Dish, Food } from '@/domain/types';
+import { colors, fonts, radius, space } from '@/theme/tokens';
+import { Button, Chip, EmptyState, Header, Screen, Tap, Txt } from '@/ui';
+
+import { dishEntry, dishGrams, foodEntry, macroLine, matches, recentFoods, usualGrams } from './food';
+import { FoodRow } from './FoodRow';
+import { KeyboardView } from './KeyboardView';
+import { ManualFoodForm } from './ManualFoodForm';
+import { PortionControl } from './PortionControl';
+import { useOffSearch } from './useOffSearch';
+
+type Tab = 'recent' | 'favorieten' | 'gerechten';
+type Pick = { kind: 'food'; food: Food; grams: number } | { kind: 'dish'; dish: Dish };
+
+const pickKey = (p: Pick) => (p.kind === 'food' ? `food:${p.food.id}` : `dish:${p.dish.id}`);
+
+/** B-Eten: zoeken, recent, favorieten en eigen gerechten; kies er een, stel de portie in en voeg toe aan vandaag. */
+export function Toevoegen() {
+  const foods = useNutrition((s) => s.foods);
+  const dishes = useNutrition((s) => s.dishes);
+  const entries = useNutrition((s) => s.entries);
+  const saveFood = useNutrition((s) => s.saveFood);
+  const addEntry = useNutrition((s) => s.addEntry);
+
+  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<Tab>('recent');
+  const [manual, setManual] = useState(false);
+  const [picked, setPicked] = useState<Pick | null>(null);
+  const online = useOffSearch(query);
+
+  const q = query.trim();
+  const recent = recentFoods(foods, entries);
+  const localIds = new Set(foods.map((f) => f.id));
+
+  const toggle = (next: Pick) => setPicked((cur) => (cur && pickKey(cur) === pickKey(next) ? null : next));
+  const foodPick = (food: Food): Pick => ({ kind: 'food', food, grams: usualGrams(food, entries) });
+
+  const add = () => {
+    if (!picked) return;
+    const now = new Date();
+    if (picked.kind === 'food') {
+      if (!localIds.has(picked.food.id)) saveFood(picked.food);
+      addEntry(foodEntry(picked.food, picked.grams, now));
+    } else {
+      addEntry(dishEntry(picked.dish, now));
+    }
+    router.dismissTo('/voeding');
+  };
+
+  const foodRow = (food: Food, first: boolean) => {
+    const grams = usualGrams(food, entries);
+    return (
+      <FoodRow
+        key={`food:${food.id}`}
+        first={first}
+        title={`${food.name}, ${nl(grams)} g`}
+        subtitle={food.brand ? `${macroLine(macrosFor(food, grams))}, ${food.brand}` : macroLine(macrosFor(food, grams))}
+        name={food.name}
+        selected={picked !== null && pickKey(picked) === `food:${food.id}`}
+        onToggle={() => toggle(foodPick(food))}
+      />
+    );
+  };
+  const dishRow = (dish: Dish, first: boolean) => (
+    <FoodRow
+      key={`dish:${dish.id}`}
+      first={first}
+      title={dish.name}
+      subtitle={`1 portie, ${macroLine(dishTotals(dish))}`}
+      name={dish.name}
+      selected={picked !== null && pickKey(picked) === `dish:${dish.id}`}
+      onToggle={() => toggle({ kind: 'dish', dish })}
+      href={`/voeding/gerecht/${dish.id}`}
+    />
+  );
+
+  let list: ReactNode;
+  if (q !== '') {
+    const localFoods = recent.filter((f) => matches(f.name, q) || matches(f.brand ?? '', q));
+    const localDishes = dishes.filter((d) => matches(d.name, q));
+    const found = online.foods.filter((f) => !localIds.has(f.id));
+    list = (
+      <>
+        {localFoods.map((f, i) => foodRow(f, i === 0))}
+        {localDishes.map((d, i) => dishRow(d, i === 0 && localFoods.length === 0))}
+        {online.active ? (
+          <View style={styles.online}>
+            <Txt muted size={15} accessibilityRole="header">
+              Open Food Facts
+            </Txt>
+            {online.error ? (
+              <Txt style={styles.note}>{online.error}</Txt>
+            ) : online.loading ? (
+              <Txt muted style={styles.note}>
+                Zoeken...
+              </Txt>
+            ) : found.length === 0 ? (
+              <Txt muted style={styles.note}>
+                Geen producten gevonden
+              </Txt>
+            ) : (
+              found.map((f, i) => (
+                <FoodRow
+                  key={`off:${f.id}`}
+                  first={i === 0}
+                  title={`${f.name}, ${nl(f.portionG)} g`}
+                  subtitle={f.brand ? `${macroLine(macrosFor(f, f.portionG))}, ${f.brand}` : macroLine(macrosFor(f, f.portionG))}
+                  name={f.name}
+                  selected={picked !== null && pickKey(picked) === `food:${f.id}`}
+                  onToggle={() => toggle({ kind: 'food', food: f, grams: f.portionG })}
+                />
+              ))
+            )}
+          </View>
+        ) : localFoods.length + localDishes.length === 0 ? (
+          <Txt muted style={styles.note}>
+            Typ minstens 3 letters om ook in Open Food Facts te zoeken.
+          </Txt>
+        ) : null}
+      </>
+    );
+  } else if (tab === 'recent') {
+    list =
+      recent.length === 0 ? (
+        <EmptyState
+          title="Nog niets recent"
+          hint="Producten die je toevoegt of zelf invoert staan hier. Zoek een product, scan een barcode of voer het handmatig in."
+        />
+      ) : (
+        recent.map((f, i) => foodRow(f, i === 0))
+      );
+  } else if (tab === 'favorieten') {
+    const favorites = dishes.filter((d) => d.favorite);
+    list =
+      favorites.length === 0 ? (
+        <EmptyState title="Nog geen favorieten" hint="Zet Favoriet aan in een eigen gerecht, dan staat het hier." />
+      ) : (
+        favorites.map((d, i) => dishRow(d, i === 0))
+      );
+  } else {
+    list = (
+      <>
+        <Tap href="/voeding/gerecht/nieuw" style={styles.newDish}>
+          <Txt style={styles.underline}>Nieuw gerecht</Txt>
+        </Tap>
+        {dishes.length === 0 ? (
+          <EmptyState title="Nog geen gerechten" hint="Combineer producten tot een gerecht en voeg het met één tik toe." />
+        ) : (
+          dishes.map((d) => dishRow(d, false))
+        )}
+      </>
+    );
+  }
+
+  return (
+    <KeyboardView>
+      <Screen>
+        <Header
+          close="/voeding"
+          title="Eten toevoegen"
+          right={
+            <Tap href="/voeding/scan" style={styles.scan}>
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M4 6v12M7.5 6v12M11 6v12M14.5 6v12M17 6v12M20 6v12"
+                  stroke={colors.text}
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                />
+              </Svg>
+              <Txt size={16} weight={500}>
+                Scan
+              </Txt>
+            </Tap>
+          }
+        />
+        {manual ? (
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.flex}>
+            <Button title="Terug naar zoeken" variant="text" onPress={() => setManual(false)} />
+            <ManualFoodForm initialName={q} onDone={() => router.dismissTo('/voeding')} />
+          </ScrollView>
+        ) : (
+          <>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Zoek product of gerecht"
+              placeholderTextColor={colors.muted}
+              accessibilityLabel="Zoek product of gerecht"
+              returnKeyType="search"
+              autoCorrect={false}
+              style={styles.search}
+            />
+            <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Lijst">
+              <Chip label="Recent" selected={tab === 'recent'} onPress={() => setTab('recent')} />
+              <Chip label="Favorieten" selected={tab === 'favorieten'} onPress={() => setTab('favorieten')} />
+              <Chip label="Eigen gerechten" selected={tab === 'gerechten'} onPress={() => setTab('gerechten')} />
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.flex} contentContainerStyle={styles.listContent}>
+              {list}
+              <Button title="Handmatig invoeren" variant="text" onPress={() => setManual(true)} />
+            </ScrollView>
+            {picked ? <Sheet picked={picked} onGrams={(g) => setPicked((cur) => (cur && cur.kind === 'food' ? { ...cur, grams: g } : cur))} onAdd={add} /> : null}
+          </>
+        )}
+      </Screen>
+    </KeyboardView>
+  );
+}
+
+function Sheet({ picked, onGrams, onAdd }: { picked: Pick; onGrams: (g: number) => void; onAdd: () => void }) {
+  const insets = useSafeAreaInsets();
+  const edge = insets.bottom + space.md;
+  const info =
+    picked.kind === 'food' ? (
+      <>
+        <Txt weight={600} numberOfLines={1}>
+          {picked.food.name}
+        </Txt>
+        <Txt muted size={14}>
+          {macroLine(macrosFor(picked.food, picked.grams))}
+        </Txt>
+      </>
+    ) : (
+      <>
+        <Txt weight={600} numberOfLines={1}>
+          {picked.dish.name}
+        </Txt>
+        <Txt muted size={14}>
+          {`1 portie, ${nl(dishGrams(picked.dish))} g, ${macroLine(dishTotals(picked.dish))}`}
+        </Txt>
+      </>
+    );
+  return (
+    <View style={[styles.sheet, { marginBottom: -edge, paddingBottom: edge + space.xs }]}>
+      {picked.kind === 'food' ? (
+        <PortionControl grams={picked.grams} onChange={onGrams} info={info} />
+      ) : (
+        <View>{info}</View>
+      )}
+      <Button title="Toevoegen aan vandaag" onPress={onAdd} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  scan: { height: space.touch, paddingHorizontal: space.md, flexDirection: 'row', alignItems: 'center', columnGap: 6 },
+  search: {
+    marginTop: space.xs,
+    height: 52,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.button,
+    backgroundColor: colors.raised,
+    color: colors.text,
+    fontFamily: fonts.body[400],
+    fontSize: 17,
+  },
+  chips: { paddingVertical: space.md, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  listContent: { paddingBottom: space.md },
+  online: { paddingTop: space.md },
+  note: { paddingVertical: space.sm },
+  newDish: { minHeight: space.touch, justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
+  sheet: {
+    marginHorizontal: -space.side,
+    paddingTop: space.lg,
+    paddingHorizontal: space.side,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    backgroundColor: colors.panel,
+    rowGap: space.md,
+  },
+});
