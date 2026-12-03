@@ -1,0 +1,26 @@
+export type ID = string;
+export type ISODate = string;      // 'YYYY-MM-DD', lokale tijd
+export type ISODateTime = string;  // Date.toISOString()
+export type Muscle = 'borst' | 'rug' | 'benen' | 'schouders' | 'armen' | 'core';
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'lichaamsgewicht';
+export interface Exercise { id: ID; name: string; muscle: Muscle; equipment: Equipment; incrementKg: number; custom?: boolean }
+export interface RoutineItem { exerciseId: ID; sets: number; reps: number; weightKg: number }
+export interface Routine { id: ID; name: string; weekday: 1|2|3|4|5|6|7|null; restSec: number; items: RoutineItem[] } // 1 = maandag
+export interface LoggedSet { exerciseId: ID; weightKg: number; reps: number; doneAt: ISODateTime }
+export interface Workout { id: ID; routineId: ID | null; name: string; startedAt: ISODateTime; finishedAt: ISODateTime | null; sets: LoggedSet[]; note?: string }
+export interface Macros { kcal: number; protein: number; carbs: number; fat: number }
+export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; barcode?: string; source: 'eigen' | 'openfoodfacts' }
+export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
+export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
+export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: number; legLeftKg: number; legRightKg: number }
+export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; segments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
+export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODateTime; minutes: number; source: 'health' | 'handmatig' } // date = dag van opstaan
+export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
+export interface Profile { heightCm: number | null; birthYear: number | null; sex: 'm' | 'v' | null }
+export interface Settings {
+  onboarded: boolean; goalType: GoalType;
+  goalKcal: number; goalProteinG: number; goalCarbsG: number; goalFatG: number;
+  goalWeightKg: number | null; goalSleepMin: number; bedtimeGoal: string; workoutsPerWeek: number;
+  barKg: number; platesKg: number[]; restSec: number;
+  healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile;
+}
