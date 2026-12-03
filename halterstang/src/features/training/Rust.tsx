@@ -12,14 +12,15 @@ import { Barbell, Button, Cond, ProgressBar, Screen, Segments, Tap, Txt } from '
 
 import { nameOf, useContentWidth, useNow } from './hooks';
 import { NoWorkout } from './NoWorkout';
-import { itemsDone, nextPlannedSet, previousSessionSets, startValues } from './session';
+import { itemsDone, nextPlannedSet, previousSessionSets, restSecFor, startValues } from './session';
 import { clock, platesLong, setsSummary, weightText } from './text';
 import { WorkoutHeader } from './WorkoutHeader';
 
 const STEP_SEC = 15;
 
 /**
- * B-Rust: aftellen tussen twee sets. Het einde volgt uit de tijd van de laatste set plus de rusttijd, dus na
+ * B-Rust: aftellen tussen twee sets. Het einde volgt uit de tijd van de laatste set plus de rusttijd (van het
+ * schema, anders uit de instellingen), dus na
  * een tijd op de achtergrond klopt de klok meteen weer. Het scherm blijft aan; op nul tikt de telefoon.
  */
 export function Rust() {
@@ -37,7 +38,8 @@ export function Rust() {
   const buzzed = useRef(false);
 
   const last = active?.sets[active.sets.length - 1];
-  const totalSec = Math.max(0, settings.restSec + adjustSec);
+  const routine = active?.routineId ? routines.find((r) => r.id === active.routineId) : undefined;
+  const totalSec = Math.max(0, restSecFor(routine, settings.restSec) + adjustSec);
   const restStart = last ? Date.parse(last.doneAt) : openedAt;
   const leftSec = Math.max(0, (restStart + totalSec * 1000 - now) / 1000);
   const over = leftSec <= 0;
@@ -54,7 +56,7 @@ export function Rust() {
 
   if (!active) return <NoWorkout />;
 
-  const items = routines.find((r) => r.id === active.routineId)?.items ?? [];
+  const items = routine?.items ?? [];
   const next = nextPlannedSet(items, active.sets);
   const nextExercise = next ? exercises.find((e) => e.id === next.exerciseId) : undefined;
   const nextValues = next ? startValues(next, previousSessionSets(workouts, next.exerciseId)) : null;

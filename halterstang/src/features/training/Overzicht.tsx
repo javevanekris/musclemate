@@ -4,15 +4,21 @@ import { StyleSheet, View } from 'react-native';
 
 import { newId, useSettings, useTraining } from '@/data';
 import { isoWeek, timeHM } from '@/domain/dates';
-import type { RoutineItem } from '@/domain/types';
+import { nl } from '@/domain/format';
+import { volumeKg } from '@/domain/strength';
+import type { Routine, RoutineItem, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Row, Screen, Tap, Txt } from '@/ui';
 
 import { nameOf } from './hooks';
 import { estimateMinutes, exerciseCount, routineDay, weightText } from './text';
-import { featuredRoutine, weekStrip, workoutsThisWeek, type WeekDay } from './week';
+import { restSecFor } from './session';
+import { featuredRoutine, nextRoutine, trainedToday, weekStrip, workoutsThisWeek, type WeekDay } from './week';
 
-/** B-Schema: de week, het schema van vandaag met Start training, en alle schema's. */
+/**
+ * B-Schema: de week, het schema van vandaag met Start training, en alle schema's. Is er vandaag al getraind,
+ * dan toont de kaart die training, met de mogelijkheid om nog een training te starten.
+ */
 export function Overzicht() {
   const routines = useTraining((s) => s.routines);
   const workouts = useTraining((s) => s.workouts);
@@ -25,6 +31,12 @@ export function Overzicht() {
   const now = new Date();
   const days = weekStrip(now, workouts, routines);
   const featured = featuredRoutine(routines, now, active?.routineId);
+  const today = active ? null : trainedToday(now, workouts);
+
+  const start = (routine: Routine) => {
+    startWorkout(routine.id);
+    router.push('/training/sessie');
+  };
 
   const createRoutine = () => {
     const id = newId();
@@ -57,20 +69,19 @@ export function Overzicht() {
           exerciseName={(id) => nameOf(exercises, id)}
           action={<Button title="Ga verder met training" onPress={() => router.push('/training/sessie')} />}
         />
+      ) : today ? (
+        <TodayCard workout={today} next={nextRoutine(routines, now, workouts)?.routine ?? null} onStart={start} />
       ) : featured ? (
         <Card
           title={featured.routine.name}
-          subtitle={duration(featured.when, estimateMinutes(featured.routine, settings.restSec))}
+          subtitle={duration(featured.when, estimateMinutes(featured.routine, restSecFor(featured.routine, settings.restSec)))}
           items={featured.routine.items}
           exerciseName={(id) => nameOf(exercises, id)}
           action={
             <Button
               title="Start training"
               disabled={featured.routine.items.length === 0}
-              onPress={() => {
-                startWorkout(featured.routine.id);
-                router.push('/training/sessie');
-              }}
+              onPress={() => start(featured.routine)}
             />
           }
         />
@@ -188,7 +199,43 @@ function Card({
   );
 }
 
+/** Kaart na een opgeslagen training van vandaag: wat er gedaan is, en eventueel nog een training. */
+function TodayCard({ workout, next, onStart }: { workout: Workout; next: Routine | null; onStart: (r: Routine) => void }) {
+  const end = workout.finishedAt ? Date.parse(workout.finishedAt) : Number.NaN;
+  const minutes = Number.isFinite(end) ? Math.max(0, Math.round((end - Date.parse(workout.startedAt)) / 60000)) : 0;
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHead}>
+        <Cond size={44} numberOfLines={1} style={styles.shrink}>
+          {workout.name}
+        </Cond>
+        <Txt muted size={15}>
+          Vandaag getraind
+        </Txt>
+      </View>
+      <Txt size={16} style={styles.todayStats}>
+        {`${minutes} min, ${nl(volumeKg(workout.sets))} kg volume`}
+      </Txt>
+      <TextLink title="Bekijk geschiedenis" href="/training/historie" />
+      {next ? (
+        <View style={styles.cardAction}>
+          <Txt muted size={15}>
+            {`Volgende: ${next.name || 'Naamloos schema'}`}
+          </Txt>
+          <Button
+            title="Nog een training starten"
+            variant="secondary"
+            disabled={next.items.length === 0}
+            onPress={() => onStart(next)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  todayStats: { paddingTop: space.xs },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
   links: { flexDirection: 'row', columnGap: 14 },
   link: { height: space.touch, justifyContent: 'center' },
@@ -217,7 +264,7 @@ const styles = StyleSheet.create({
     columnGap: space.md,
   },
   cardHint: { paddingVertical: space.sm },
-  cardAction: { marginTop: space.md },
+  cardAction: { marginTop: space.md, rowGap: space.sm },
   list: { paddingTop: 14 },
   listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.xs },
 });

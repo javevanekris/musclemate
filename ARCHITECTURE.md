@@ -18,7 +18,7 @@ halterstang/
   src/features/<naam>/     schermen per onderdeel
 ```
 
-Afhankelijkheden lopen één kant op: `features` gebruikt `ui`, `data`, `services`, `domain`. `data` en `services` gebruiken `domain`. `domain` gebruikt niets. Native modules worden alleen geïmporteerd in bestanden die op `.ios.ts` eindigen; het gewone `.ts`-bestand ernaast is de terugval voor web en tests.
+Afhankelijkheden lopen één kant op: `features` gebruikt `ui`, `data`, `services`, `domain`. `data` en `services` gebruiken `domain`. `domain` gebruikt niets. Native modules worden alleen geïmporteerd in bestanden die op `.ios.ts` eindigen; het gewone `.ts`-bestand ernaast is de terugval voor web en tests. Universele Expo-modules met een webversie (`expo-haptics`, `expo-keep-awake`) mogen direct geïmporteerd worden; de `.ios.ts`-regel geldt voor modules die alleen native bestaan (Bluetooth, HealthKit, camera).
 
 ## Types (`src/domain/types.ts`)
 
@@ -58,7 +58,7 @@ export interface Settings {
 | `format.ts` | `nl(value, decimals = 0)`, `kg(value)`, `hm(minutes)`, `signed(value, decimals = 0)`, `parseDecimal(text): number \| null` |
 | `dates.ts` | `toISODate(d)`, `startOfWeek(d)`, `addDays(d, n)`, `isoWeek(d)`, `weekdayNl(d)`, `weekdayLongNl(d)`, `monthNl(d)`, `shortDateNl(d)` (`26 nov`), `timeHM(d)` |
 | `plates.ts` | `platesPerSide(targetKg, barKg, availableKg): { perSide: number[]; totalKg: number; exact: boolean }` (kleur en hoogte van een schijf staan in `src/theme/tokens.ts`: `plateColor(kg)`, `plateHeight(kg)`) |
-| `strength.ts` | `epley1RM(weightKg, reps)`, `volumeKg(sets)`, `bestSet(sets)`, `advice(item, done, incrementKg): { action: 'omhoog' \| 'blijf'; nextKg: number }`, `recordsByExercise(workouts)` |
+| `strength.ts` | `epley1RM(weightKg, reps)`, `volumeKg(sets)`, `bestSet(sets)`, `advice(item, done, incrementKg): { action: 'omhoog' \| 'blijf'; nextKg: number }`, `recordsByExercise(workouts)` (bij gelijk geschat maximum de vroegste set) |
 | `nutrition.ts` | `macrosFor(food, grams): Macros`, `sumMacros(list): Macros`, `dishTotals(dish): Macros` |
 | `sleep.ts` | `sleepMinutes(bedAt, wakeAt)`, `averageMinutes(nights)` |
 | `weight.ts` | `weeklyAverages(entries)`, `ratePerWeek(entries, now, weeks): number \| null`, `forecast(currentKg, goalKg, rateKgPerWeek, from): Date \| null`, `deltaKg(entries, now, days): number \| null` |

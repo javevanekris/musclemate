@@ -100,6 +100,36 @@ describe('met demodata', () => {
     expect(screen.getByText('Vandaag, ongeveer 50 min')).toBeTruthy();
   });
 
+  it('na een opgeslagen training van vandaag toont het overzicht "Vandaag getraind"', async () => {
+    const t = useTraining.getState();
+    t.startWorkout('push-a');
+    t.logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    t.logSet({ exerciseId: 'bankdrukken', weightKg: 72.5, reps: 8 });
+    jest.setSystemTime(new Date(NOW.getTime() + 45 * 60000));
+    useTraining.getState().finishWorkout();
+    await open('/training');
+    expect(screen.getByText('Vandaag getraind')).toBeTruthy();
+    expect(screen.getAllByText('Push A').length).toBeGreaterThan(0);
+    // 70 × 8 + 72,5 × 8 = 1140 kg, in Nederlandse notatie.
+    expect(screen.getByText('45 min, 1.140 kg volume')).toBeTruthy();
+    expect(screen.queryByText('Start training')).toBeNull();
+    expect(screen.getByText('Week 49, 4 van 4 gedaan')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Bekijk geschiedenis'));
+    expect(screen).toHavePathname('/training/historie');
+  });
+
+  it('na de training van vandaag start "Nog een training starten" het volgende schema', async () => {
+    const t = useTraining.getState();
+    t.startWorkout('push-a');
+    t.logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    useTraining.getState().finishWorkout();
+    await open('/training');
+    expect(screen.getByText('Volgende: Push B')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Nog een training starten'));
+    expect(useTraining.getState().active?.routineId).toBe('push-b');
+    expect(screen).toHavePathname('/training/sessie');
+  });
+
   it('Historie toont de maand en de recente trainingen', async () => {
     await open('/training/historie');
     expect(screen.getByText('December 2026')).toBeTruthy();
@@ -228,10 +258,13 @@ describe('trainingsverloop', () => {
     expect(useTraining.getState().active!.sets[0]).toMatchObject({ weightKg: 72.5, reps: 7 });
   });
 
-  it('Rust telt af vanaf settings.restSec, met −15 s, +15 s, Overslaan en een tik op nul', async () => {
-    useSettings.getState().update({ restSec: 90 });
+  it('Rust telt af vanaf de rusttijd van het schema, met −15 s, +15 s, Overslaan en een tik op nul', async () => {
+    useSettings.getState().update({ restSec: 120 });
+    const push = useTraining.getState().routines.find((r) => r.id === 'push-a')!;
+    useTraining.getState().saveRoutine({ ...push, restSec: 90 });
     useTraining.getState().startWorkout('push-a');
     await open('/training/sessie');
+    expect(screen.getByText('Daarna 1:30 rust')).toBeTruthy();
     await fireEvent.press(screen.getByText('Set klaar'));
     expect(screen).toHavePathname('/training/rust');
     expect(screen.getByText('1:30')).toBeTruthy();
@@ -251,6 +284,16 @@ describe('trainingsverloop', () => {
     await fireEvent.press(screen.getByText('Verder'));
     expect(screen).toHavePathname('/training/sessie');
     expect(screen.getByText('Set 2 van 4')).toBeTruthy();
+  });
+
+  it('een training zonder schema rust zo lang als in de instellingen', async () => {
+    useSettings.getState().update({ restSec: 120 });
+    const push = useTraining.getState().routines.find((r) => r.id === 'push-a')!;
+    useTraining.getState().saveRoutine({ ...push, restSec: 90 });
+    useTraining.getState().startWorkout(null);
+    useTraining.getState().logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    await open('/training/rust');
+    expect(screen.getByText('2:00')).toBeTruthy();
   });
 
   it('de rusttijd volgt de tijd van de laatste set, ook na een tijd op de achtergrond', async () => {
@@ -339,6 +382,20 @@ describe('schema bewerken en oefening kiezen', () => {
     expect(useTraining.getState().routines.find((r) => r.id === 'push-a')!.items[0]).toEqual({
       exerciseId: 'bankdrukken', sets: 5, reps: 8, weightKg: 72.5,
     });
+  });
+
+  it('de rust tussen sets hoort bij het schema en is daar aan te passen', async () => {
+    useSettings.getState().update({ restSec: 120 });
+    await open('/training/schema/legs-a');
+    // Legs A rust 2:30 in de seed, los van de 2:00 uit de instellingen.
+    await fireEvent.press(screen.getByText('Rust tussen sets'));
+    expect(screen.getByLabelText('2:30')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Rust +15 s'));
+    expect(useTraining.getState().routines.find((r) => r.id === 'legs-a')!.restSec).toBe(165);
+    await fireEvent.press(screen.getByLabelText('Rust −15 s'));
+    await fireEvent.press(screen.getByLabelText('Rust −15 s'));
+    expect(useTraining.getState().routines.find((r) => r.id === 'legs-a')!.restSec).toBe(135);
+    expect(useSettings.getState().settings.restSec).toBe(120);
   });
 
   it('Oefening toevoegen opent de lijst en + voegt de oefening toe aan het schema', async () => {

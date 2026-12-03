@@ -1,4 +1,13 @@
-import type { ID, LoggedSet, RoutineItem, Workout } from '@/domain/types';
+import type { ID, LoggedSet, Routine, RoutineItem, Workout } from '@/domain/types';
+
+/**
+ * Rust tussen sets: die van het schema van de training, anders die uit de instellingen. Een ontbrekende of
+ * negatieve waarde (oude opslag) valt ook terug op de instellingen.
+ */
+export function restSecFor(routine: Routine | undefined, settingsRestSec: number): number {
+  const own = routine?.restSec;
+  return typeof own === 'number' && Number.isFinite(own) && own >= 0 ? own : settingsRestSec;
+}
 
 /** Eén geplande set uit een schema. setNumber telt vanaf 1 binnen de schemaregel. */
 export type PlannedSet = {

@@ -30,15 +30,19 @@ export function advice(
     : { action: 'blijf', nextKg: item.weightKg };
 }
 
-/** Beste set per oefening over alle workouts (op geschat 1RM). */
+/** Beste set per oefening over alle workouts (op geschat 1RM); bij gelijkstand de vroegste. */
 export function recordsByExercise(workouts: Workout[]): Record<ID, LoggedSet> {
   const records: Record<ID, LoggedSet> = {};
   for (const w of workouts) {
     for (const s of w.sets) {
       const current = records[s.exerciseId];
-      if (!current || epley1RM(s.weightKg, s.reps) > epley1RM(current.weightKg, current.reps)) {
+      if (!current) {
         records[s.exerciseId] = s;
+        continue;
       }
+      const diff = epley1RM(s.weightKg, s.reps) - epley1RM(current.weightKg, current.reps);
+      // Bij gelijkstand blijft de datum waarop het record voor het eerst gehaald is.
+      if (diff > 0 || (diff === 0 && s.doneAt < current.doneAt)) records[s.exerciseId] = s;
     }
   }
   return records;

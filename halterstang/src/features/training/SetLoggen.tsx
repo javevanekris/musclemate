@@ -11,7 +11,7 @@ import { Barbell, Cond, EmptyState, Screen, Segments, Stepper, Tap, Txt } from '
 
 import { useContentWidth } from './hooks';
 import { NoWorkout } from './NoWorkout';
-import { nextPlannedSet, previousSessionSets, startValues, type PlannedSet } from './session';
+import { nextPlannedSet, previousSessionSets, restSecFor, startValues, type PlannedSet } from './session';
 import { clock, platesShort, weightText } from './text';
 import { WorkoutHeader } from './WorkoutHeader';
 
@@ -26,7 +26,8 @@ export function SetLoggen() {
 
   if (!active) return <NoWorkout />;
 
-  const items = routines.find((r) => r.id === active.routineId)?.items ?? [];
+  const routine = active.routineId ? routines.find((r) => r.id === active.routineId) : undefined;
+  const items = routine?.items ?? [];
   const next = nextPlannedSet(items, active.sets);
 
   if (!next) {
@@ -62,6 +63,7 @@ export function SetLoggen() {
         exercise={exercises.find((e) => e.id === next.exerciseId)}
         start={startValues(next, previousSessionSets(workouts, next.exerciseId))}
         settings={settings}
+        restSec={restSecFor(routine, settings.restSec)}
         isLast={isLast}
         done={done}
         onDone={(weightKg, reps) => {
@@ -86,6 +88,7 @@ function SetForm({
   exercise,
   start,
   settings,
+  restSec,
   isLast,
   done,
   onDone,
@@ -94,6 +97,7 @@ function SetForm({
   exercise: Exercise | undefined;
   start: { weightKg: number; reps: number };
   settings: Settings;
+  restSec: number;
   isLast: boolean;
   done: LoggedSet[];
   onDone: (weightKg: number, reps: number) => void;
@@ -162,7 +166,7 @@ function SetForm({
           </Cond>
         </Tap>
         <Txt muted size={16} style={styles.center}>
-          {isLast ? 'Daarna ben je klaar' : `Daarna ${clock(settings.restSec)} rust`}
+          {isLast ? 'Daarna ben je klaar' : `Daarna ${clock(restSec)} rust`}
         </Txt>
       </View>
 

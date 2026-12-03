@@ -9,12 +9,16 @@ import type { Exercise, Routine, RoutineItem } from '@/domain/types';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Header, Row, Screen, Stepper, Tap, Toggle, Txt } from '@/ui';
 
+import { restSecFor } from './session';
 import { clock, estimateMinutes, routineDay } from './text';
 
 type Field = 'sets' | 'reps' | 'weightKg';
 type Editing = { index: number; field: Field } | null;
 
 const DAY_LABELS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+const REST_STEP = 15;
+const REST_MIN = 15;
+const REST_MAX = 600;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
@@ -27,8 +31,9 @@ export function SchemaBewerken() {
   const exercises = useTraining((s) => s.exercises);
   const saveRoutine = useTraining((s) => s.saveRoutine);
   const deleteRoutine = useTraining((s) => s.deleteRoutine);
-  const restSec = useSettings((s) => s.settings.restSec);
+  const settingsRestSec = useSettings((s) => s.settings.restSec);
   const [editing, setEditing] = useState<Editing>(null);
+  const [editingRest, setEditingRest] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const back = () => {
@@ -65,6 +70,8 @@ export function SchemaBewerken() {
   };
 
   const sets = routine.items.reduce((sum, item) => sum + item.sets, 0);
+  const restSec = restSecFor(routine, settingsRestSec);
+  const setRest = (sec: number) => save({ restSec: Math.min(REST_MAX, Math.max(REST_MIN, sec)) });
 
   return (
     <Screen scroll>
@@ -118,13 +125,36 @@ export function SchemaBewerken() {
             item={item}
             exercise={exercises.find((e) => e.id === item.exerciseId)}
             editing={editing?.index === index ? editing.field : null}
-            onSelect={(field) => setEditing(editing?.index === index && editing.field === field ? null : { index, field })}
+            onSelect={(field) => {
+              setEditingRest(false);
+              setEditing(editing?.index === index && editing.field === field ? null : { index, field });
+            }}
             onChange={(patch) => setItem(index, patch)}
             onMoveUp={index > 0 ? () => moveUp(index) : undefined}
             onRemove={() => remove(index)}
           />
         ))}
-        <Row label="Rust tussen sets" value={clock(restSec)} href="/instellingen" />
+        <Row
+          label="Rust tussen sets"
+          value={clock(restSec)}
+          onPress={() => {
+            setEditing(null);
+            setEditingRest((open) => !open);
+          }}
+        />
+        {editingRest ? (
+          <View style={styles.stepper}>
+            <Stepper
+              label="Rust"
+              value={clock(restSec)}
+              minusLabel={`−${REST_STEP} s`}
+              plusLabel={`+${REST_STEP} s`}
+              onMinus={() => setRest(restSec - REST_STEP)}
+              onPlus={() => setRest(restSec + REST_STEP)}
+              size={64}
+            />
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.actions}>

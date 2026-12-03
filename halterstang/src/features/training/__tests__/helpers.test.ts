@@ -2,12 +2,12 @@ import { seedRoutines } from '@/data';
 import type { LoggedSet, Routine, RoutineItem, Workout } from '@/domain/types';
 
 import { newRecords, recordText } from '../newRecords';
-import { itemsDone, nextPlannedSet, previousSessionSets, startValues } from '../session';
+import { itemsDone, nextPlannedSet, previousSessionSets, restSecFor, startValues } from '../session';
 import {
   adviceText, clock, estimateMinutes, exerciseCount, platesLong, platesShort, routineDay, setsSummary, stopwatch,
   weightText,
 } from '../text';
-import { featuredRoutine, weekStrip, workoutsThisWeek } from '../week';
+import { featuredRoutine, nextRoutine, trainedToday, weekStrip, workoutsThisWeek } from '../week';
 
 const set = (exerciseId: string, weightKg: number, reps: number, doneAt = '2026-12-03T17:00:00.000Z'): LoggedSet => ({
   exerciseId, weightKg, reps, doneAt,
@@ -84,6 +84,20 @@ describe('startValues', () => {
   it('valt terug op het plan als die set er vorige keer niet was', () => {
     expect(startValues(planned, [set('bankdrukken', 65, 8)])).toEqual({ weightKg: 70, reps: 8 });
     expect(startValues(planned, [])).toEqual({ weightKg: 70, reps: 8 });
+  });
+});
+
+describe('restSecFor', () => {
+  const push = seedRoutines.find((r) => r.id === 'push-a')!;
+
+  it('neemt de rusttijd van het schema, anders die uit de instellingen', () => {
+    expect(restSecFor({ ...push, restSec: 90 }, 120)).toBe(90);
+    expect(restSecFor(undefined, 120)).toBe(120);
+  });
+
+  it('valt terug op de instellingen bij een onbruikbare rusttijd', () => {
+    expect(restSecFor({ ...push, restSec: Number.NaN }, 120)).toBe(120);
+    expect(restSecFor({ ...push, restSec: -15 }, 120)).toBe(120);
   });
 });
 
@@ -202,5 +216,23 @@ describe('week', () => {
     const free: Routine[] = seedRoutines.map((r) => ({ ...r, weekday: null }));
     expect(featuredRoutine(free, now)).toMatchObject({ routine: { id: 'push-a' }, when: '' });
     expect(featuredRoutine(seedRoutines, now, 'legs-a')).toMatchObject({ routine: { id: 'legs-a' }, when: 'Bezig' });
+  });
+
+  it('trainedToday geeft de laatste training van vandaag, anders null', () => {
+    expect(trainedToday(now, done)).toBeNull();
+    const today = workout('do', 'Push A', new Date(2026, 11, 3, 9), [set('bankdrukken', 70, 8)], 'push-a');
+    const later = workout('do2', 'Pull A', new Date(2026, 11, 3, 15), [set('deadlift', 130, 5)], 'pull-a');
+    expect(trainedToday(now, [...done, today])).toBe(today);
+    expect(trainedToday(now, [...done, today, later])).toBe(later);
+  });
+
+  it('nextRoutine slaat de schema\'s over die vandaag al gedaan zijn', () => {
+    const today = workout('do', 'Push A', new Date(2026, 11, 3, 9), [set('bankdrukken', 70, 8)], 'push-a');
+    expect(nextRoutine(seedRoutines, now, [...done, today])).toMatchObject({ routine: { id: 'push-b' }, when: 'Maandag' });
+    expect(nextRoutine(seedRoutines, now, done)).toMatchObject({ routine: { id: 'push-a' }, when: 'Vandaag' });
+    // Alles vandaag gedaan: gewoon het uitgelichte schema.
+    const all = seedRoutines.map((r, i) => workout(`x${i}`, r.name, new Date(2026, 11, 3, 8 + i), [], r.id));
+    expect(nextRoutine(seedRoutines, now, all)).toMatchObject({ routine: { id: 'push-a' } });
+    expect(nextRoutine([], now, done)).toBeNull();
   });
 });

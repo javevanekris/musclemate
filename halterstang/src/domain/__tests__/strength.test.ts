@@ -29,4 +29,11 @@ describe('strength', () => {
     expect(r.bank).toEqual(s(70, 8));
     expect(r.rug).toEqual(s(60, 8, 'rug'));
   });
+  it('recordsByExercise houdt bij een gelijk geschat maximum de vroegste set', () => {
+    const w = (sets: ReturnType<typeof s>[]): Workout => ({ id: 'w', routineId: null, name: 'x', startedAt: '', finishedAt: null, sets });
+    const early = { ...s(70, 8), doneAt: '2026-11-26T18:00:00.000Z' };
+    const late = { ...s(70, 8), doneAt: '2026-12-03T18:00:00.000Z' };
+    expect(recordsByExercise([w([early]), w([late])]).bank).toEqual(early);
+    expect(recordsByExercise([w([late]), w([early])]).bank).toEqual(early);
+  });
 });

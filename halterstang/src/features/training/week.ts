@@ -69,3 +69,26 @@ export function featuredRoutine(
   }
   return routines.length ? { routine: routines[0], when: '' } : null;
 }
+
+/** De laatst opgeslagen training die vandaag begon, of null. */
+export function trainedToday(now: Date, workouts: Workout[]): Workout | null {
+  const today = toISODate(now);
+  for (let i = workouts.length - 1; i >= 0; i--) {
+    if (localDay(workouts[i].startedAt) === today) return workouts[i];
+  }
+  return null;
+}
+
+/**
+ * Het schema voor nog een training: het eerstvolgende dat vandaag nog niet gedaan is. Is alles vandaag al
+ * gedaan, dan gewoon het uitgelichte schema.
+ */
+export function nextRoutine(
+  routines: Routine[],
+  now: Date,
+  workouts: Workout[],
+): { routine: Routine; when: string } | null {
+  const today = toISODate(now);
+  const doneToday = new Set(workouts.filter((w) => localDay(w.startedAt) === today).map((w) => w.routineId));
+  return featuredRoutine(routines.filter((r) => !doneToday.has(r.id)), now) ?? featuredRoutine(routines, now);
+}
