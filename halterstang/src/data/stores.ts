@@ -1,4 +1,5 @@
-import { create } from 'zustand';
+import { useSyncExternalStore } from 'react';
+import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type {
   Dish, Exercise, Food, ISODate, LoggedSet, MealEntry, Routine, Settings, SleepNight, WeightEntry, Workout,
@@ -6,7 +7,45 @@ import type {
 import { newId, storageProxy } from './storage';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
 
-const storage = () => createJSONStorage(() => storageProxy);
+/*
+ * Hydratie. Met asynchrone opslag (deviceStorage) starten de stores met standaardwaarden tot het lezen klaar is.
+ * Contract: de UI wacht met lezen en schrijven tot `useHydrated()` true is (of `await whenHydrated()`).
+ * Vangnet: zolang een store niet klaar is met herstellen (of het lezen mislukte) schrijft hij niets weg,
+ * dus een te vroege actie kan de bewaarde gegevens nooit met standaardwaarden overschrijven. Een actie vóór
+ * het einde van de hydratie blijft wel niet bewaard; daarom is de poort het contract. Na een leesfout
+ * blijft de store op zijn geheugenstand en schrijft hij niets tot een geslaagde `rehydrateAll()`.
+ */
+type Track = { state: 'pending' | 'ready' | 'failed'; waiters: Set<() => void> };
+const tracks = new WeakMap<object, Track>();
+const globalListeners = new Set<() => void>();
+
+function setTrack(t: Track, state: Track['state']) {
+  t.state = state;
+  if (state !== 'pending') t.waiters.forEach((w) => w());
+  globalListeners.forEach((l) => l());
+}
+
+function makeStore<S extends object>(name: string, init: StateCreator<S, [], []>, pick: (s: S) => Partial<S>) {
+  const track: Track = { state: 'pending', waiters: new Set() };
+  const gated = {
+    getItem: storageProxy.getItem,
+    setItem: (k: string, v: string) => (track.state === 'ready' ? storageProxy.setItem(k, v) : undefined),
+    removeItem: storageProxy.removeItem,
+  };
+  const store = create<S>()(
+    persist(init, {
+      name,
+      storage: createJSONStorage(() => gated),
+      partialize: (s) => pick(s) as S,
+      onRehydrateStorage: () => {
+        setTrack(track, 'pending');
+        return (_state, error) => setTrack(track, error ? 'failed' : 'ready');
+      },
+    }),
+  );
+  tracks.set(store, track);
+  return store;
+}
 
 function upsertBy<T, K>(list: T[], item: T, key: (t: T) => K): T[] {
   const k = key(item);
@@ -21,14 +60,13 @@ export interface SettingsState {
 }
 
 export const createSettingsStore = () =>
-  create<SettingsState>()(
-    persist(
-      (set) => ({
-        settings: defaultSettings,
-        update: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
-      }),
-      { name: 'hs.settings', storage: storage(), partialize: (s) => ({ settings: s.settings }) as SettingsState },
-    ),
+  makeStore<SettingsState>(
+    'hs.settings',
+    (set) => ({
+      settings: defaultSettings,
+      update: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+    }),
+    (s) => ({ settings: s.settings }),
   );
 
 // Training
@@ -52,54 +90,45 @@ export interface TrainingState {
 }
 
 export const createTrainingStore = () =>
-  create<TrainingState>()(
-    persist(
-      (set, get) => ({
-        exercises: seedExercises,
-        routines: seedRoutines,
-        workouts: [],
-        active: null,
-        startWorkout: (routineId) => {
-          const routine = routineId ? get().routines.find((r) => r.id === routineId) : undefined;
-          set({
-            active: {
-              id: newId(),
-              routineId: routine ? routine.id : null,
-              name: routine ? routine.name : 'Training',
-              startedAt: new Date().toISOString(),
-              finishedAt: null,
-              sets: [],
-            },
-          });
-        },
-        logSet: (s) =>
-          set((st) =>
-            st.active
-              ? { active: { ...st.active, sets: [...st.active.sets, { ...s, doneAt: s.doneAt ?? new Date().toISOString() }] } }
-              : st,
-          ),
-        finishWorkout: (note) => {
-          const active = get().active;
-          if (!active) return null;
-          const done: Workout = {
-            ...active,
-            finishedAt: new Date().toISOString(),
-            ...(note ? { note } : {}),
-          };
-          set((st) => ({ workouts: [...st.workouts, done], active: null }));
-          return done;
-        },
-        cancelWorkout: () => set({ active: null }),
-        saveRoutine: (r) => set((st) => ({ routines: upsertBy(st.routines, r, (x) => x.id) })),
-        deleteRoutine: (id) => set((st) => ({ routines: st.routines.filter((r) => r.id !== id) })),
-        addExercise: (e) => set((st) => ({ exercises: upsertBy(st.exercises, e, (x) => x.id) })),
-      }),
-      {
-        name: 'hs.training',
-        storage: storage(),
-        partialize: (s) => ({ exercises: s.exercises, routines: s.routines, workouts: s.workouts, active: s.active }) as TrainingState,
+  makeStore<TrainingState>(
+    'hs.training',
+    (set, get) => ({
+      exercises: seedExercises,
+      routines: seedRoutines,
+      workouts: [],
+      active: null,
+      startWorkout: (routineId) => {
+        const routine = routineId ? get().routines.find((r) => r.id === routineId) : undefined;
+        set({
+          active: {
+            id: newId(),
+            routineId: routine ? routine.id : null,
+            name: routine ? routine.name : 'Training',
+            startedAt: new Date().toISOString(),
+            finishedAt: null,
+            sets: [],
+          },
+        });
       },
-    ),
+      logSet: (s) =>
+        set((st) =>
+          st.active
+            ? { active: { ...st.active, sets: [...st.active.sets, { ...s, doneAt: s.doneAt ?? new Date().toISOString() }] } }
+            : st,
+        ),
+      finishWorkout: (note) => {
+        const active = get().active;
+        if (!active) return null;
+        const done: Workout = { ...active, finishedAt: new Date().toISOString(), ...(note ? { note } : {}) };
+        set((st) => ({ workouts: [...st.workouts, done], active: null }));
+        return done;
+      },
+      cancelWorkout: () => set({ active: null }),
+      saveRoutine: (r) => set((st) => ({ routines: upsertBy(st.routines, r, (x) => x.id) })),
+      deleteRoutine: (id) => set((st) => ({ routines: st.routines.filter((r) => r.id !== id) })),
+      addExercise: (e) => set((st) => ({ exercises: upsertBy(st.exercises, e, (x) => x.id) })),
+    }),
+    (s) => ({ exercises: s.exercises, routines: s.routines, workouts: s.workouts, active: s.active }),
   );
 
 // Voeding
@@ -115,23 +144,18 @@ export interface NutritionState {
 }
 
 export const createNutritionStore = () =>
-  create<NutritionState>()(
-    persist(
-      (set) => ({
-        entries: [],
-        foods: [],
-        dishes: [],
-        addEntry: (e) => set((st) => ({ entries: [...st.entries, { ...e, id: e.id ?? newId() }] })),
-        removeEntry: (id) => set((st) => ({ entries: st.entries.filter((e) => e.id !== id) })),
-        saveFood: (f) => set((st) => ({ foods: upsertBy(st.foods, f, (x) => x.id) })),
-        saveDish: (d) => set((st) => ({ dishes: upsertBy(st.dishes, d, (x) => x.id) })),
-      }),
-      {
-        name: 'hs.nutrition',
-        storage: storage(),
-        partialize: (s) => ({ entries: s.entries, foods: s.foods, dishes: s.dishes }) as NutritionState,
-      },
-    ),
+  makeStore<NutritionState>(
+    'hs.nutrition',
+    (set) => ({
+      entries: [],
+      foods: [],
+      dishes: [],
+      addEntry: (e) => set((st) => ({ entries: [...st.entries, { ...e, id: e.id ?? newId() }] })),
+      removeEntry: (id) => set((st) => ({ entries: st.entries.filter((e) => e.id !== id) })),
+      saveFood: (f) => set((st) => ({ foods: upsertBy(st.foods, f, (x) => x.id) })),
+      saveDish: (d) => set((st) => ({ dishes: upsertBy(st.dishes, d, (x) => x.id) })),
+    }),
+    (s) => ({ entries: s.entries, foods: s.foods, dishes: s.dishes }),
   );
 
 // Lichaam
@@ -144,18 +168,17 @@ export interface BodyState {
 }
 
 export const createBodyStore = () =>
-  create<BodyState>()(
-    persist(
-      (set) => ({
-        weights: [],
-        addWeight: (e) =>
-          set((st) => ({
-            weights: [...st.weights, { ...e, id: e.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)),
-          })),
-        removeWeight: (id) => set((st) => ({ weights: st.weights.filter((w) => w.id !== id) })),
-      }),
-      { name: 'hs.body', storage: storage(), partialize: (s) => ({ weights: s.weights }) as BodyState },
-    ),
+  makeStore<BodyState>(
+    'hs.body',
+    (set) => ({
+      weights: [],
+      addWeight: (e) =>
+        set((st) => ({
+          weights: [...st.weights, { ...e, id: e.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)),
+        })),
+      removeWeight: (id) => set((st) => ({ weights: st.weights.filter((w) => w.id !== id) })),
+    }),
+    (s) => ({ weights: s.weights }),
   );
 
 // Slaap
@@ -167,17 +190,16 @@ export interface SleepState {
 }
 
 export const createSleepStore = () =>
-  create<SleepState>()(
-    persist(
-      (set) => ({
-        nights: [],
-        upsertNight: (n) =>
-          set((st) => ({
-            nights: upsertBy(st.nights, n, (x: SleepNight) => x.date as ISODate).sort((a, b) => a.date.localeCompare(b.date)),
-          })),
-      }),
-      { name: 'hs.sleep', storage: storage(), partialize: (s) => ({ nights: s.nights }) as SleepState },
-    ),
+  makeStore<SleepState>(
+    'hs.sleep',
+    (set) => ({
+      nights: [],
+      upsertNight: (n) =>
+        set((st) => ({
+          nights: upsertBy(st.nights, n, (x: SleepNight) => x.date as ISODate).sort((a, b) => a.date.localeCompare(b.date)),
+        })),
+    }),
+    (s) => ({ nights: s.nights }),
   );
 
 export const useSettings = createSettingsStore();
@@ -186,9 +208,37 @@ export const useNutrition = createNutritionStore();
 export const useBody = createBodyStore();
 export const useSleep = createSleepStore();
 
-/** Leest alle stores opnieuw uit de huidige opslag; wacht tot dat klaar is (bij het opstarten en in tests). */
+const globalStores: object[] = [useSettings, useTraining, useNutrition, useBody, useSleep];
+
+const trackOf = (store: object): Track => tracks.get(store) as Track;
+
+/**
+ * Belofte die klaar is zodra alle gegeven stores (standaard de vijf globale) klaar zijn met herstellen.
+ * Ook na een leesfout wordt ze opgelost; de fout komt via onStorageError binnen.
+ */
+export function whenHydrated(stores: object[] = globalStores): Promise<void> {
+  return Promise.all(
+    stores.map((s) => {
+      const t = trackOf(s);
+      return t.state !== 'pending' ? Promise.resolve() : new Promise<void>((res) => t.waiters.add(res));
+    }),
+  ).then(() => undefined);
+}
+
+const allDone = () => globalStores.every((s) => trackOf(s).state !== 'pending');
+const subscribeHydration = (l: () => void) => {
+  globalListeners.add(l);
+  return () => {
+    globalListeners.delete(l);
+  };
+};
+
+/** True zodra de vijf globale stores klaar zijn met herstellen; wacht hiermee met lezen en schrijven. */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(subscribeHydration, allDone, allDone);
+}
+
+/** Leest alle globale stores opnieuw uit de huidige opslag en wacht tot dat klaar is. */
 export async function rehydrateAll(): Promise<void> {
-  await Promise.all(
-    [useSettings, useTraining, useNutrition, useBody, useSleep].map((s) => s.persist.rehydrate()),
-  );
+  await Promise.all([useSettings, useTraining, useNutrition, useBody, useSleep].map((s) => s.persist.rehydrate()));
 }

@@ -41,35 +41,60 @@ function device(): AsyncStorageLike | null {
   return asyncStorage;
 }
 
-/** Opslag op het toestel (AsyncStorage; localStorage op het web). Valt terug op geheugen als dat niet kan. */
+/**
+ * Opslag op het toestel (AsyncStorage; localStorage op het web). Valt alleen terug op geheugen als de
+ * native module ontbreekt (jest). Fouten van AsyncStorage worden doorgegeven, nooit omgezet in "leeg";
+ * de storageProxy meldt ze via onStorageError.
+ */
 export const deviceStorage: KeyValueStorage = {
-  async getItem(key) {
-    try {
-      const s = device();
-      return s ? await s.getItem(key) : await fallback.getItem(key);
-    } catch {
-      return null;
-    }
+  getItem: async (key) => {
+    const s = device();
+    return s ? s.getItem(key) : fallback.getItem(key);
   },
-  async setItem(key, value) {
-    try {
-      const s = device();
-      if (s) await s.setItem(key, value);
-      else await fallback.setItem(key, value);
-    } catch {
-      /* opslaan mislukt: de app blijft werken met wat in het geheugen staat */
-    }
+  setItem: async (key, value) => {
+    const s = device();
+    if (s) await s.setItem(key, value);
+    else await fallback.setItem(key, value);
   },
-  async removeItem(key) {
-    try {
-      const s = device();
-      if (s) await s.removeItem(key);
-      else await fallback.removeItem(key);
-    } catch {
-      /* negeren */
-    }
+  removeItem: async (key) => {
+    const s = device();
+    if (s) await s.removeItem(key);
+    else await fallback.removeItem(key);
   },
 };
+
+export type StorageError = { op: 'read' | 'write' | 'remove'; key: string; error: unknown };
+const errorListeners = new Set<(e: StorageError) => void>();
+
+/** Meldt elke lees-, schrijf- en verwijderfout van de opslag. Geeft een functie terug om te stoppen met luisteren. */
+export function onStorageError(listener: (e: StorageError) => void): () => void {
+  errorListeners.add(listener);
+  return () => {
+    errorListeners.delete(listener);
+  };
+}
+
+function report(op: StorageError['op'], key: string, error: unknown): void {
+  if (errorListeners.size === 0) console.warn(`Opslagfout (${op} ${key})`, error);
+  errorListeners.forEach((l) => l({ op, key, error }));
+}
+
+const isPromise = (v: unknown): v is Promise<unknown> => typeof (v as { then?: unknown })?.then === 'function';
+
+// Houdt sync opslag sync (stores herstellen dan direct) en meldt fouten één keer.
+function guarded<T>(op: StorageError['op'], key: string, rethrow: boolean, run: () => T | Promise<T>): T | Promise<T | undefined> | undefined {
+  const fail = (error: unknown) => {
+    report(op, key, error);
+    if (rethrow) throw error;
+    return undefined;
+  };
+  try {
+    const r = run();
+    return isPromise(r) ? (r as Promise<T>).catch(fail) : r;
+  } catch (e) {
+    return fail(e);
+  }
+}
 
 let current: KeyValueStorage = deviceStorage;
 
@@ -80,9 +105,10 @@ export function setStorage(s: KeyValueStorage): void {
 
 /** Wat de stores gebruiken: delegeert naar de huidige opslag. */
 export const storageProxy: KeyValueStorage = {
-  getItem: (key) => current.getItem(key),
-  setItem: (key, value) => current.setItem(key, value),
-  removeItem: (key) => current.removeItem(key),
+  // Leesfouten worden doorgegeven: de store blijft dan op zijn geheugenstand en schrijft niets terug.
+  getItem: (key) => guarded('read', key, true, () => current.getItem(key)) as string | null | Promise<string | null>,
+  setItem: (key, value) => guarded('write', key, false, () => current.setItem(key, value)) as void | Promise<void>,
+  removeItem: (key) => guarded('remove', key, false, () => current.removeItem(key)) as void | Promise<void>,
 };
 
 /** Korte unieke id: tijd plus willekeur. */
