@@ -80,3 +80,21 @@ export function plateColor(kg: number): string {
 export function plateHeight(kg: number): number {
   return plateStyle(kg).height;
 }
+
+// readonly: de functie geeft gedeelde objecten uit de tabel terug.
+export type PlateChipColors = { readonly bg: string; readonly fg: string };
+
+// Schijfjes met tekst erop: donkerdere vullingen dan plateColor zodat het getal leesbaar blijft.
+const plateChipStyles: Readonly<Record<number, PlateChipColors>> = {
+  25: { bg: '#C22F26', fg: '#FFFFFF' },
+  20: { bg: '#2B62C9', fg: '#FFFFFF' },
+  15: { bg: '#F2C230', fg: colors.dark },
+  10: { bg: '#1B7F49', fg: '#FFFFFF' },
+  5: { bg: '#F3F3F1', fg: colors.dark },
+};
+const plateChipGrey: PlateChipColors = { bg: '#8E9196', fg: colors.dark };
+
+/** Vulling en tekstkleur voor een schijfje met het gewicht erop. 2,5, 1,25 en elk ander gewicht: grijs. */
+export function plateChipColors(kg: number): PlateChipColors {
+  return plateChipStyles[kg] ?? plateChipGrey;
+}

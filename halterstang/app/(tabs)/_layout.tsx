@@ -30,6 +30,7 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: tab.title,
+            tabBarButtonTestID: `tab-${tab.name}`,
             tabBarIcon: ({ color }) => <TabIcon name={tab.icon} color={color as string} />,
             tabBarLabel: ({ focused, color, children }) => (
               <Txt size={12} weight={focused ? 600 : 500} style={{ color: color as string }}>

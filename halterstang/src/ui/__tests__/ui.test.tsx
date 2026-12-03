@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { plateColor, plateHeight } from '@/theme/tokens';
-import { BarChart, Barbell, EmptyState, LineChart, Row } from '@/ui';
+import { plateChipColors, plateColor, plateHeight } from '@/theme/tokens';
+import { BarChart, Barbell, EmptyState, LineChart, PlateChip, Row } from '@/ui';
 
 // @testing-library/react-native 14: render is async.
 
@@ -52,6 +52,33 @@ describe('plateColor en plateHeight', () => {
     expect(plateHeight(20)).toBe(0.92);
     expect(plateHeight(2.5)).toBe(0.42);
     expect(plateHeight(1.25)).toBe(0.36);
+  });
+});
+
+describe('plateChipColors', () => {
+  it('geeft donkerdere vullingen met leesbare tekst', () => {
+    expect(plateChipColors(25)).toEqual({ bg: '#C22F26', fg: '#FFFFFF' });
+    expect(plateChipColors(20)).toEqual({ bg: '#2B62C9', fg: '#FFFFFF' });
+    expect(plateChipColors(15)).toEqual({ bg: '#F2C230', fg: '#1D1F21' });
+    expect(plateChipColors(10)).toEqual({ bg: '#1B7F49', fg: '#FFFFFF' });
+    expect(plateChipColors(5)).toEqual({ bg: '#F3F3F1', fg: '#1D1F21' });
+    expect(plateChipColors(2.5)).toEqual({ bg: '#8E9196', fg: '#1D1F21' });
+    expect(plateChipColors(1.25)).toEqual({ bg: '#8E9196', fg: '#1D1F21' });
+  });
+
+  it('geeft elk ander gewicht het grijze paar', () => {
+    for (const kg of [0, 7.5, 30, 0.5, NaN]) {
+      expect(plateChipColors(kg)).toEqual({ bg: '#8E9196', fg: '#1D1F21' });
+    }
+  });
+});
+
+describe('PlateChip', () => {
+  it('gebruikt plateChipColors voor vulling en tekst', async () => {
+    await render(<PlateChip kg={20} />);
+    const chip = screen.getByLabelText('20 kg');
+    expect(StyleSheet.flatten(chip.props.style).backgroundColor).toBe('#2B62C9');
+    expect(StyleSheet.flatten(screen.getByText('20').props.style).color).toBe('#FFFFFF');
   });
 });
 

@@ -1,4 +1,5 @@
-import { renderRouter, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { act, renderRouter, screen } from 'expo-router/testing-library';
 
 // Elke route uit de routetabel in ARCHITECTURE.md moet in jest renderen.
 const routes: [url: string, title: string][] = [
@@ -29,6 +30,43 @@ const routes: [url: string, title: string][] = [
   ['/start/health', 'Apple Health koppelen'],
   ['/start/weegschaal', 'Weegschaal koppelen'],
   ['/instellingen', 'Instellingen'],
+  ['/diagnose', 'Diagnose'],
+];
+
+// Schermen binnen (tabs): de menubalk blijft staan en de tab van het onderdeel is actief.
+const tabScreens: [url: string, tab: string][] = [
+  ['/', 'index'],
+  ['/training', 'training'],
+  ['/training/historie', 'training'],
+  ['/training/records', 'training'],
+  ['/voeding', 'voeding'],
+  ['/voeding/week', 'voeding'],
+  ['/slaap', 'slaap'],
+  ['/slaap/trend', 'slaap'],
+  ['/gewicht', 'gewicht'],
+  ['/progressie', 'progressie'],
+  ['/progressie/gewicht', 'progressie'],
+];
+
+// Focusschermen staan buiten (tabs), dus zonder menubalk.
+const focusScreens = [
+  '/training/schema/push-a',
+  '/training/oefeningen',
+  '/training/sessie',
+  '/training/rust',
+  '/training/klaar',
+  '/training/oefening/bankdrukken',
+  '/training/schijven',
+  '/voeding/toevoegen',
+  '/voeding/scan',
+  '/voeding/gerecht/kwark',
+  '/gewicht/wegen',
+  '/gewicht/lichaam',
+  '/start/doel',
+  '/start/health',
+  '/start/weegschaal',
+  '/instellingen',
+  '/diagnose',
 ];
 
 describe('routes', () => {
@@ -37,6 +75,32 @@ describe('routes', () => {
     expect(screen).toHavePathname(url);
     expect(screen.getAllByText(title).length).toBeGreaterThan(0);
     expect(screen.getByText('Nog niet gebouwd')).toBeTruthy();
+  });
+
+  it.each(tabScreens)('%s toont de menubalk met tab %s actief', async (url, tab) => {
+    await renderRouter('./app', { initialUrl: url });
+    expect(screen).toHavePathname(url);
+    expect(screen.getByTestId(`tab-${tab}`)).toBeSelected();
+    const others = screen.getAllByTestId(/^tab-/).filter((t) => t.props.testID !== `tab-${tab}`);
+    expect(others).toHaveLength(5);
+    for (const other of others) expect(other).not.toBeSelected();
+  });
+
+  it.each([
+    ['/training/historie', '/training'],
+    ['/voeding/week', '/voeding'],
+    ['/slaap/trend', '/slaap'],
+    ['/progressie/gewicht', '/progressie'],
+  ])('terug vanaf %s gaat naar %s, ook na openen via een link', async (url, parent) => {
+    await renderRouter('./app', { initialUrl: url });
+    await act(() => router.back());
+    expect(screen).toHavePathname(parent);
+  });
+
+  it.each(focusScreens)('%s staat buiten de menubalk', async (url) => {
+    await renderRouter('./app', { initialUrl: url });
+    expect(screen).toHavePathname(url);
+    expect(screen.queryAllByTestId(/^tab-/)).toHaveLength(0);
   });
 
   it('/dev/ui toont elke bouwsteen', async () => {

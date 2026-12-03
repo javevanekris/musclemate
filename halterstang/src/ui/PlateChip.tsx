@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { colors, plateColor } from '@/theme/tokens';
+import { plateChipColors } from '@/theme/tokens';
 
 import { decimal } from './decimal';
 import { Txt } from './Txt';
@@ -9,22 +9,12 @@ export type PlateChipProps = {
   kg: number;
 };
 
-// B-Instellingen gebruikt donkerdere tinten met witte tekst; die kleuren staan niet in de stijl.
-// Daarom de schijfkleur zelf, met de tekstkleur die er het meeste contrast op geeft:
-// licht op rood (25), donker op de rest.
-function labelColor(kg: number): string {
-  return plateColor(kg) === plateColor(25) ? colors.text : colors.dark;
-}
-
-/** Klein blokje in de kleur van een schijf met het gewicht erin ("25", "1,25"). */
+/** Klein blokje in de kleur van een schijf met het gewicht erin ("25", "1,25"), zoals in B-Instellingen. */
 export function PlateChip({ kg }: PlateChipProps) {
+  const { bg, fg } = plateChipColors(kg);
   return (
-    <View
-      accessible
-      accessibilityLabel={`${decimal(kg)} kg`}
-      style={[styles.chip, { backgroundColor: plateColor(kg) }]}
-    >
-      <Txt size={14} weight={600} style={{ color: labelColor(kg) }}>
+    <View accessible accessibilityLabel={`${decimal(kg)} kg`} style={[styles.chip, { backgroundColor: bg }]}>
+      <Txt size={14} weight={600} style={{ color: fg }}>
         {decimal(kg)}
       </Txt>
     </View>
