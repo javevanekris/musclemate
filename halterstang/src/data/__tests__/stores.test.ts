@@ -1,0 +1,136 @@
+import { toISODate } from '../../domain/dates';
+import { macrosFor, sumMacros } from '../../domain/nutrition';
+import { sleepMinutes } from '../../domain/sleep';
+import {
+  clearAllData,
+  createTrainingStore,
+  defaultSettings,
+  loadDemoData,
+  memoryStorage,
+  seedRoutines,
+  setStorage,
+  useBody,
+  useNutrition,
+  useSettings,
+  useSleep,
+  useTraining,
+} from '..';
+
+beforeEach(() => {
+  setStorage(memoryStorage());
+});
+
+describe('training store', () => {
+  it('startWorkout zet een actieve training op zonder sets', () => {
+    const store = createTrainingStore();
+    store.getState().startWorkout('push-a');
+    const active = store.getState().active;
+    expect(active?.name).toBe('Push A');
+    expect(active?.sets).toEqual([]);
+  });
+
+  it('logSet voegt een set met doneAt toe', () => {
+    const store = createTrainingStore();
+    store.getState().startWorkout('push-a');
+    store.getState().logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    const sets = store.getState().active!.sets;
+    expect(sets).toHaveLength(1);
+    expect(sets[0]).toMatchObject({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    expect(typeof sets[0].doneAt).toBe('string');
+  });
+
+  it('een nieuwe store op dezelfde opslag herstelt de actieve training', () => {
+    const first = createTrainingStore();
+    first.getState().startWorkout('push-a');
+    first.getState().logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    const second = createTrainingStore();
+    expect(second.getState().active?.sets.length).toBe(1);
+  });
+
+  it('finishWorkout verplaatst active naar workouts', () => {
+    const store = createTrainingStore();
+    store.getState().startWorkout('push-a');
+    store.getState().logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    store.getState().finishWorkout('goed');
+    const s = store.getState();
+    expect(s.active).toBeNull();
+    expect(s.workouts).toHaveLength(1);
+    expect(s.workouts[0].finishedAt).not.toBeNull();
+    expect(s.workouts[0].note).toBe('goed');
+  });
+});
+
+describe('seed', () => {
+  it('Push A heeft de verwachte oefeningen', () => {
+    const push = seedRoutines.find((r) => r.id === 'push-a')!;
+    expect(push.name).toBe('Push A');
+    expect(push.weekday).toBe(4);
+    expect(push.items).toEqual([
+      { exerciseId: 'bankdrukken', sets: 4, reps: 8, weightKg: 70 },
+      { exerciseId: 'schouderdrukken', sets: 3, reps: 10, weightKg: 40 },
+      { exerciseId: 'incline-dumbbell-press', sets: 3, reps: 10, weightKg: 24 },
+      { exerciseId: 'triceps-pushdown', sets: 3, reps: 12, weightKg: 25 },
+    ]);
+  });
+
+  it('defaultSettings klopt', () => {
+    expect(defaultSettings).toMatchObject({
+      goalKcal: 2400, goalProteinG: 160, goalCarbsG: 260, goalFatG: 75,
+      goalSleepMin: 480, bedtimeGoal: '23:00', workoutsPerWeek: 4, barKg: 20,
+      platesKg: [25, 20, 15, 10, 5, 2.5, 1.25], restSec: 120, onboarded: false,
+    });
+  });
+
+  it('heeft minstens 30 oefeningen met unieke ids', () => {
+    const { seedExercises } = require('..');
+    expect(seedExercises.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(seedExercises.map((e: { id: string }) => e.id)).size).toBe(seedExercises.length);
+    for (const id of ['squat', 'deadlift', 'barbell-row', 'pull-up']) {
+      expect(seedExercises.some((e: { id: string }) => e.id === id)).toBe(true);
+    }
+  });
+});
+
+describe('demo data', () => {
+  const now = new Date(2026, 11, 3, 17);
+
+  it('loadDemoData vult de voorbeelddata van vandaag', () => {
+    loadDemoData(now);
+    const today = toISODate(now);
+    const todays = useNutrition.getState().entries.filter((e) => e.date === today);
+    const total = sumMacros(todays);
+    expect(total.kcal).toBe(1640);
+    expect(Math.round(total.protein)).toBe(112);
+    expect(Math.round(total.carbs)).toBe(168);
+    expect(Math.round(total.fat)).toBe(54);
+
+    const weights = [...useBody.getState().weights].sort((a, b) => a.at.localeCompare(b.at));
+    const latest = weights[weights.length - 1];
+    expect(latest.weightKg).toBe(82.4);
+    expect(latest.fatPct).toBe(18.6);
+    expect(latest.segments?.legRightKg).toBe(10.3);
+
+    const nights = [...useSleep.getState().nights].sort((a, b) => a.date.localeCompare(b.date));
+    expect(nights).toHaveLength(28);
+    expect(nights[nights.length - 1].minutes).toBe(432);
+    expect(sleepMinutes(nights[27].bedAt, nights[27].wakeAt)).toBe(432);
+
+    expect(useSettings.getState().settings).toMatchObject({ onboarded: true, goalWeightKg: 80 });
+    expect(useTraining.getState().workouts.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('clearAllData maakt alles leeg en zet de standaardinstellingen terug', () => {
+    loadDemoData(now);
+    clearAllData();
+    expect(useNutrition.getState().entries).toEqual([]);
+    expect(useBody.getState().weights).toEqual([]);
+    expect(useSleep.getState().nights).toEqual([]);
+    expect(useTraining.getState().workouts).toEqual([]);
+    expect(useTraining.getState().active).toBeNull();
+    expect(useSettings.getState().settings).toEqual(defaultSettings);
+  });
+
+  it('macrosFor blijft bruikbaar naast de store', () => {
+    expect(macrosFor({ id: 'x', name: 'x', kcal100: 100, protein100: 10, carbs100: 10, fat100: 1, portionG: 100, source: 'eigen' }, 50).kcal).toBe(50);
+  });
+});
