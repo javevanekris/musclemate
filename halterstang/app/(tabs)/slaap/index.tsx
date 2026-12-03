@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Nacht } from '@/features/slaap/Nacht';
 
 export default function SlaapRoute() {
-  return (
-    <Screen tabBar>
-      <Header title="Slaap" />
-      <EmptyState title="Slaap" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Nacht />;
 }

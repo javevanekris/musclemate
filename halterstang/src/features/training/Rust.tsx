@@ -8,9 +8,9 @@ import { useSettings, useTraining } from '@/data';
 import { kg } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
 import { colors, radius, space } from '@/theme/tokens';
-import { Barbell, Button, Cond, ProgressBar, Screen, Segments, Tap, Txt } from '@/ui';
+import { Barbell, Button, Cond, ProgressBar, Screen, Segments, Tap, Txt, useContentWidth } from '@/ui';
 
-import { nameOf, useContentWidth, useNow } from './hooks';
+import { nameOf, useNow } from './hooks';
 import { NoWorkout } from './NoWorkout';
 import { itemsDone, nextPlannedSet, previousSessionSets, restSecFor, startValues } from './session';
 import { clock, platesLong, setsSummary, weightText } from './text';

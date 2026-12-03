@@ -8,9 +8,8 @@ import { platesPerSide } from '@/domain/plates';
 import { bestSet, epley1RM } from '@/domain/strength';
 import type { LoggedSet } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
-import { Barbell, BigNumber, Cond, EmptyState, Header, LineChart, Row, Screen, Txt } from '@/ui';
+import { Barbell, BigNumber, Cond, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth } from '@/ui';
 
-import { useContentWidth } from './hooks';
 import { clock, platesLong, weightText } from './text';
 
 const WEEKS = 12;

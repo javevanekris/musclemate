@@ -4,10 +4,9 @@ import { useNutrition, useSettings } from '@/data';
 import { isoWeek } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { colors, space } from '@/theme/tokens';
-import { BarChart, BigNumber, Cond, EmptyState, Header, Row, Screen, Txt } from '@/ui';
+import { BarChart, BigNumber, Cond, EmptyState, Header, Row, Screen, Txt, useContentWidth } from '@/ui';
 
 import { weekSummary } from './day';
-import { useContentWidth } from '../training/hooks';
 
 /** B-VoedingWeek: gemiddelde kcal over de volledige dagen van deze week, staafgrafiek en tabel per dag. */
 export function Week() {

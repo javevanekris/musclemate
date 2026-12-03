@@ -1,0 +1,367 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import {
+  clearAllData, loadDemoData, memoryStorage, setStorage, useBody, useSettings, useSleep,
+} from '@/data';
+import { scale as realScale, setScale } from '@/services/scale';
+import type { ScaleService } from '@/services/scale';
+
+// Donderdag 3 december 2026, 17:00: de dag van de ontwerpen en de demodata.
+const NOW = new Date(2026, 11, 3, 17);
+
+// De eerste test laadt de hele routeboom; met een koude cache duurt dat langer dan 5 s.
+jest.setTimeout(30000);
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW });
+  setStorage(memoryStorage());
+  clearAllData();
+});
+
+afterEach(() => {
+  setScale(null);
+  jest.useRealTimers();
+});
+
+const open = (url: string) => renderRouter('./app', { initialUrl: url });
+const noNaN = () => expect(JSON.stringify(screen.toJSON())).not.toContain('NaN');
+const tick = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+
+const urls = ['/slaap', '/slaap/trend', '/gewicht', '/gewicht/wegen', '/gewicht/lichaam', '/progressie', '/progressie/gewicht'];
+
+describe('lege stores', () => {
+  it.each(urls)('%s rendert zonder NaN', async (url) => {
+    await open(url);
+    expect(screen).toHavePathname(url);
+    noNaN();
+  });
+
+  it('Nacht toont een lege staat met "Handmatig invoeren"', async () => {
+    await open('/slaap');
+    expect(screen.getByText('Nog geen slaap')).toBeTruthy();
+    expect(screen.getByText('Handmatig invoeren')).toBeTruthy();
+  });
+
+  it('Trend toont een lege staat', async () => {
+    await open('/slaap/trend');
+    expect(screen.getByText('Nog geen nachten')).toBeTruthy();
+  });
+
+  it('Gewicht toont een lege staat en "Nu wegen"', async () => {
+    await open('/gewicht');
+    expect(screen.getByText('Nog geen gewicht')).toBeTruthy();
+    expect(screen.getByText('Nu wegen')).toBeTruthy();
+    expect(screen.getByText('Handmatig invoeren')).toBeTruthy();
+  });
+
+  it('Samenstelling toont een lege staat', async () => {
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('Nog geen meting')).toBeTruthy();
+  });
+
+  it('Progressie toont een lege staat', async () => {
+    await open('/progressie');
+    expect(screen.getByText('Nog geen voortgang')).toBeTruthy();
+  });
+
+  it('GewichtVerloop toont een lege staat', async () => {
+    await open('/progressie/gewicht');
+    expect(screen.getByText('Nog geen gewicht')).toBeTruthy();
+  });
+});
+
+describe('met demodata', () => {
+  beforeEach(() => loadDemoData(NOW));
+
+  it.each(urls)('%s rendert zonder NaN', async (url) => {
+    await open(url);
+    expect(screen).toHavePathname(url);
+    noNaN();
+  });
+
+  it('Nacht toont 7:12 en de tijden in bed', async () => {
+    await open('/slaap');
+    expect(screen.getByText('7:12')).toBeTruthy();
+    expect(screen.getByText('Nacht van woensdag op donderdag')).toBeTruthy();
+    expect(screen.getByText('In bed van 23:38 tot 06:50, doel 8 uur')).toBeTruthy();
+    expect(screen.getByText('Bedtijd, doel')).toBeTruthy();
+    expect(screen.getByText('23:00')).toBeTruthy();
+    expect(screen.getByText('Apple Health, tijd in bed')).toBeTruthy();
+  });
+
+  it('Trend toont het gemiddelde en de bedtijden', async () => {
+    await open('/slaap/trend');
+    expect(screen.getByText('uur per nacht')).toBeTruthy();
+    expect(screen.getByText('Gemiddelde bedtijd')).toBeTruthy();
+    expect(screen.getByText('Vroegste bedtijd')).toBeTruthy();
+    expect(screen.getByText(/^Later naar bed dan je doel van 23:00 op \d+ van de 28 avonden\.$/)).toBeTruthy();
+  });
+
+  it('Gewicht toont 82,4 kg, het doel en de spiermassa per lichaamsdeel', async () => {
+    await open('/gewicht');
+    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.getByText(/Doel 80,0 kg/)).toBeTruthy();
+    expect(screen.getByText('18,6%')).toBeTruthy();
+    expect(screen.getByText('Arm links')).toBeTruthy();
+    expect(screen.getByText('0,85 × lichaamsgewicht')).toBeTruthy();
+  });
+
+  it('Gewicht zonder doel toont geen doelregel', async () => {
+    useSettings.getState().update({ goalWeightKg: null });
+    await open('/gewicht');
+    expect(screen.queryByText(/Doel/)).toBeNull();
+    expect(screen.getByText('82,4')).toBeTruthy();
+  });
+
+  it('een gewicht met de hand ("82,4") wordt opgeslagen', async () => {
+    useBody.setState({ weights: [] });
+    await open('/gewicht');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), '82,4');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    const list = useBody.getState().weights;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ weightKg: 82.4, source: 'handmatig' });
+    expect(screen.getByText('82,4')).toBeTruthy();
+  });
+
+  it('een gewicht met een punt ("81.9") werkt ook en onzin wordt geweigerd', async () => {
+    await open('/gewicht');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), 'abc');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(screen.getByText('Vul een gewicht in kg in')).toBeTruthy();
+    const before = useBody.getState().weights.length;
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), '81.9');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(useBody.getState().weights).toHaveLength(before + 1);
+    expect(useBody.getState().weights.at(-1)?.weightKg).toBe(81.9);
+  });
+
+  it('een nacht met de hand (23:38 tot 06:50) wordt als handmatig opgeslagen', async () => {
+    useSleep.setState({ nights: [] });
+    await open('/slaap');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.changeText(screen.getByLabelText('Naar bed'), '23:38');
+    await fireEvent.changeText(screen.getByLabelText('Opgestaan'), '06:50');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(useSleep.getState().nights).toEqual([
+      expect.objectContaining({ date: '2026-12-03', minutes: 432, source: 'handmatig' }),
+    ]);
+    expect(screen.getByText('7:12')).toBeTruthy();
+  });
+
+  it('een tijd die geen HH:mm is wordt geweigerd', async () => {
+    useSleep.setState({ nights: [] });
+    await open('/slaap');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.changeText(screen.getByLabelText('Naar bed'), '23.38');
+    await fireEvent.changeText(screen.getByLabelText('Opgestaan'), '06:50');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(screen.getByText('Vul de tijden in als uu:mm, bijvoorbeeld 23:38')).toBeTruthy();
+    expect(useSleep.getState().nights).toHaveLength(0);
+  });
+
+  it('Samenstelling toont de waarden van de laatste meting en de lichaamsdelen', async () => {
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('82,4 kg')).toBeTruthy();
+    expect(screen.getByText('18,6%')).toBeTruthy();
+    expect(screen.getByText('63,8 kg')).toBeTruthy();
+    expect(screen.getByText('58,9%')).toBeTruthy();
+    expect(screen.getByText('1.840')).toBeTruthy();
+    expect(screen.getByText('3,4 kg')).toBeTruthy();
+    expect(screen.getByLabelText(/Spiermassa per lichaamsdeel/)).toBeTruthy();
+  });
+
+  it('Samenstelling toont alleen wat de laatste meting heeft', async () => {
+    useBody.setState({
+      weights: [{ id: 'w', at: new Date(2026, 11, 3, 7, 5).toISOString(), weightKg: 82.4, source: 'handmatig' }],
+    });
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('82,4 kg')).toBeTruthy();
+    expect(screen.queryByText('Vet')).toBeNull();
+    expect(screen.queryByText('Spiermassa')).toBeNull();
+    expect(screen.queryByText('Lichaamswater')).toBeNull();
+    expect(screen.queryByLabelText(/Spiermassa per lichaamsdeel/)).toBeNull();
+    expect(screen.getByText(/alleen een gewicht/i)).toBeTruthy();
+  });
+
+  it('een vetpercentage buiten 3 tot 60 wordt niet getoond', async () => {
+    useBody.setState({
+      weights: [{ id: 'w', at: new Date(2026, 11, 3, 7, 5).toISOString(), weightKg: 82.4, fatPct: 75, source: 'weegschaal' }],
+    });
+    await open('/gewicht/lichaam');
+    expect(screen.queryByText('75,0%')).toBeNull();
+    expect(screen.queryByText('Vet')).toBeNull();
+  });
+
+  it('een vetpercentage buiten 3 tot 60 staat ook niet op het Gewicht-scherm', async () => {
+    useBody.setState({
+      weights: [{ id: 'w', at: new Date(2026, 11, 3, 7, 5).toISOString(), weightKg: 82.4, fatPct: 75, source: 'weegschaal' }],
+    });
+    await open('/gewicht');
+    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.queryByText('Vetpercentage')).toBeNull();
+  });
+
+  it('Progressie toont −3,7 kg, de krachttoename en de verlopen', async () => {
+    await open('/progressie');
+    expect(screen.getByText('−3,7')).toBeTruthy();
+    expect(screen.getByText('kg gewicht')).toBeTruthy();
+    expect(screen.getAllByText('+10')).toHaveLength(2);
+    expect(screen.getByText('Deadlift')).toBeTruthy();
+    expect(screen.getByText('110 naar 130 kg')).toBeTruthy();
+    expect(screen.getByText('86,1 naar 82,4 kg')).toBeTruthy();
+  });
+
+  it('GewichtVerloop toont −3,7 en de verwachting voor 80 kg', async () => {
+    await open('/progressie/gewicht');
+    expect(screen.getByText('−3,7')).toBeTruthy();
+    expect(screen.getByText(/^Bij dit tempo haal je 80 kg rond \d+ [a-z]+\.$/)).toBeTruthy();
+    expect(screen.getByText('Tempo')).toBeTruthy();
+    expect(screen.getByText('Laagste meting')).toBeTruthy();
+  });
+
+  it('GewichtVerloop kent de periodes 4 weken, 12 weken en Jaar', async () => {
+    await open('/progressie/gewicht');
+    await fireEvent.press(screen.getByText('4 weken'));
+    expect(screen.getByText('kg in 4 weken')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Jaar'));
+    expect(screen.getByText('kg in een jaar')).toBeTruthy();
+    noNaN();
+  });
+
+  it('GewichtVerloop zonder doel wijst naar Instellingen', async () => {
+    useSettings.getState().update({ goalWeightKg: null });
+    await open('/progressie/gewicht');
+    expect(screen.getByText(/doelgewicht/i)).toBeTruthy();
+    expect(screen.queryByText(/Bij dit tempo/)).toBeNull();
+  });
+
+  it('GewichtVerloop zegt het als het tempo van het doel af wijst', async () => {
+    useSettings.getState().update({ goalWeightKg: 90 });
+    await open('/progressie/gewicht');
+    expect(screen.getByText(/van je doel af/)).toBeTruthy();
+    expect(screen.queryByText(/Bij dit tempo/)).toBeNull();
+  });
+});
+
+describe('Wegen', () => {
+  const found = { id: 's1', name: 'Weegschaal' };
+
+  const fakeScale = (result: { weightKg: number; impedanceOhm: number | null }, frames: boolean = true): ScaleService => ({
+    scan: (onDevice) => {
+      onDevice(found);
+      return () => undefined;
+    },
+    measure: async (_id, onFrame) => {
+      if (frames) {
+        onFrame({ kind: 'live', weightKg: 82.1, stable: false });
+        onFrame({ kind: 'live', weightKg: result.weightKg, stable: true });
+      }
+      return result;
+    },
+  });
+
+  it('de terugval vindt niets en biedt na 20 s handmatig invoeren', async () => {
+    expect(realScale).toBeDefined();
+    await open('/gewicht/wegen');
+    expect(screen.getByText('Weegschaal zoeken...')).toBeTruthy();
+    expect(screen.queryByText('Geen weegschaal gevonden')).toBeNull();
+    await tick(19000);
+    expect(screen.queryByText('Geen weegschaal gevonden')).toBeNull();
+    await tick(1500);
+    expect(screen.getByText('Geen weegschaal gevonden')).toBeTruthy();
+    expect(screen.getByLabelText('Gewicht in kg')).toBeTruthy();
+  });
+
+  it('na de timeout kan het gewicht met de hand worden opgeslagen', async () => {
+    await open('/gewicht/wegen');
+    await tick(21000);
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), '82,4');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(useBody.getState().weights[0]).toMatchObject({ weightKg: 82.4, source: 'handmatig' });
+  });
+
+  it('met een volledig profiel krijgt de meting vet, water en rustverbruik', async () => {
+    useSettings.getState().update({ profile: { heightCm: 180, birthYear: 1990, sex: 'm' } });
+    setScale(fakeScale({ weightKg: 82.4, impedanceOhm: 500 }));
+    await open('/gewicht/wegen');
+    await act(async () => undefined);
+    const [entry] = useBody.getState().weights;
+    expect(entry.weightKg).toBe(82.4);
+    expect(entry.source).toBe('weegschaal');
+    expect(entry.fatPct).toBeGreaterThanOrEqual(3);
+    expect(entry.fatPct).toBeLessThanOrEqual(60);
+    expect(entry.waterPct).toBeGreaterThan(0);
+    expect(entry.bmrKcal).toBeGreaterThan(0);
+    expect(screen.getByText('Bekijk meting')).toBeTruthy();
+    noNaN();
+  });
+
+  it('zonder profiel wordt alleen het gewicht opgeslagen', async () => {
+    setScale(fakeScale({ weightKg: 82.4, impedanceOhm: 500 }));
+    await open('/gewicht/wegen');
+    await act(async () => undefined);
+    const [entry] = useBody.getState().weights;
+    expect(entry).toMatchObject({ weightKg: 82.4, source: 'weegschaal' });
+    expect(entry.fatPct).toBeUndefined();
+    expect(entry.bmrKcal).toBeUndefined();
+  });
+
+  it('zonder impedantie wordt alleen het gewicht opgeslagen', async () => {
+    useSettings.getState().update({ profile: { heightCm: 180, birthYear: 1990, sex: 'm' } });
+    setScale(fakeScale({ weightKg: 82.4, impedanceOhm: null }));
+    await open('/gewicht/wegen');
+    await act(async () => undefined);
+    const [entry] = useBody.getState().weights;
+    expect(entry.fatPct).toBeUndefined();
+  });
+
+  it('een onbetrouwbaar vetpercentage (buiten 3 tot 60) wordt niet opgeslagen', async () => {
+    useSettings.getState().update({ profile: { heightCm: 180, birthYear: 1990, sex: 'm' } });
+    // Zeer lage impedantie geeft een vetvrije massa boven het lichaamsgewicht en dus een negatief vetpercentage.
+    setScale(fakeScale({ weightKg: 60, impedanceOhm: 210 }));
+    await open('/gewicht/wegen');
+    await act(async () => undefined);
+    const [entry] = useBody.getState().weights;
+    expect(entry.weightKg).toBe(60);
+    expect(entry.fatPct).toBeUndefined();
+    expect(screen.getByText(/geen betrouwbare meting/i)).toBeTruthy();
+  });
+
+  it('toont het live gewicht uit de berichten van de weegschaal', async () => {
+    let finish: (r: { weightKg: number; impedanceOhm: number | null }) => void = () => undefined;
+    setScale({
+      scan: (onDevice) => {
+        onDevice(found);
+        return () => undefined;
+      },
+      measure: (_id, onFrame) =>
+        new Promise((resolve) => {
+          onFrame({ kind: 'live', weightKg: 82.1, stable: false });
+          finish = resolve;
+        }),
+    });
+    await open('/gewicht/wegen');
+    expect(screen.getByText('82,1')).toBeTruthy();
+    expect(screen.getByText('Weegschaal gevonden')).toBeTruthy();
+    expect(useBody.getState().weights).toHaveLength(0);
+    await act(async () => finish({ weightKg: 82.4, impedanceOhm: null }));
+    expect(screen.getByText('82,4')).toBeTruthy();
+  });
+
+  it('een mislukte meting toont de melding en biedt handmatig invoeren', async () => {
+    setScale({
+      scan: (onDevice) => {
+        onDevice(found);
+        return () => undefined;
+      },
+      measure: () => Promise.reject(new Error('Verbinding verbroken')),
+    });
+    await open('/gewicht/wegen');
+    await act(async () => undefined);
+    expect(screen.getByText('Verbinding verbroken')).toBeTruthy();
+    expect(screen.getByLabelText('Gewicht in kg')).toBeTruthy();
+  });
+});

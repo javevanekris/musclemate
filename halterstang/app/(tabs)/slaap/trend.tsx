@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Trend } from '@/features/slaap/Trend';
 
 export default function TrendRoute() {
-  return (
-    <Screen tabBar>
-      <Header back={{ label: 'Slaap', href: '/slaap' }} />
-      <EmptyState title="Slaap per week" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Trend />;
 }

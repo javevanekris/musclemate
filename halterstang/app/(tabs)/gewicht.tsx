@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Gewicht } from '@/features/lichaam/Gewicht';
 
 export default function GewichtRoute() {
-  return (
-    <Screen tabBar>
-      <Header title="Gewicht" />
-      <EmptyState title="Gewicht" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Gewicht />;
 }

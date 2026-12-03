@@ -1,0 +1,38 @@
+import { toISODate } from '@/domain/dates';
+import { sleepMinutes } from '@/domain/sleep';
+import type { SleepNight } from '@/domain/types';
+
+const MAX_NIGHT_MIN = 16 * 60;
+
+/** "23:38" naar minuten sinds middernacht; alles wat geen uu:mm is (23.38, 7:05, 24:00) geeft null. */
+export function parseClock(text: string): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text.trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+export const CLOCK_ERROR = 'Vul de tijden in als uu:mm, bijvoorbeeld 23:38';
+export const LENGTH_ERROR = 'Die nacht duurt langer dan 16 uur of is nul minuten';
+
+/**
+ * Een nacht uit twee getypte tijden. Opstaan is vandaag; naar bed is gisteren als die tijd later op de klok staat
+ * dan opstaan (23:38 en 06:50), anders vandaag (01:00 en 07:00).
+ */
+export function nightFromTimes(
+  bed: string,
+  wake: string,
+  now: Date,
+): { ok: true; night: SleepNight } | { ok: false; error: string } {
+  const bedMin = parseClock(bed);
+  const wakeMin = parseClock(wake);
+  if (bedMin === null || wakeMin === null) return { ok: false, error: CLOCK_ERROR };
+  const at = (dayOffset: number, minutes: number) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, Math.floor(minutes / 60), minutes % 60);
+  const wakeAt = at(0, wakeMin);
+  const bedAt = at(bedMin > wakeMin ? -1 : 0, bedMin);
+  const minutes = sleepMinutes(bedAt.toISOString(), wakeAt.toISOString());
+  if (minutes <= 0 || minutes > MAX_NIGHT_MIN) return { ok: false, error: LENGTH_ERROR };
+  return {
+    ok: true,
+    night: { date: toISODate(wakeAt), bedAt: bedAt.toISOString(), wakeAt: wakeAt.toISOString(), minutes, source: 'handmatig' },
+  };
+}

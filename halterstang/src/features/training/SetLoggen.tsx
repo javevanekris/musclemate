@@ -7,9 +7,8 @@ import { decimal, kg, parseDecimal } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
 import type { Exercise, LoggedSet, Settings } from '@/domain/types';
 import { colors, radius, space } from '@/theme/tokens';
-import { Barbell, Button, Cond, EmptyState, Screen, Segments, Stepper, Tap, Txt } from '@/ui';
+import { Barbell, Button, Cond, EmptyState, Screen, Segments, Stepper, Tap, Txt, useContentWidth } from '@/ui';
 
-import { useContentWidth } from './hooks';
 import { NoWorkout } from './NoWorkout';
 import { nextPlannedSet, previousSessionSets, restSecFor, startValues, type PlannedSet } from './session';
 import { clock, platesShort, weightText } from './text';

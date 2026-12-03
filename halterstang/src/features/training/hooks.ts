@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
 
 import { useTraining } from '@/data';
 import type { Exercise, ID } from '@/domain/types';
-import { space } from '@/theme/tokens';
 
 /**
  * De huidige tijd in milliseconden, elke `intervalMs` opnieuw. Timers rekenen hiermee vanaf tijdstempels,
@@ -16,15 +14,6 @@ export function useNow(intervalMs = 1000): number {
     return () => clearInterval(id);
   }, [intervalMs]);
   return now;
-}
-
-// Breedte van de ontwerpen (414 min 2 × 24); op bredere schermen niet breder.
-const DESIGN_WIDTH = 366;
-
-/** Breedte tussen de zijmarges, voor tekeningen als de halterstang. */
-export function useContentWidth(): number {
-  const { width } = useWindowDimensions();
-  return Math.max(0, Math.min(DESIGN_WIDTH, width - 2 * space.side));
 }
 
 /** Oefening bij id uit de store. */

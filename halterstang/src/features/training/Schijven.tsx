@@ -6,9 +6,8 @@ import { useSettings } from '@/data';
 import { decimal, kg, parseDecimal } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
 import { colors, plateColor, space } from '@/theme/tokens';
-import { Barbell, Button, EmptyState, Header, Row, Screen, Stepper, Txt } from '@/ui';
+import { Barbell, Button, EmptyState, Header, Row, Screen, Stepper, Txt, useContentWidth } from '@/ui';
 
-import { useContentWidth } from './hooks';
 import { plateGroups } from './text';
 
 const MAX_KG = 500;

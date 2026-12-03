@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Overzicht } from '@/features/progressie/Overzicht';
 
 export default function ProgressieRoute() {
-  return (
-    <Screen tabBar>
-      <Header title="Progressie" />
-      <EmptyState title="Progressie" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Overzicht />;
 }
