@@ -99,30 +99,53 @@ describe('lookupBarcode', () => {
 });
 
 describe('searchFoods', () => {
+  const NEW_URL =
+    'https://search.openfoodfacts.org/search?q=kwark%20%26%20co&langs=nl&page_size=20&fields=code,product_name,brands,nutriments,serving_quantity';
+  const OLD_URL =
+    'https://world.openfoodfacts.org/cgi/search.pl?search_terms=kwark%20%26%20co&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments,serving_quantity&lc=nl&cc=nl';
+
   it('zoekt pas vanaf 3 tekens', async () => {
     await expect(searchFoods('ka')).resolves.toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('geeft bruikbare producten terug en slaat die zonder kcal over', async () => {
+  it('leest hits van de zoekdienst, ook met brands als lijst, en slaat producten zonder kcal over', async () => {
     fetchMock.mockReturnValue(
       okResponse({
-        products: [
-          kwark.product,
+        hits: [
+          { ...kwark.product, brands: ['xx:Campina', 'Melkunie'] },
           { code: '9', product_name: 'Zonder', nutriments: {} },
+          { code: '7', product_name: 'Skyr', brands: 'Arla', nutriments: { 'energy-kcal_100g': 63 } },
         ],
       }),
     );
     const found = await searchFoods('kwark & co');
-    expect(found.map((f) => f.name)).toEqual(['Magere kwark']);
-    const [url] = fetchMock.mock.calls[0];
-    expect(url).toBe(
-      'https://world.openfoodfacts.org/cgi/search.pl?search_terms=kwark%20%26%20co&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments,serving_quantity&lc=nl&cc=nl',
-    );
+    expect(found.map((f) => f.name)).toEqual(['Magere kwark', 'Skyr']);
+    expect(found[0].brand).toBe('Campina');
+    expect(found[1].brand).toBe('Arla');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(NEW_URL);
   });
 
-  it('meldt een netwerkfout als Error', async () => {
+  it('valt terug op cgi/search.pl als de zoekdienst faalt', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    fetchMock.mockReturnValueOnce(okResponse({ products: [kwark.product] }));
+    const found = await searchFoods('kwark & co');
+    expect(found.map((f) => f.name)).toEqual(['Magere kwark']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe(OLD_URL);
+  });
+
+  it('valt ook terug bij een niet-2xx antwoord', async () => {
+    fetchMock.mockReturnValueOnce(okResponse({}, 502));
+    fetchMock.mockReturnValueOnce(okResponse({ products: [kwark.product] }));
+    await expect(searchFoods('kwark & co')).resolves.toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('meldt een netwerkfout als Error als beide falen', async () => {
     fetchMock.mockRejectedValue(new Error('offline'));
-    await expect(searchFoods('kwark')).rejects.toThrow('Geen verbinding met Open Food Facts');
+    await expect(searchFoods('kwark')).rejects.toThrow(new Error('Geen verbinding met Open Food Facts'));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

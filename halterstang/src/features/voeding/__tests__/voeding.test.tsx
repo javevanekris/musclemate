@@ -203,7 +203,7 @@ describe('Toevoegen', () => {
 
   it('zoeken wacht 400 ms en begint pas bij 3 tekens', async () => {
     fetchMock.mockReturnValue(
-      reply({ products: [{ code: '8710398500434', product_name: 'Magere kwark', nutriments: { 'energy-kcal_100g': 59 } }] }),
+      reply({ hits: [{ code: '8710398500434', product_name: 'Magere kwark', nutriments: { 'energy-kcal_100g': 59 } }] }),
     );
     await open('/voeding/toevoegen');
     await fireEvent.changeText(screen.getByLabelText('Zoek product of gerecht'), 'kw');
@@ -214,7 +214,7 @@ describe('Toevoegen', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     await tick(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][0])).toContain('search_terms=kwark&');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('q=kwark&');
     expect(await screen.findByText('Magere kwark, 100 g')).toBeTruthy();
     // Toevoegen bewaart het product ook als Food, zodat het onder Recent staat.
     await fireEvent.press(screen.getByLabelText('Magere kwark toevoegen'));

@@ -4,6 +4,7 @@ import type { Food } from '../../domain/types';
 
 // Open Food Facts. Er gaat alleen een barcode of zoektekst naar buiten, niets over de gebruiker.
 const BASE = 'https://world.openfoodfacts.org';
+const SEARCH_BASE = 'https://search.openfoodfacts.org';
 const FIELDS = 'code,product_name,brands,nutriments,serving_quantity';
 const USER_AGENT = 'Halterstang/0.1 (persoonlijke app)';
 const OFFLINE = 'Geen verbinding met Open Food Facts';
@@ -30,7 +31,9 @@ function productToFood(raw: unknown): Food | null {
   const macro = (key: string) => Math.max(0, round1(num(nutriments?.[key]) ?? 0));
   const code = typeof product.code === 'string' || typeof product.code === 'number' ? String(product.code).trim() : '';
   const name = typeof product.product_name === 'string' ? product.product_name.trim() : '';
-  const brand = typeof product.brands === 'string' ? product.brands.split(',')[0].trim() : '';
+  const brands = Array.isArray(product.brands) ? product.brands.find((b) => typeof b === 'string') : product.brands;
+  // De zoekdienst geeft merktags als "xx:jumbo"; het taalvoorvoegsel hoort er niet bij.
+  const brand = typeof brands === 'string' ? brands.split(',')[0].trim().replace(/^[a-z]{2,3}:/, '') : '';
   const serving = num(product.serving_quantity);
 
   return {
@@ -78,14 +81,26 @@ export async function lookupBarcode(code: string): Promise<Food | null> {
   return parseOffProduct(json);
 }
 
-/** Zoekt producten op naam (vanaf 3 tekens); producten zonder kcal vallen weg. */
+/**
+ * Zoekt producten op naam (vanaf 3 tekens); producten zonder kcal vallen weg. Eerst de zoekdienst
+ * (search.openfoodfacts.org, werkt ook vanuit een webpagina), bij een fout één keer de oude cgi/search.pl.
+ */
 export async function searchFoods(query: string): Promise<Food[]> {
   const q = query.trim();
   if (q.length < MIN_QUERY) return [];
-  const url =
-    `${BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1` +
-    `&page_size=20&fields=${FIELDS}&lc=nl&cc=nl`;
-  const json = record(await getJson(url, false));
-  const products = json && Array.isArray(json.products) ? json.products : [];
-  return products.map(productToFood).filter((f): f is Food => f !== null);
+  const text = encodeURIComponent(q);
+  let list: unknown[];
+  try {
+    const json = record(await getJson(`${SEARCH_BASE}/search?q=${text}&langs=nl&page_size=20&fields=${FIELDS}`, false));
+    list = json && Array.isArray(json.hits) ? json.hits : [];
+  } catch {
+    const json = record(
+      await getJson(
+        `${BASE}/cgi/search.pl?search_terms=${text}&search_simple=1&action=process&json=1&page_size=20&fields=${FIELDS}&lc=nl&cc=nl`,
+        false,
+      ),
+    );
+    list = json && Array.isArray(json.products) ? json.products : [];
+  }
+  return list.map(productToFood).filter((f): f is Food => f !== null);
 }
