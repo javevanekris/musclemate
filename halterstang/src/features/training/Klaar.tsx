@@ -15,7 +15,10 @@ import { NoWorkout } from './NoWorkout';
 import { newRecords, recordText } from './newRecords';
 import { adviceText, capitalize, setsSummary } from './text';
 
-/** B-Klaar: samenvatting van de lopende training; Opslaan rondt hem af. */
+/**
+ * B-Klaar: samenvatting van de lopende training. Opslaan rondt hem af; weggooien kan ook, met sets pas na
+ * bevestiging zodat één tik geen gelogd werk wist.
+ */
 export function Klaar() {
   const active = useTraining((s) => s.active);
   const routines = useTraining((s) => s.routines);
@@ -25,6 +28,7 @@ export function Klaar() {
   const cancelWorkout = useTraining((s) => s.cancelWorkout);
   const now = useNow();
   const [note, setNote] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   if (!active) return <NoWorkout title="Training klaar" />;
 
@@ -48,11 +52,16 @@ export function Klaar() {
     })
     .filter((t): t is string => t !== null);
 
+  const hasSets = active.sets.length > 0;
   const save = () => {
     const text = note?.trim();
-    if (active.sets.length === 0) cancelWorkout();
-    else finishWorkout(text ? text : undefined);
+    finishWorkout(text ? text : undefined);
     router.dismissTo('/');
+  };
+  // Weggooien: niets opslaan en terug naar het trainingsoverzicht.
+  const discard = () => {
+    cancelWorkout();
+    router.dismissTo('/training');
   };
 
   return (
@@ -116,23 +125,39 @@ export function Klaar() {
 
       <View style={styles.fill} />
       <View style={styles.footer}>
-        {note !== null ? (
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder="Hoe ging het?"
-            placeholderTextColor={colors.muted}
-            accessibilityLabel="Notitie"
-            multiline
-            style={styles.note}
-          />
-        ) : null}
-        <Button title={active.sets.length ? 'Opslaan' : 'Stoppen zonder opslaan'} onPress={save} />
-        {note === null ? (
-          <View style={styles.center}>
-            <Button title="Notitie toevoegen" variant="text" onPress={() => setNote('')} />
+        {!hasSets ? (
+          // Zonder sets valt er niets te verliezen: meteen stoppen.
+          <Button title="Stoppen zonder opslaan" onPress={discard} />
+        ) : confirmDiscard ? (
+          <View style={styles.confirm} accessibilityRole="alert">
+            <Txt size={16} style={styles.lh}>
+              Training weggooien? De gelogde sets gaan verloren.
+            </Txt>
+            <Button title="Weggooien" variant="secondary" onPress={discard} />
+            <View style={styles.center}>
+              <Button title="Annuleren" variant="text" onPress={() => setConfirmDiscard(false)} />
+            </View>
           </View>
-        ) : null}
+        ) : (
+          <>
+            {note !== null ? (
+              <TextInput
+                value={note}
+                onChangeText={setNote}
+                placeholder="Hoe ging het?"
+                placeholderTextColor={colors.muted}
+                accessibilityLabel="Notitie"
+                multiline
+                style={styles.note}
+              />
+            ) : null}
+            <Button title="Opslaan" onPress={save} />
+            <View style={styles.links}>
+              {note === null ? <Button title="Notitie toevoegen" variant="text" onPress={() => setNote('')} /> : null}
+              <Button title="Training weggooien" variant="text" onPress={() => setConfirmDiscard(true)} />
+            </View>
+          </>
+        )}
       </View>
     </Screen>
   );
@@ -189,4 +214,13 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   center: { alignItems: 'center' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.md },
+  confirm: {
+    paddingVertical: space.md,
+    paddingHorizontal: 14,
+    borderWidth: 2,
+    borderColor: colors.yellow,
+    borderRadius: 10,
+    rowGap: space.sm,
+  },
 });

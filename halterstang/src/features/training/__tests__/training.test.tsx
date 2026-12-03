@@ -352,6 +352,41 @@ describe('trainingsverloop', () => {
     expect(st.workouts[0].sets).toHaveLength(13);
   });
 
+  it('een per ongeluk gestarte training zonder sets is vanuit Set loggen te stoppen', async () => {
+    useTraining.getState().startWorkout('push-a');
+    await open('/training/sessie');
+    await fireEvent.press(screen.getByText('Training stoppen'));
+    expect(screen).toHavePathname('/training/klaar');
+    await fireEvent.press(screen.getByText('Stoppen zonder opslaan'));
+    expect(useTraining.getState().active).toBeNull();
+    expect(useTraining.getState().workouts).toHaveLength(0);
+    expect(screen).toHavePathname('/training');
+    expect(screen.queryByText('Ga verder met training')).toBeNull();
+    expect(screen.getByText('Start training')).toBeTruthy();
+  });
+
+  it('een training met sets weggooien vraagt eerst om bevestiging', async () => {
+    useTraining.getState().startWorkout('push-a');
+    useTraining.getState().logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    await open('/training/sessie');
+    await fireEvent.press(screen.getByText('Training nu afronden'));
+    expect(screen).toHavePathname('/training/klaar');
+    // Opslaan blijft de hoofdknop; weggooien is een tekstknop.
+    expect(screen.getByText('Opslaan')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Training weggooien'));
+    expect(screen.getByText('Training weggooien? De gelogde sets gaan verloren.')).toBeTruthy();
+    expect(useTraining.getState().active?.sets).toHaveLength(1);
+    await fireEvent.press(screen.getByText('Annuleren'));
+    expect(screen.queryByText('Training weggooien? De gelogde sets gaan verloren.')).toBeNull();
+    expect(useTraining.getState().active?.sets).toHaveLength(1);
+    await fireEvent.press(screen.getByText('Training weggooien'));
+    await fireEvent.press(screen.getByText('Weggooien'));
+    expect(useTraining.getState().active).toBeNull();
+    expect(useTraining.getState().workouts).toHaveLength(0);
+    expect(screen).toHavePathname('/training');
+    expect(screen.queryByText('Ga verder met training')).toBeNull();
+  });
+
   it('Klaar meldt een record ten opzichte van eerdere trainingen', async () => {
     loadDemoData(NOW);
     useTraining.getState().startWorkout('push-a');

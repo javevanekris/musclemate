@@ -7,7 +7,7 @@ import { decimal, kg, parseDecimal } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
 import type { Exercise, LoggedSet, Settings } from '@/domain/types';
 import { colors, radius, space } from '@/theme/tokens';
-import { Barbell, Cond, EmptyState, Screen, Segments, Stepper, Tap, Txt } from '@/ui';
+import { Barbell, Button, Cond, EmptyState, Screen, Segments, Stepper, Tap, Txt } from '@/ui';
 
 import { useContentWidth } from './hooks';
 import { NoWorkout } from './NoWorkout';
@@ -71,6 +71,15 @@ export function SetLoggen() {
           router.push(isLast ? '/training/klaar' : '/training/rust');
         }}
       />
+      {/* Altijd een uitweg, ook voor een per ongeluk gestarte training: Klaar bewaart of gooit weg. */}
+      <View style={styles.fill} />
+      <View style={styles.footer}>
+        <Button
+          title={active.sets.length ? 'Training nu afronden' : 'Training stoppen'}
+          variant="text"
+          onPress={() => router.push('/training/klaar')}
+        />
+      </View>
     </Screen>
   );
 }
@@ -231,6 +240,8 @@ const styles = StyleSheet.create({
   doneLabel: { color: colors.dark, letterSpacing: 0.3 },
   center: { textAlign: 'center' },
   list: { paddingTop: 14 },
+  fill: { flex: 1, minHeight: space.lg },
+  footer: { paddingBottom: space.lg },
   setRow: {
     minHeight: 36,
     borderTopWidth: 1,
