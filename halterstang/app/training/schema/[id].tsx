@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { SchemaBewerken } from '@/features/training/SchemaBewerken';
 
 export default function SchemaBewerkenRoute() {
-  return (
-    <Screen>
-      <Header back={{ label: 'Training', href: '/training' }} />
-      <EmptyState title="Schema bewerken" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <SchemaBewerken />;
 }

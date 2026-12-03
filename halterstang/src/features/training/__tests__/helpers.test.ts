@@ -1,0 +1,206 @@
+import { seedRoutines } from '@/data';
+import type { LoggedSet, Routine, RoutineItem, Workout } from '@/domain/types';
+
+import { newRecords, recordText } from '../newRecords';
+import { itemsDone, nextPlannedSet, previousSessionSets, startValues } from '../session';
+import {
+  adviceText, clock, estimateMinutes, exerciseCount, platesLong, platesShort, routineDay, setsSummary, stopwatch,
+  weightText,
+} from '../text';
+import { featuredRoutine, weekStrip, workoutsThisWeek } from '../week';
+
+const set = (exerciseId: string, weightKg: number, reps: number, doneAt = '2026-12-03T17:00:00.000Z'): LoggedSet => ({
+  exerciseId, weightKg, reps, doneAt,
+});
+
+const workout = (id: string, name: string, start: Date, sets: LoggedSet[], routineId: string | null = null): Workout => ({
+  id, routineId, name, startedAt: start.toISOString(), finishedAt: new Date(start.getTime() + 50 * 60000).toISOString(), sets,
+});
+
+const items: RoutineItem[] = [
+  { exerciseId: 'bankdrukken', sets: 2, reps: 8, weightKg: 70 },
+  { exerciseId: 'schouderdrukken', sets: 1, reps: 10, weightKg: 40 },
+];
+
+describe('nextPlannedSet', () => {
+  it('begint bij set 1 van de eerste oefening', () => {
+    expect(nextPlannedSet(items, [])).toEqual({
+      exerciseId: 'bankdrukken', itemIndex: 0, setNumber: 1, setsTotal: 2, reps: 8, weightKg: 70,
+    });
+  });
+
+  it('telt de gelogde sets per oefening', () => {
+    expect(nextPlannedSet(items, [set('bankdrukken', 70, 8)])).toMatchObject({ exerciseId: 'bankdrukken', setNumber: 2 });
+    expect(nextPlannedSet(items, [set('bankdrukken', 70, 8), set('bankdrukken', 70, 7)])).toMatchObject({
+      exerciseId: 'schouderdrukken', itemIndex: 1, setNumber: 1, setsTotal: 1,
+    });
+  });
+
+  it('geeft null als alle sets gedaan zijn', () => {
+    const done = [set('bankdrukken', 70, 8), set('bankdrukken', 70, 8), set('schouderdrukken', 40, 10)];
+    expect(nextPlannedSet(items, done)).toBeNull();
+    expect(nextPlannedSet([], [])).toBeNull();
+  });
+
+  it('een oefening die twee keer in het schema staat telt per regel', () => {
+    const twice: RoutineItem[] = [items[0], items[1], { exerciseId: 'bankdrukken', sets: 1, reps: 12, weightKg: 50 }];
+    const done = [set('bankdrukken', 70, 8), set('bankdrukken', 70, 8), set('schouderdrukken', 40, 10)];
+    expect(nextPlannedSet(twice, done)).toMatchObject({ exerciseId: 'bankdrukken', itemIndex: 2, setNumber: 1, reps: 12 });
+  });
+});
+
+describe('itemsDone', () => {
+  it('telt de schemaregels waarvan alle sets gedaan zijn', () => {
+    expect(itemsDone(items, [])).toBe(0);
+    expect(itemsDone(items, [set('bankdrukken', 70, 8)])).toBe(0);
+    expect(itemsDone(items, [set('bankdrukken', 70, 8), set('bankdrukken', 70, 8)])).toBe(1);
+  });
+});
+
+describe('previousSessionSets', () => {
+  const older = workout('a', 'Push A', new Date(2026, 10, 19, 18), [set('bankdrukken', 65, 8)]);
+  const newer = workout('b', 'Push A', new Date(2026, 10, 26, 18), [set('bankdrukken', 67.5, 8), set('squat', 100, 5), set('bankdrukken', 70, 7)]);
+  const other = workout('c', 'Legs A', new Date(2026, 11, 2, 18), [set('squat', 100, 5)]);
+
+  it('neemt de sets van die oefening uit de laatste training waarin ze voorkwam', () => {
+    expect(previousSessionSets([older, newer, other], 'bankdrukken')).toEqual([
+      set('bankdrukken', 67.5, 8), set('bankdrukken', 70, 7),
+    ]);
+  });
+
+  it('geeft een lege lijst zonder eerdere training', () => {
+    expect(previousSessionSets([other], 'bankdrukken')).toEqual([]);
+    expect(previousSessionSets([], 'bankdrukken')).toEqual([]);
+  });
+});
+
+describe('startValues', () => {
+  const planned = { exerciseId: 'bankdrukken', itemIndex: 0, setNumber: 2, setsTotal: 4, reps: 8, weightKg: 70 };
+
+  it('neemt dezelfde set van de vorige sessie', () => {
+    expect(startValues(planned, [set('bankdrukken', 65, 8), set('bankdrukken', 67.5, 7)])).toEqual({ weightKg: 67.5, reps: 7 });
+  });
+
+  it('valt terug op het plan als die set er vorige keer niet was', () => {
+    expect(startValues(planned, [set('bankdrukken', 65, 8)])).toEqual({ weightKg: 70, reps: 8 });
+    expect(startValues(planned, [])).toEqual({ weightKg: 70, reps: 8 });
+  });
+});
+
+describe('teksten', () => {
+  it('clock telt af in minuten en seconden', () => {
+    expect(clock(120)).toBe('2:00');
+    expect(clock(72)).toBe('1:12');
+    expect(clock(71.2)).toBe('1:12');
+    expect(clock(-5)).toBe('0:00');
+  });
+
+  it('stopwatch toont de trainingsduur', () => {
+    expect(stopwatch((24 * 60 + 10) * 1000)).toBe('24:10');
+    expect(stopwatch((62 * 60 + 5) * 1000)).toBe('1:02:05');
+    expect(stopwatch(-1000)).toBe('0:00');
+  });
+
+  it('weightText', () => {
+    expect(weightText(72.5)).toBe('72,5 kg');
+    expect(weightText(0)).toBe('lichaamsgewicht');
+  });
+
+  it('platesShort en platesLong', () => {
+    expect(platesShort([25])).toBe('25 kg');
+    expect(platesShort([25, 15, 1.25])).toBe('25 + 15 + 1,25 kg');
+    expect(platesShort([25, 25, 10])).toBe('2 × 25 + 10 kg');
+    expect(platesShort([])).toBe('geen schijven');
+    expect(platesLong([10])).toBe('1 schijf van 10 kg');
+    expect(platesLong([25, 25])).toBe('2 schijven van 25 kg');
+    expect(platesLong([25, 15, 1.25])).toBe('1 × 25 kg, 1 × 15 kg en 1 × 1,25 kg');
+    expect(platesLong([])).toBe('geen schijven');
+  });
+
+  it('setsSummary groepeert op gewicht', () => {
+    expect(setsSummary([set('b', 70, 8), set('b', 70, 8), set('b', 70, 7)])).toBe('70 kg: 8, 8, 7');
+    expect(setsSummary([set('b', 55, 8), set('b', 70, 8), set('b', 70, 7)])).toBe('55 kg: 8; 70 kg: 8, 7');
+    expect(setsSummary([set('d', 0, 10), set('d', 0, 9)])).toBe('lichaamsgewicht: 10, 9');
+    expect(setsSummary([])).toBe('');
+  });
+
+  it('estimateMinutes rondt af op vijf minuten', () => {
+    const push = seedRoutines.find((r) => r.id === 'push-a')!;
+    expect(estimateMinutes(push, 120)).toBe(50);
+    expect(estimateMinutes({ ...push, items: [] }, 120)).toBe(0);
+  });
+
+  it('exerciseCount en routineDay', () => {
+    expect(exerciseCount(1)).toBe('1 oefening');
+    expect(exerciseCount(4)).toBe('4 oefeningen');
+    expect(routineDay(4)).toBe('donderdag');
+    expect(routineDay(7)).toBe('zondag');
+    expect(routineDay(null)).toBe('geen vaste dag');
+  });
+
+  it('adviceText', () => {
+    expect(adviceText('Bankdrukken', { exerciseId: 'bankdrukken', sets: 4, reps: 8, weightKg: 70 }, { action: 'blijf', nextKg: 70 }))
+      .toBe('Blijf met bankdrukken op 70 kg tot alle vier sets 8 halen.');
+    expect(adviceText('Triceps pushdown', { exerciseId: 'triceps-pushdown', sets: 3, reps: 12, weightKg: 25 }, { action: 'omhoog', nextKg: 27.5 }))
+      .toBe('Triceps pushdown kan naar 27,5 kg.');
+    expect(adviceText('Push-up', { exerciseId: 'push-up', sets: 3, reps: 20, weightKg: 0 }, { action: 'omhoog', nextKg: 0 }))
+      .toBe('Push-up: alle sets gehaald, probeer meer herhalingen.');
+  });
+});
+
+describe('records', () => {
+  const earlier = [workout('a', 'Push A', new Date(2026, 10, 26, 18), [set('bankdrukken', 70, 8), set('bankdrukken', 70, 7)])];
+
+  it('alleen een betere set dan het eerdere record telt, per oefening de beste', () => {
+    const today = [set('bankdrukken', 70, 8), set('bankdrukken', 72.5, 8), set('bankdrukken', 72.5, 6), set('schouderdrukken', 40, 10)];
+    expect(newRecords(today, earlier)).toEqual([
+      { exerciseId: 'bankdrukken', set: set('bankdrukken', 72.5, 8), previous: set('bankdrukken', 70, 8) },
+    ]);
+  });
+
+  it('gelijk aan het eerdere record is geen record', () => {
+    expect(newRecords([set('bankdrukken', 70, 8)], earlier)).toEqual([]);
+  });
+
+  it('recordText', () => {
+    const r = { exerciseId: 'bankdrukken', set: set('bankdrukken', 72.5, 8), previous: set('bankdrukken', 70, 8) };
+    expect(recordText(r, 'Bankdrukken')).toBe('Bankdrukken: 72,5 kg × 8, geschat maximum 92 kg, was 89 kg.');
+  });
+});
+
+describe('week', () => {
+  const now = new Date(2026, 11, 3, 17); // donderdag
+  const done = [
+    workout('ma', 'Push B', new Date(2026, 10, 30, 18), [set('bankdrukken', 70, 8)], 'push-b'),
+    workout('di', 'Pull A', new Date(2026, 11, 1, 18), [set('deadlift', 130, 5)], 'pull-a'),
+    workout('wo', 'Legs A', new Date(2026, 11, 2, 18), [set('squat', 100, 5)], 'legs-a'),
+    workout('vorige', 'Push A', new Date(2026, 10, 26, 18), [set('bankdrukken', 70, 8)], 'push-a'),
+  ];
+
+  it('weekStrip toont maandag tot zondag met gedaan, vandaag en gepland', () => {
+    const days = weekStrip(now, done, seedRoutines);
+    expect(days.map((d) => d.label)).toEqual(['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']);
+    expect(days[0]).toMatchObject({ long: 'maandag', done: 'Push B', today: false });
+    expect(days[2]).toMatchObject({ done: 'Legs A', planned: 'Legs A' });
+    expect(days[3]).toMatchObject({ long: 'donderdag', done: null, today: true, planned: 'Push A' });
+    expect(days[4]).toMatchObject({ done: null, today: false, planned: null });
+  });
+
+  it('workoutsThisWeek telt alleen deze week', () => {
+    expect(workoutsThisWeek(now, done)).toBe(3);
+    expect(workoutsThisWeek(now, [])).toBe(0);
+  });
+
+  it('featuredRoutine kiest het schema van vandaag, anders het eerstvolgende', () => {
+    expect(featuredRoutine(seedRoutines, now)).toMatchObject({ routine: { id: 'push-a' }, when: 'Vandaag' });
+    expect(featuredRoutine(seedRoutines, new Date(2026, 11, 4, 9))).toMatchObject({ routine: { id: 'push-b' }, when: 'Maandag' });
+    expect(featuredRoutine(seedRoutines, new Date(2026, 11, 6, 9))).toMatchObject({ routine: { id: 'push-b' }, when: 'Morgen' });
+    expect(featuredRoutine([], now)).toBeNull();
+  });
+
+  it('featuredRoutine zonder vaste dagen neemt het eerste schema, en de actieve training gaat voor', () => {
+    const free: Routine[] = seedRoutines.map((r) => ({ ...r, weekday: null }));
+    expect(featuredRoutine(free, now)).toMatchObject({ routine: { id: 'push-a' }, when: '' });
+    expect(featuredRoutine(seedRoutines, now, 'legs-a')).toMatchObject({ routine: { id: 'legs-a' }, when: 'Bezig' });
+  });
+});

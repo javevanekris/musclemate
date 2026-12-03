@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Overzicht } from '@/features/training/Overzicht';
 
 export default function TrainingRoute() {
-  return (
-    <Screen tabBar>
-      <Header title="Training" />
-      <EmptyState title="Training" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Overzicht />;
 }

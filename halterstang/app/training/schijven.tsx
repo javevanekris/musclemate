@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Schijven } from '@/features/training/Schijven';
 
 export default function SchijvenRoute() {
-  return (
-    <Screen>
-      <Header close="/training" title="Schijven rekenen" />
-      <EmptyState title="Schijven rekenen" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Schijven />;
 }

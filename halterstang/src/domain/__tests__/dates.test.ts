@@ -1,4 +1,6 @@
-import { addDays, isoWeek, startOfWeek, timeHM, toISODate, weekdayNl } from '../dates';
+import {
+  addDays, isoWeek, monthNl, shortDateNl, startOfWeek, timeHM, toISODate, weekdayLongNl, weekdayNl,
+} from '../dates';
 
 describe('dates', () => {
   const d = new Date(2026, 11, 3, 12); // donderdag, ISO-week 49
@@ -21,5 +23,13 @@ describe('dates', () => {
   });
   it('timeHM', () => {
     expect(timeHM(new Date(2026, 11, 3, 7, 5))).toBe('07:05');
+  });
+  it('namen van dagen en maanden', () => {
+    expect(weekdayLongNl(d)).toBe('donderdag');
+    expect(weekdayLongNl(new Date(2026, 11, 6))).toBe('zondag');
+    expect(monthNl(d)).toBe('december');
+    expect(monthNl(new Date(2026, 2, 1))).toBe('maart');
+    expect(shortDateNl(new Date(2026, 10, 26))).toBe('26 nov');
+    expect(shortDateNl(new Date(2026, 2, 5))).toBe('5 mrt');
   });
 });

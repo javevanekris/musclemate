@@ -1,6 +1,11 @@
 import type { ISODate } from './types';
 
 const WEEKDAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+const WEEKDAYS_LONG = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+const MONTHS = [
+  'januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december',
+];
+const MONTHS_SHORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -31,6 +36,21 @@ export function isoWeek(d: Date): number {
 /** Korte weekdagnaam: ma, di, wo, do, vr, za, zo. */
 export function weekdayNl(d: Date): string {
   return WEEKDAYS[d.getDay()];
+}
+
+/** Volledige weekdagnaam: maandag … zondag. */
+export function weekdayLongNl(d: Date): string {
+  return WEEKDAYS_LONG[d.getDay()];
+}
+
+/** Maandnaam: januari … december. */
+export function monthNl(d: Date): string {
+  return MONTHS[d.getMonth()];
+}
+
+/** Dag en korte maand: '26 nov', '5 mrt'. */
+export function shortDateNl(d: Date): string {
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
 /** Lokale tijd als 'HH:mm'. */

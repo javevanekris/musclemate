@@ -1,6 +1,20 @@
 import { router } from 'expo-router';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
+// Gebouwde schermen tonen geen "Nog niet gebouwd" meer; hun eigen tests staan in src/features.
+const built = new Set([
+  '/training',
+  '/training/schema/push-a',
+  '/training/oefeningen',
+  '/training/sessie',
+  '/training/rust',
+  '/training/klaar',
+  '/training/oefening/bankdrukken',
+  '/training/historie',
+  '/training/records',
+  '/training/schijven',
+]);
+
 // Elke route uit de routetabel in ARCHITECTURE.md moet in jest renderen.
 const routes: [url: string, title: string][] = [
   ['/', 'Vandaag'],
@@ -9,12 +23,12 @@ const routes: [url: string, title: string][] = [
   ['/slaap', 'Slaap'],
   ['/gewicht', 'Gewicht'],
   ['/progressie', 'Progressie'],
-  ['/training/schema/push-a', 'Schema bewerken'],
+  ['/training/schema/push-a', 'Oefening toevoegen'],
   ['/training/oefeningen', 'Oefening kiezen'],
-  ['/training/sessie', 'Set loggen'],
-  ['/training/rust', 'Rust'],
+  ['/training/sessie', 'Geen training bezig'],
+  ['/training/rust', 'Geen training bezig'],
   ['/training/klaar', 'Training klaar'],
-  ['/training/oefening/bankdrukken', 'Oefening'],
+  ['/training/oefening/bankdrukken', 'Bankdrukken'],
   ['/training/historie', 'Geschiedenis'],
   ['/training/records', 'Records'],
   ['/training/schijven', 'Schijven rekenen'],
@@ -74,7 +88,8 @@ describe('routes', () => {
     await renderRouter('./app', { initialUrl: url });
     expect(screen).toHavePathname(url);
     expect(screen.getAllByText(title).length).toBeGreaterThan(0);
-    expect(screen.getByText('Nog niet gebouwd')).toBeTruthy();
+    if (built.has(url)) expect(screen.queryByText('Nog niet gebouwd')).toBeNull();
+    else expect(screen.getByText('Nog niet gebouwd')).toBeTruthy();
   });
 
   it.each(tabScreens)('%s toont de menubalk met tab %s actief', async (url, tab) => {

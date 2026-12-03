@@ -77,8 +77,11 @@ export interface TrainingState {
   /** Afgeronde trainingen, oudste eerst. */
   workouts: Workout[];
   active: Workout | null;
-  /** Start een training; zonder routine (null) wordt het een vrije training. */
-  startWorkout: (routineId: string | null) => void;
+  /**
+   * Start een training; zonder routine (null) wordt het een vrije training. Loopt er al een, dan blijft die
+   * staan en komt die terug: gelogde sets gaan nooit verloren.
+   */
+  startWorkout: (routineId: string | null) => Workout;
   /** Voegt een set toe aan de actieve training; doneAt is nu als het ontbreekt. */
   logSet: (set: Omit<LoggedSet, 'doneAt'> & { doneAt?: string }) => void;
   /** Sluit de actieve training af en geeft die terug (null als er geen was). */
@@ -98,17 +101,19 @@ export const createTrainingStore = () =>
       workouts: [],
       active: null,
       startWorkout: (routineId) => {
+        const running = get().active;
+        if (running) return running;
         const routine = routineId ? get().routines.find((r) => r.id === routineId) : undefined;
-        set({
-          active: {
-            id: newId(),
-            routineId: routine ? routine.id : null,
-            name: routine ? routine.name : 'Training',
-            startedAt: new Date().toISOString(),
-            finishedAt: null,
-            sets: [],
-          },
-        });
+        const active: Workout = {
+          id: newId(),
+          routineId: routine ? routine.id : null,
+          name: routine ? routine.name : 'Training',
+          startedAt: new Date().toISOString(),
+          finishedAt: null,
+          sets: [],
+        };
+        set({ active });
+        return active;
       },
       logSet: (s) =>
         set((st) =>

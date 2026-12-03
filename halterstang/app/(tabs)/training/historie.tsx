@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Historie } from '@/features/training/Historie';
 
 export default function HistorieRoute() {
-  return (
-    <Screen tabBar>
-      <Header back={{ label: 'Training', href: '/training' }} />
-      <EmptyState title="Geschiedenis" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Historie />;
 }

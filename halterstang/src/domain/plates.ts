@@ -3,7 +3,8 @@ export interface PlateResult { perSide: number[]; totalKg: number; exact: boolea
 /** Schijven per kant, hebberig van groot naar klein. Werkt in honderdsten kilo tegen afrondingsfouten. */
 export function platesPerSide(targetKg: number, barKg: number, availableKg: number[]): PlateResult {
   const cents = (kg: number) => Math.round(kg * 100);
-  const sizes = [...availableKg].filter((p) => p > 0).sort((a, b) => b - a);
+  // Een schijf die op 0 honderdsten afrondt zou de lus hieronder nooit laten eindigen.
+  const sizes = [...availableKg].filter((p) => cents(p) > 0).sort((a, b) => b - a);
   let rest = Math.max(0, Math.floor((cents(targetKg) - cents(barKg)) / 2));
   const perSide: number[] = [];
   for (const size of sizes) {

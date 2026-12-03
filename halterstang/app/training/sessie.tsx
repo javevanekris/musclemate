@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { SetLoggen } from '@/features/training/SetLoggen';
 
 export default function SetLoggenRoute() {
-  return (
-    <Screen>
-      <Header close="/training" title="Set loggen" />
-      <EmptyState title="Set loggen" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <SetLoggen />;
 }

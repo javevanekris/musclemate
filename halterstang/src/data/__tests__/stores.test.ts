@@ -29,6 +29,18 @@ describe('training store', () => {
     expect(active?.sets).toEqual([]);
   });
 
+  it('startWorkout tijdens een actieve training geeft die terug en gooit geen sets weg', () => {
+    const store = createTrainingStore();
+    const first = store.getState().startWorkout('push-a');
+    store.getState().logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    const again = store.getState().startWorkout('pull-a');
+    const active = store.getState().active!;
+    expect(active.id).toBe(first.id);
+    expect(active.name).toBe('Push A');
+    expect(active.sets).toHaveLength(1);
+    expect(again).toBe(active);
+  });
+
   it('logSet voegt een set met doneAt toe', () => {
     const store = createTrainingStore();
     store.getState().startWorkout('push-a');

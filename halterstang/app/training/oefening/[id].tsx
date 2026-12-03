@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Oefening } from '@/features/training/Oefening';
 
 export default function OefeningRoute() {
-  return (
-    <Screen>
-      <Header back={{ label: 'Training', href: '/training' }} />
-      <EmptyState title="Oefening" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Oefening />;
 }

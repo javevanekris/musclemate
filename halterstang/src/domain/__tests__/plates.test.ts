@@ -14,6 +14,9 @@ describe('platesPerSide', () => {
   it('gebruikt een schijf zo vaak als nodig', () => {
     expect(platesPerSide(120, 20, [25]).perSide).toEqual([25, 25]);
   });
+  it('slaat schijven onder 0,005 kg over in plaats van eindeloos te tellen', () => {
+    expect(platesPerSide(70, 20, [0.001, 25])).toEqual({ perSide: [25], totalKg: 70, exact: true });
+  });
   it('sorteert zelf, ook als de lijst ongeordend is', () => {
     expect(platesPerSide(102.5, 20, [1.25, 25, 15]).perSide).toEqual([25, 15, 1.25]);
   });

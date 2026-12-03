@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { plateChipColors, plateColor, plateHeight } from '@/theme/tokens';
-import { BarChart, Barbell, EmptyState, LineChart, PlateChip, Row } from '@/ui';
+import { BarChart, Barbell, EmptyState, LineChart, PlateChip, Row, Stepper, Toggle } from '@/ui';
 
 // @testing-library/react-native 14: render is async.
 
@@ -93,5 +93,39 @@ describe('grafieken zonder gegevens', () => {
       </>,
     );
     expect(JSON.stringify(toJSON())).not.toContain('NaN');
+  });
+});
+
+describe('Stepper typen', () => {
+  it('tik op het getal opent een invoerveld en geeft de tekst door aan onEdit', async () => {
+    const onEdit = jest.fn();
+    await render(
+      <Stepper label="Gewicht" value="70 kg" minusLabel="−2,5" plusLabel="+2,5" onMinus={() => undefined} onPlus={() => undefined} onEdit={onEdit} inputMode="decimal" />,
+    );
+    await fireEvent.press(screen.getByLabelText('Gewicht typen'));
+    const input = screen.getByLabelText('Gewicht');
+    expect(input.props.value).toBe('70');
+    await fireEvent.changeText(input, '72,5');
+    await fireEvent(input, 'submitEditing');
+    await fireEvent(input, 'blur');
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith('72,5');
+    expect(screen.queryByLabelText('Gewicht')).toBeNull();
+  });
+
+  it('zonder onEdit is het getal niet aantikbaar', async () => {
+    await render(<Stepper label="Gewicht" value="70 kg" minusLabel="−2,5" plusLabel="+2,5" onMinus={() => undefined} onPlus={() => undefined} />);
+    expect(screen.queryByLabelText('Gewicht typen')).toBeNull();
+  });
+});
+
+describe('Toggle', () => {
+  it('meldt of hij gekozen is', async () => {
+    const onPress = jest.fn();
+    await render(<Toggle label="do" accessibilityLabel="donderdag" selected onPress={onPress} />);
+    const toggle = screen.getByLabelText('donderdag');
+    expect(toggle).toBeSelected();
+    await fireEvent.press(toggle);
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });
