@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Halterstang, Schijven rekenen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#F3F3F1;text-decoration:none}a:hover{color:#FFFFFF}
+button{font:inherit;cursor:pointer}
+.cond{font-family:'Barlow Condensed','Arial Narrow',sans-serif}
+.mut{color:#B9BCC1}
+</style>
+</helmet>
+<div style="width: 414px; height: 896px; overflow: hidden; display: flex; flex-direction: column; background: #26282B; color: #F3F3F1; font-family: Barlow, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+  <div style="padding: 48px 12px 0; height: 92px; display: flex; align-items: center; justify-content: space-between">
+    <a href="B-Training.dc.html" aria-label="Sluiten" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 600">Schijven rekenen</h1>
+    <span style="width: 44px"></span>
+  </div>
+  <div style="padding: 8px 24px 0; display: flex; flex-direction: column; gap: 4px">
+    <div class="mut" style="font-size: 16px; line-height: 20px">Doelgewicht</div>
+    <div style="display: flex; align-items: baseline; gap: 10px">
+      <span class="cond" style="font-size: 120px; line-height: 100px; font-weight: 700; letter-spacing: -1px">102,5</span>
+      <span style="font-size: 26px; font-weight: 500">kg</span>
+    </div>
+  </div>
+  <div style="padding: 14px 24px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+    <button class="cond" aria-label="2,5 kg lichter" style="height: 56px; border: 0; border-radius: 10px; background: #3A3D42; color: #F3F3F1; font-size: 26px; font-weight: 600">−2,5</button>
+    <button class="cond" aria-label="2,5 kg zwaarder" style="height: 56px; border: 0; border-radius: 10px; background: #3A3D42; color: #F3F3F1; font-size: 26px; font-weight: 600">+2,5</button>
+  </div>
+  <svg role="img" aria-label="Halterstang van 102,5 kg met aan elke kant vanaf de kraag een schijf van 25 kg, 15 kg en 1,25 kg" width="366" height="140" viewBox="0 0 366 140" style="flex: none; margin: 18px 24px 0">
+    <rect x="6" y="66" width="354" height="8" rx="4" fill="#8E9196"/>
+    <rect x="114" y="54" width="10" height="32" rx="2" fill="#B9BCC1"/>
+    <rect x="242" y="54" width="10" height="32" rx="2" fill="#B9BCC1"/>
+    <rect x="90" y="10" width="22" height="120" rx="6" fill="#D9382E"/>
+    <rect x="254" y="10" width="22" height="120" rx="6" fill="#D9382E"/>
+    <rect x="70" y="22" width="18" height="96" rx="6" fill="#F2C230"/>
+    <rect x="278" y="22" width="18" height="96" rx="6" fill="#F2C230"/>
+    <rect x="58" y="48" width="10" height="44" rx="4" fill="#8E9196"/>
+    <rect x="298" y="48" width="10" height="44" rx="4" fill="#8E9196"/>
+  </svg>
+  <div style="padding: 14px 24px 0; display: flex; flex-direction: column">
+    <h2 class="mut" style="margin: 0 0 6px; font-size: 15px; line-height: 20px; font-weight: 400">Per kant</h2>
+    <div style="height: 46px; border-top: 1px solid #3F4247; display: flex; align-items: center; gap: 12px; font-size: 17px">
+      <span style="flex: none; width: 16px; height: 16px; border-radius: 3px; background: #D9382E"></span>
+      <span>1 × 25 kg</span>
+    </div>
+    <div style="height: 46px; border-top: 1px solid #3F4247; display: flex; align-items: center; gap: 12px; font-size: 17px">
+      <span style="flex: none; width: 16px; height: 16px; border-radius: 3px; background: #F2C230"></span>
+      <span>1 × 15 kg</span>
+    </div>
+    <div style="height: 46px; border-top: 1px solid #3F4247; display: flex; align-items: center; gap: 12px; font-size: 17px">
+      <span style="flex: none; width: 16px; height: 16px; border-radius: 3px; background: #8E9196"></span>
+      <span>1 × 1,25 kg</span>
+    </div>
+    <div style="height: 46px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; font-size: 17px">
+      <span>Stang</span>
+      <span class="mut">20 kg</span>
+    </div>
+  </div>
+  <div style="padding: 10px 24px 0; display: flex; flex-direction: column; align-items: flex-start">
+    <span class="mut" style="font-size: 14px; line-height: 18px">Rekent met de schijven uit je instellingen.</span>
+    <a href="B-Instellingen.dc.html" style="min-height: 44px; display: inline-flex; align-items: center; font-size: 16px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px">Schijven aanpassen</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":414,"height":896}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

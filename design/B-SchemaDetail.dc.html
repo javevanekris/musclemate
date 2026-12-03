@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Halterstang, Schema bewerken</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#F3F3F1;text-decoration:none}a:hover{color:#FFFFFF}
+button{font:inherit;cursor:pointer}
+.cond{font-family:'Barlow Condensed','Arial Narrow',sans-serif}
+.mut{color:#B9BCC1}
+</style>
+</helmet>
+<div style="width: 414px; height: 896px; overflow: hidden; display: flex; flex-direction: column; background: #26282B; color: #F3F3F1; font-family: Barlow, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+  <div style="padding: 48px 12px 0; height: 92px; display: flex; align-items: center; justify-content: space-between">
+    <a href="B-Schema.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 500">
+      <svg aria-hidden="true" width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1L1 9l8 8"/></svg>
+      <span>Training</span>
+    </a>
+    <a href="B-Schema.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; font-size: 17px; font-weight: 600">Klaar</a>
+  </div>
+  <h1 class="cond" style="margin: 4px 24px 0; font-size: 64px; line-height: 60px; font-weight: 700; letter-spacing: -0.5px">Push A</h1>
+  <div class="mut" style="margin: 4px 24px 0; font-size: 16px; line-height: 20px">Ongeveer 50 minuten, 13 sets</div>
+  <div role="group" aria-label="Trainingsdag" style="padding: 14px 24px 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+    <button aria-label="maandag" aria-pressed="false" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 16px; font-weight: 500">ma</button>
+    <button aria-label="dinsdag" aria-pressed="false" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 16px; font-weight: 500">di</button>
+    <button aria-label="woensdag" aria-pressed="false" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 16px; font-weight: 500">wo</button>
+    <button aria-label="donderdag" aria-pressed="true" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #F3F3F1; color: #1D1F21; font-size: 16px; font-weight: 600">do</button>
+    <button aria-label="vrijdag" aria-pressed="false" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 16px; font-weight: 500">vr</button>
+    <button aria-label="zaterdag" aria-pressed="false" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 16px; font-weight: 500">za</button>
+    <button aria-label="zondag" aria-pressed="false" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 16px; font-weight: 500">zo</button>
+  </div>
+  <div style="padding: 14px 24px 0; display: flex; flex-direction: column">
+    <div style="height: 98px; border-top: 1px solid #3F4247; display: flex; flex-direction: column">
+      <div style="height: 44px; display: flex; align-items: center; justify-content: space-between">
+        <a href="B-Oefening.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px">Bankdrukken</a>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B9BCC1" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <button class="cond" aria-label="Bankdrukken: 4 sets" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">4 sets</button>
+        <button class="cond" aria-label="Bankdrukken: 8 herhalingen" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">8 herh.</button>
+        <button class="cond" aria-label="Bankdrukken: 70 kg" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">70 kg</button>
+      </div>
+    </div>
+    <div style="height: 98px; border-top: 1px solid #3F4247; display: flex; flex-direction: column">
+      <div style="height: 44px; display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 17px; font-weight: 600">Schouderdrukken</span>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B9BCC1" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <button class="cond" aria-label="Schouderdrukken: 3 sets" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">3 sets</button>
+        <button class="cond" aria-label="Schouderdrukken: 10 herhalingen" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">10 herh.</button>
+        <button class="cond" aria-label="Schouderdrukken: 40 kg" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">40 kg</button>
+      </div>
+    </div>
+    <div style="height: 98px; border-top: 1px solid #3F4247; display: flex; flex-direction: column">
+      <div style="height: 44px; display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 17px; font-weight: 600">Incline dumbbell press</span>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B9BCC1" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <button class="cond" aria-label="Incline dumbbell press: 3 sets" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">3 sets</button>
+        <button class="cond" aria-label="Incline dumbbell press: 10 herhalingen" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">10 herh.</button>
+        <button class="cond" aria-label="Incline dumbbell press: 24 kg" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">24 kg</button>
+      </div>
+    </div>
+    <div style="height: 98px; border-top: 1px solid #3F4247; display: flex; flex-direction: column">
+      <div style="height: 44px; display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 17px; font-weight: 600">Triceps pushdown</span>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B9BCC1" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <button class="cond" aria-label="Triceps pushdown: 3 sets" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">3 sets</button>
+        <button class="cond" aria-label="Triceps pushdown: 12 herhalingen" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">12 herh.</button>
+        <button class="cond" aria-label="Triceps pushdown: 25 kg" style="height: 44px; padding: 0; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; font-size: 22px; font-weight: 600">25 kg</button>
+      </div>
+    </div>
+    <div style="height: 48px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; font-size: 17px">
+      <span>Rust tussen sets</span>
+      <span class="mut">2:00</span>
+    </div>
+  </div>
+  <div style="padding: 12px 24px 0; display: flex; flex-direction: column; align-items: stretch">
+    <a href="B-Oefeningen.dc.html" class="cond" style="height: 56px; border-radius: 10px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600">Oefening toevoegen</a>
+    <button class="mut" style="align-self: center; margin-top: 4px; height: 44px; padding: 0 12px; border: 0; background: none; font-size: 15px; text-decoration: underline; text-underline-offset: 4px">Schema verwijderen</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":414,"height":896}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

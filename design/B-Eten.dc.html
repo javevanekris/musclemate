@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Halterstang, Eten toevoegen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#F3F3F1;text-decoration:none}a:hover{color:#FFFFFF}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+input::placeholder{color:#B9BCC1}
+.cond{font-family:'Barlow Condensed','Arial Narrow',sans-serif}
+.mut{color:#B9BCC1}
+</style>
+</helmet>
+<div style="width: 414px; height: 896px; overflow: hidden; display: flex; flex-direction: column; background: #26282B; color: #F3F3F1; font-family: Barlow, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+  <div style="padding: 48px 12px 0; height: 92px; display: flex; align-items: center; justify-content: space-between">
+    <a href="B-Voeding.dc.html" aria-label="Sluiten" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 600">Eten toevoegen</h1>
+    <a href="B-Scan.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 500">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6v12M7.5 6v12M11 6v12M14.5 6v12M17 6v12M20 6v12"/></svg>
+      <span>Scan</span>
+    </a>
+  </div>
+  <div style="padding: 4px 24px 0">
+    <label for="b-zoek" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Zoek product of gerecht</label>
+    <input id="b-zoek" type="text" placeholder="Zoek product of gerecht" style="width: 100%; height: 52px; padding: 0 16px; border: 0; border-radius: 10px; background: #3A3D42; color: #F3F3F1; font-size: 17px">
+  </div>
+  <div role="group" aria-label="Lijst" style="padding: 12px 24px 0; display: flex; gap: 8px">
+    <button aria-pressed="true" style="height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #F3F3F1; color: #1D1F21; font-size: 16px; font-weight: 600">Recent</button>
+    <button style="height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; font-size: 16px">Favorieten</button>
+    <a href="B-Maaltijd.dc.html" style="height: 44px; padding: 0 16px; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; font-size: 16px">Eigen gerechten</a>
+  </div>
+  <div style="padding: 8px 24px 0; display: flex; flex-direction: column">
+    <div style="height: 58px; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 600">Kwark mager, 250 g</span><span class="mut" style="font-size: 14px">148 kcal, 26 g eiwit</span></div>
+      <button aria-label="Kwark mager gekozen" aria-pressed="true" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F3F3F1; color: #1D1F21; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </button>
+    </div>
+    <div style="height: 58px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column"><span style="font-size: 17px">Havermout, 60 g</span><span class="mut" style="font-size: 14px">222 kcal, 8 g eiwit</span></div>
+      <button aria-label="Havermout toevoegen" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 58px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column"><span style="font-size: 17px">Banaan, 1 stuk</span><span class="mut" style="font-size: 14px">105 kcal, 1 g eiwit</span></div>
+      <button aria-label="Banaan toevoegen" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 58px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column"><span style="font-size: 17px">Kipfilet, 150 g</span><span class="mut" style="font-size: 14px">165 kcal, 35 g eiwit</span></div>
+      <button aria-label="Kipfilet toevoegen" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 58px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column"><span style="font-size: 17px">Volkorenbrood, 2 sneden</span><span class="mut" style="font-size: 14px">164 kcal, 8 g eiwit</span></div>
+      <button aria-label="Volkorenbrood toevoegen" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 58px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column"><span style="font-size: 17px">Eiwitshake, 1 schep</span><span class="mut" style="font-size: 14px">120 kcal, 24 g eiwit</span></div>
+      <button aria-label="Eiwitshake toevoegen" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+  </div>
+  <div style="flex: 1"></div>
+  <div style="padding: 16px 24px 46px; border-radius: 16px 16px 0 0; background: #1D1F21; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 600">Kwark mager</span><span class="mut" style="font-size: 14px">148 kcal, 26 g eiwit</span></div>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <button aria-label="50 gram minder" class="cond" style="width: 48px; height: 48px; border: 0; border-radius: 10px; background: #3A3D42; color: #F3F3F1; font-size: 26px; font-weight: 600">−</button>
+        <span class="cond" style="min-width: 64px; text-align: center; font-size: 28px; font-weight: 700">250 g</span>
+        <button aria-label="50 gram meer" class="cond" style="width: 48px; height: 48px; border: 0; border-radius: 10px; background: #3A3D42; color: #F3F3F1; font-size: 26px; font-weight: 600">+</button>
+      </div>
+    </div>
+    <a href="B-Voeding.dc.html" class="cond" style="height: 56px; border-radius: 10px; background: #F3F3F1; color: #1D1F21; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; letter-spacing: 0.3px">Toevoegen aan vandaag</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":414,"height":896}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

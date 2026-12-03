@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Halterstang, Instellingen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#F3F3F1;text-decoration:none}a:hover{color:#FFFFFF}
+button{font:inherit;cursor:pointer}
+.cond{font-family:'Barlow Condensed','Arial Narrow',sans-serif}
+.mut{color:#B9BCC1}
+.row{height:42px;border-top:1px solid #3F4247;display:flex;align-items:center;justify-content:space-between;font-size:17px}
+.plate{min-width:40px;height:28px;padding:0 6px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+</style>
+</helmet>
+<div style="width: 414px; height: 896px; overflow: hidden; display: flex; flex-direction: column; background: #26282B; color: #F3F3F1; font-family: Barlow, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+  <div style="padding: 48px 24px 0 12px; height: 92px; display: flex; align-items: center">
+    <a href="B-Vandaag.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 500">
+      <svg aria-hidden="true" width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1L1 9l8 8"/></svg>
+      <span>Vandaag</span>
+    </a>
+  </div>
+  <h1 class="cond" style="margin: 4px 24px 0; font-size: 52px; line-height: 50px; font-weight: 700; letter-spacing: -0.5px">Instellingen</h1>
+  <div style="padding: 14px 24px 0; display: flex; flex-direction: column">
+    <h2 class="mut" style="margin: 0 0 6px; font-size: 15px; font-weight: 400">Doelen</h2>
+    <div class="row"><span>Calorieën</span><span class="mut">2.400 kcal</span></div>
+    <div class="row"><span>Eiwit</span><span class="mut">160 g</span></div>
+    <div class="row"><span>Gewicht</span><span class="mut">80,0 kg</span></div>
+    <div class="row"><span>Slaap</span><span class="mut">8 uur</span></div>
+  </div>
+  <div style="padding: 16px 24px 0; display: flex; flex-direction: column">
+    <h2 class="mut" style="margin: 0 0 6px; font-size: 15px; font-weight: 400">Koppelingen</h2>
+    <a class="row" href="B-Health.dc.html"><span style="text-decoration: underline; text-underline-offset: 4px">Apple Health</span><span class="mut">Aan</span></a>
+    <a class="row" href="B-Koppelen.dc.html"><span style="text-decoration: underline; text-underline-offset: 4px">Weegschaal</span><span class="mut">Evolve EV10765, verbonden</span></a>
+  </div>
+  <div style="padding: 16px 24px 0; display: flex; flex-direction: column">
+    <h2 class="mut" style="margin: 0 0 6px; font-size: 15px; font-weight: 400">Training</h2>
+    <div class="row"><span>Stang</span><span class="mut">20 kg</span></div>
+    <div style="border-top: 1px solid #3F4247; padding: 10px 0 12px; display: flex; flex-direction: column; gap: 8px; font-size: 17px">
+      <span>Schijven in jouw sportschool</span>
+      <div style="display: flex; gap: 5px">
+        <span class="plate" style="background: #C22F26; color: #FFFFFF">25</span>
+        <span class="plate" style="background: #2B62C9; color: #FFFFFF">20</span>
+        <span class="plate" style="background: #F2C230; color: #1D1F21">15</span>
+        <span class="plate" style="background: #1B7F49; color: #FFFFFF">10</span>
+        <span class="plate" style="background: #F3F3F1; color: #1D1F21">5</span>
+        <span class="plate" style="background: #8E9196; color: #1D1F21">2,5</span>
+        <span class="plate" style="background: #8E9196; color: #1D1F21">1,25</span>
+      </div>
+    </div>
+    <div class="row"><span>Rust tussen sets</span><span class="mut">2:00</span></div>
+  </div>
+  <div style="padding: 16px 24px 0; display: flex; flex-direction: column">
+    <h2 class="mut" style="margin: 0 0 6px; font-size: 15px; font-weight: 400">Gegevens</h2>
+    <div class="row">
+      <button style="height: 42px; padding: 0; border: 0; background: none; color: #F3F3F1; font-size: 17px; text-decoration: underline; text-underline-offset: 4px">Exporteren als CSV</button>
+      <span class="mut" style="font-size: 14px">Alles blijft op je iPhone</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":414,"height":896}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

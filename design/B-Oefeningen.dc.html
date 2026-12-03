@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Halterstang, Oefening kiezen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Barlow:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#F3F3F1;text-decoration:none}a:hover{color:#FFFFFF}
+button{font:inherit;cursor:pointer}
+.cond{font-family:'Barlow Condensed','Arial Narrow',sans-serif}
+.mut{color:#B9BCC1}
+</style>
+</helmet>
+<div style="width: 414px; height: 896px; overflow: hidden; display: flex; flex-direction: column; background: #26282B; color: #F3F3F1; font-family: Barlow, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+  <div style="padding: 48px 12px 0; height: 92px; display: flex; align-items: center; justify-content: space-between">
+    <a href="B-SchemaDetail.dc.html" aria-label="Sluiten" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 600">Oefening kiezen</h1>
+    <span style="width: 44px"></span>
+  </div>
+  <div style="padding: 8px 24px 0; display: flex; flex-direction: column">
+    <label for="zoek-oefening" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">Zoek oefening</label>
+    <div style="height: 52px; padding: 0 14px; border-radius: 10px; background: #3A3D42; display: flex; align-items: center; gap: 10px">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9BCC1" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="zoek-oefening" type="search" placeholder="Zoek oefening" style="flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; border-radius: 0; background: none; appearance: none; color: #F3F3F1; color-scheme: dark; font: inherit; font-size: 17px">
+    </div>
+  </div>
+  <div role="group" aria-label="Spiergroep" style="padding: 12px 24px 0; display: flex; gap: 6px">
+    <button aria-pressed="true" style="flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #F3F3F1; color: #1D1F21; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; white-space: nowrap">Borst</button>
+    <button aria-pressed="false" style="flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; white-space: nowrap">Rug</button>
+    <button aria-pressed="false" style="flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; white-space: nowrap">Benen</button>
+    <button aria-pressed="false" style="flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; white-space: nowrap">Schouders</button>
+    <button aria-pressed="false" style="flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; white-space: nowrap">Armen</button>
+  </div>
+  <div style="padding: 12px 24px 0; display: flex; flex-direction: column">
+    <div style="height: 56px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 17px; line-height: 22px">Bankdrukken</span>
+        <span class="mut" style="font-size: 14px; line-height: 18px">laatst 70 kg × 8</span>
+      </div>
+      <button aria-label="Bankdrukken toevoegen" style="flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 56px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 17px; line-height: 22px">Incline bankdrukken</span>
+        <span class="mut" style="font-size: 14px; line-height: 18px">laatst 55 kg × 8</span>
+      </div>
+      <button aria-label="Incline bankdrukken toevoegen" style="flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 56px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 17px; line-height: 22px">Incline dumbbell press</span>
+        <span class="mut" style="font-size: 14px; line-height: 18px">laatst 24 kg × 10</span>
+      </div>
+      <button aria-label="Incline dumbbell press toevoegen" style="flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 56px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 17px; line-height: 22px">Dumbbell flyes</span>
+        <span class="mut" style="font-size: 14px; line-height: 18px">laatst 14 kg × 12</span>
+      </div>
+      <button aria-label="Dumbbell flyes toevoegen" style="flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 56px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 17px; line-height: 22px">Cable crossover</span>
+        <span class="mut" style="font-size: 14px; line-height: 18px">laatst 17,5 kg × 12</span>
+      </div>
+      <button aria-label="Cable crossover toevoegen" style="flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 56px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 17px; line-height: 22px">Dips</span>
+        <span class="mut" style="font-size: 14px; line-height: 18px">laatst lichaamsgewicht × 10</span>
+      </div>
+      <button aria-label="Dips toevoegen" style="flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div style="height: 56px; border-top: 1px solid #3F4247; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 17px; line-height: 22px">Push-ups</span>
+        <span class="mut" style="font-size: 14px; line-height: 18px">laatst 20 herhalingen</span>
+      </div>
+      <button aria-label="Push-ups toevoegen" style="flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #3A3D42; color: #F3F3F1; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+  </div>
+  <div style="flex: 1"></div>
+  <div style="padding: 0 24px 34px; display: flex; flex-direction: column; align-items: stretch">
+    <button class="cond" style="height: 56px; border: 0; border-radius: 10px; background: #3A3D42; color: #F3F3F1; font-size: 24px; font-weight: 600">Eigen oefening maken</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":414,"height":896}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

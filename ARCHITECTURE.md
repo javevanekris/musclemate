@@ -1,0 +1,122 @@
+# Architectuur
+
+Expo-app (React Native, TypeScript, expo-router) in `halterstang/`. Eén gebruiker, alles lokaal. Ontwerp: `design/B-*.dc.html`. Beslissingen: [DECISIONS.md](DECISIONS.md).
+
+## Mappen
+
+```
+design/                    27 ontwerpschermen (visuele specificatie)
+docs/superpowers/          spec en bouwplan
+.github/workflows/ios.yml  cloud-build naar ongesigneerde IPA
+halterstang/
+  app/                     routes (dun: importeren een scherm uit src/features)
+  src/theme/tokens.ts      kleuren, lettertypes, maten
+  src/ui/                  bouwstenen zonder kennis van data
+  src/domain/              pure rekenlogica en types, geen React, geen native
+  src/data/                opslag, stores, startdata, voorbeelddata
+  src/services/            Apple Health, weegschaal, voedingsdatabase achter interfaces
+  src/features/<naam>/     schermen per onderdeel
+```
+
+Afhankelijkheden lopen één kant op: `features` gebruikt `ui`, `data`, `services`, `domain`. `data` en `services` gebruiken `domain`. `domain` gebruikt niets. Native modules worden alleen geïmporteerd in bestanden die op `.ios.ts` eindigen; het gewone `.ts`-bestand ernaast is de terugval voor web en tests.
+
+## Types (`src/domain/types.ts`)
+
+```ts
+export type ID = string;
+export type ISODate = string;      // 'YYYY-MM-DD', lokale tijd
+export type ISODateTime = string;  // Date.toISOString()
+export type Muscle = 'borst' | 'rug' | 'benen' | 'schouders' | 'armen' | 'core';
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'lichaamsgewicht';
+export interface Exercise { id: ID; name: string; muscle: Muscle; equipment: Equipment; incrementKg: number; custom?: boolean }
+export interface RoutineItem { exerciseId: ID; sets: number; reps: number; weightKg: number }
+export interface Routine { id: ID; name: string; weekday: 1|2|3|4|5|6|7|null; restSec: number; items: RoutineItem[] } // 1 = maandag
+export interface LoggedSet { exerciseId: ID; weightKg: number; reps: number; doneAt: ISODateTime }
+export interface Workout { id: ID; routineId: ID | null; name: string; startedAt: ISODateTime; finishedAt: ISODateTime | null; sets: LoggedSet[]; note?: string }
+export interface Macros { kcal: number; protein: number; carbs: number; fat: number }
+export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; barcode?: string; source: 'eigen' | 'openfoodfacts' }
+export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
+export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
+export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: number; legLeftKg: number; legRightKg: number }
+export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; segments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
+export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODateTime; minutes: number; source: 'health' | 'handmatig' } // date = dag van opstaan
+export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
+export interface Profile { heightCm: number | null; birthYear: number | null; sex: 'm' | 'v' | null }
+export interface Settings {
+  onboarded: boolean; goalType: GoalType;
+  goalKcal: number; goalProteinG: number; goalCarbsG: number; goalFatG: number;
+  goalWeightKg: number | null; goalSleepMin: number; bedtimeGoal: string; workoutsPerWeek: number;
+  barKg: number; platesKg: number[]; restSec: number;
+  healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile;
+}
+```
+
+## Rekenlogica (`src/domain/`)
+
+| Bestand | Functies |
+|---|---|
+| `format.ts` | `nl(value, decimals = 0)`, `kg(value)`, `hm(minutes)`, `signed(value, decimals = 0)`, `parseDecimal(text): number \| null` |
+| `dates.ts` | `toISODate(d)`, `startOfWeek(d)`, `addDays(d, n)`, `isoWeek(d)`, `weekdayNl(d)`, `timeHM(d)` |
+| `plates.ts` | `platesPerSide(targetKg, barKg, availableKg): { perSide: number[]; totalKg: number; exact: boolean }`, `plateColor(kg)`, `plateHeight(kg)` |
+| `strength.ts` | `epley1RM(weightKg, reps)`, `volumeKg(sets)`, `bestSet(sets)`, `advice(item, done, incrementKg): { action: 'omhoog' \| 'blijf'; nextKg: number }`, `recordsByExercise(workouts)` |
+| `nutrition.ts` | `macrosFor(food, grams): Macros`, `sumMacros(list): Macros`, `dishTotals(dish): Macros` |
+| `sleep.ts` | `sleepMinutes(bedAt, wakeAt)`, `averageMinutes(nights)` |
+| `weight.ts` | `weeklyAverages(entries)`, `ratePerWeek(entries, now, weeks): number \| null`, `forecast(currentKg, goalKg, rateKgPerWeek, from): Date \| null`, `deltaKg(entries, now, days): number \| null` |
+| `bodycomp.ts` | `estimateComposition({ weightKg, impedanceOhm, heightCm, age, sex }): { fatPct; ffmKg; waterPct; bmrKcal } \| null` |
+
+## Data (`src/data/`)
+
+- `storage.ts`: `KeyValueStorage { getItem; setItem; removeItem }`, `memoryStorage()`, `deviceStorage` (AsyncStorage).
+- Stores (zustand met persist): `useSettings` (`settings`, `update(patch)`), `useTraining` (`exercises`, `routines`, `workouts`, `active`, `startWorkout(routineId)`, `logSet(set)`, `finishWorkout(note?)`, `cancelWorkout()`, `saveRoutine(r)`, `deleteRoutine(id)`, `addExercise(e)`), `useNutrition` (`entries`, `foods`, `dishes`, `addEntry(e)`, `removeEntry(id)`, `saveFood(f)`, `saveDish(d)`), `useBody` (`weights`, `addWeight(e)`, `removeWeight(id)`), `useSleep` (`nights`, `upsertNight(n)`).
+- `seed.ts`: `defaultSettings`, `seedExercises`, `seedRoutines`.
+- `demo.ts`: `loadDemoData(now: Date)` vult alle stores met de voorbeelddata uit de ontwerpen, `clearAllData()` wist alles.
+
+## Diensten (`src/services/`)
+
+- `health/`: `HealthService { available(); requestAccess(): 'granted' | 'denied' | 'unavailable'; steps(date); activeKcal(date); sleep(from, to); weights(from, to); saveWorkout(w); saveWeight(w) }`. `index.ts` is de terugval (niet beschikbaar), `index.ios.ts` gebruikt HealthKit.
+- `scale/`: `protocol.ts` (puur): `parseFrame(bytes: Uint8Array): ScaleFrame | null`, `ScaleFrame = { kind: 'live'; weightKg: number; stable: boolean } | { kind: 'final'; weightKg: number; impedanceOhm: number }`. `ScaleService { scan(onDevice): () => void; measure(deviceId, onFrame): Promise<{ weightKg: number; impedanceOhm: number | null }> }`. `index.ts` is de terugval, `index.ios.ts` gebruikt Bluetooth.
+- `food/off.ts`: `parseOffProduct(json): Food | null`, `lookupBarcode(code): Promise<Food | null>`, `searchFoods(query): Promise<Food[]>`.
+
+## Routes (`app/`)
+
+| Route | Ontwerp | Scherm in `src/features` |
+|---|---|---|
+| `(tabs)/index` | B-Vandaag | `vandaag/Vandaag` |
+| `(tabs)/training` | B-Schema | `training/Overzicht` |
+| `(tabs)/voeding` | B-Voeding | `voeding/Dag` |
+| `(tabs)/slaap` | B-Slaap | `slaap/Nacht` |
+| `(tabs)/gewicht` | B-Gewicht | `lichaam/Gewicht` |
+| `(tabs)/progressie` | B-Progressie | `progressie/Overzicht` |
+| `training/schema/[id]` | B-SchemaDetail | `training/SchemaBewerken` |
+| `training/oefeningen` | B-Oefeningen | `training/OefeningKiezen` |
+| `training/sessie` | B-Training | `training/SetLoggen` |
+| `training/rust` | B-Rust | `training/Rust` |
+| `training/klaar` | B-Klaar | `training/Klaar` |
+| `training/oefening/[id]` | B-Oefening | `training/Oefening` |
+| `training/historie` | B-Historie | `training/Historie` |
+| `training/records` | B-Records | `training/Records` |
+| `training/schijven` | B-Schijven | `training/Schijven` |
+| `voeding/toevoegen` | B-Eten | `voeding/Toevoegen` |
+| `voeding/scan` | B-Scan | `voeding/Scan` |
+| `voeding/gerecht/[id]` | B-Maaltijd | `voeding/Gerecht` |
+| `voeding/week` | B-VoedingWeek | `voeding/Week` |
+| `slaap/trend` | B-SlaapTrend | `slaap/Trend` |
+| `gewicht/wegen` | B-Wegen | `lichaam/Wegen` |
+| `gewicht/lichaam` | B-Lichaam | `lichaam/Samenstelling` |
+| `progressie/gewicht` | B-ProgressieDetail | `progressie/GewichtVerloop` |
+| `start/doel`, `start/health`, `start/weegschaal` | B-Start, B-Health, B-Koppelen | `start/Doel`, `start/Health`, `start/Weegschaal` |
+| `instellingen` | B-Instellingen | `instellingen/Instellingen` |
+| `dev/ui` | geen | galerij van alle bouwstenen, alleen in ontwikkeling |
+
+## Stijl (`src/theme/tokens.ts`)
+
+`bg #26282B`, `panel #1D1F21`, `raised #3A3D42`, `line #3F4247`, `track #4A4E54`, `text #F3F3F1`, `muted #B9BCC1`, `dark #1D1F21`, `yellow #F2C230`, `sleep #8FB4F7`, `bar2 #6E7785`, stang `#8E9196`, kraag `#B9BCC1`. Schijven: 25 `#D9382E`, 20 `#3B7BE8`, 15 `#F2C230`, 10 `#2FA865`, 5 `#F3F3F1`, 2,5 en 1,25 `#8E9196`. Tekst in Barlow (400, 500, 600), grote cijfers en knoppen in Barlow Condensed (600, 700). Zijmarge 24, raakvlakken minimaal 44.
+
+## Commando's (in `halterstang/`)
+
+| Doel | Commando |
+|---|---|
+| Typecontrole | `npx tsc --noEmit` |
+| Tests | `npx jest` |
+| Bekijken in de browser | `npx expo start --web` |
+| Statische webversie | `npx expo export --platform web` |
