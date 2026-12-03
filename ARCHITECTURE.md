@@ -57,7 +57,7 @@ export interface Settings {
 |---|---|
 | `format.ts` | `nl(value, decimals = 0)`, `kg(value)`, `hm(minutes)`, `signed(value, decimals = 0)`, `parseDecimal(text): number \| null` |
 | `dates.ts` | `toISODate(d)`, `startOfWeek(d)`, `addDays(d, n)`, `isoWeek(d)`, `weekdayNl(d)`, `timeHM(d)` |
-| `plates.ts` | `platesPerSide(targetKg, barKg, availableKg): { perSide: number[]; totalKg: number; exact: boolean }`, `plateColor(kg)`, `plateHeight(kg)` |
+| `plates.ts` | `platesPerSide(targetKg, barKg, availableKg): { perSide: number[]; totalKg: number; exact: boolean }` (kleur en hoogte van een schijf staan in `src/theme/tokens.ts`: `plateColor(kg)`, `plateHeight(kg)`) |
 | `strength.ts` | `epley1RM(weightKg, reps)`, `volumeKg(sets)`, `bestSet(sets)`, `advice(item, done, incrementKg): { action: 'omhoog' \| 'blijf'; nextKg: number }`, `recordsByExercise(workouts)` |
 | `nutrition.ts` | `macrosFor(food, grams): Macros`, `sumMacros(list): Macros`, `dishTotals(dish): Macros` |
 | `sleep.ts` | `sleepMinutes(bedAt, wakeAt)`, `averageMinutes(nights)` |

@@ -19,7 +19,8 @@
 - Native modules are imported only in `*.ios.ts(x)` files. Every screen must render in `expo start --web` and in jest.
 - The design numbers are sample data. Screens read from the stores and show an empty state with a hint when there is no data.
 - Every measurement can be entered by hand. Apple Health, the scale and Open Food Facts are optional.
-- Do not commit or push. Do not add dependencies outside Task 1 without reporting it.
+- Commit locally on branch `bouw/app-v1` when a task is done (Dutch commit subject, prefix `feat:`, `test:` or `chore:`). Never push. Do not add dependencies outside Task 1 without reporting it.
+- `plateColor(kg)` and `plateHeight(kg)` live in `src/theme/tokens.ts` (Task 1), not in `src/domain`.
 - Each task ends with `npx tsc --noEmit` and `npx jest` passing.
 
 ## Review Focus
@@ -47,7 +48,7 @@
 - [ ] **Step 1:** Scaffold, reset, and install everything in the Tech Stack line plus `@expo-google-fonts/barlow`, `@expo-google-fonts/barlow-condensed`, `expo-font`, `expo-haptics`, `expo-keep-awake` with `npx expo install`. Set `"strict": true` in `tsconfig.json`.
 - [ ] **Step 2:** Write `tokens.ts` with the values from the "Stijl" section of `ARCHITECTURE.md`.
 - [ ] **Step 3:** Write the failing test `ui.test.tsx`: renders `Barbell` with `perSide={[25, 15, 1.25]}` and finds 6 plate elements by `testID="plate"`; renders `Row label="Stang" value="20 kg"` and finds both texts; renders `EmptyState title="Nog geen metingen"` and finds the title.
-- [ ] **Step 4:** Implement the UI components to match the designs (`design/B-Voeding.dc.html` for rows and bars, `design/B-Rust.dc.html` for the barbell, `design/B-Progressie.dc.html` for charts). `Barbell` draws plates outward from the collar using `plateColor` and `plateHeight` values hardcoded in `tokens` for now.
+- [ ] **Step 4:** Implement the UI components to match the designs (`design/B-Voeding.dc.html` for rows and bars, `design/B-Rust.dc.html` for the barbell, `design/B-Progressie.dc.html` for charts). `Barbell` draws plates outward from the collar using `plateColor(kg)` and `plateHeight(kg)` exported from `tokens.ts` (heights: 25 → 1, 20 → 0.92, 15 → 0.8, 10 → 0.66, 5 → 0.5, 2.5 → 0.42, 1.25 → 0.36 of the available height).
 - [ ] **Step 5:** Root layout loads the fonts and sets the dark background; tabs layout shows the six tabs with the icons from `design/B-Vandaag.dc.html` and Dutch labels. Every other route file renders `<Screen><Header …/><EmptyState title="<schermnaam>" hint="Nog niet gebouwd"/></Screen>`.
 - [ ] **Step 6:** `app/dev/ui.tsx` shows every UI component once.
 - [ ] **Step 7:** Run `npx tsc --noEmit` (no errors), `npx jest` (PASS), `npx expo export --platform web` (exits 0).
@@ -108,7 +109,7 @@ expect(c.fatPct).toBeGreaterThan(5); expect(c.fatPct).toBeLessThan(40); expect(c
 ```
 
 - [ ] **Step 2:** Run `npx jest src/domain`; expected: FAIL (modules not found).
-- [ ] **Step 3:** Implement. `macrosFor` rounds kcal to an integer and macros to 1 decimal. `advice` returns `omhoog` only when at least `item.sets` sets were done at `item.weightKg` or more and each reached `item.reps`. `platesPerSide` is greedy largest-first on `(target − bar) / 2`, using each plate size as often as needed. `estimateComposition` uses the Sun et al. (2003) fat-free-mass equations and Katch-McArdle for BMR, returns `null` outside 200 to 1200 Ω; look up the coefficients in openScale's `StandardImpedanceLib` and cite the source in a comment.
+- [ ] **Step 3:** Implement. `epley1RM` returns the weight itself for 1 rep or fewer. `forecast` adds `Math.round((|goal − current| / |rate|) × 7)` days and returns `null` when the rate is zero or points away from the goal. `plates.ts` exports only `platesPerSide`. `macrosFor` rounds kcal to an integer and macros to 1 decimal. `advice` returns `omhoog` only when at least `item.sets` sets were done at `item.weightKg` or more and each reached `item.reps`. `platesPerSide` is greedy largest-first on `(target − bar) / 2`, using each plate size as often as needed. `estimateComposition` uses the Sun et al. (2003) fat-free-mass equations and Katch-McArdle for BMR, returns `null` outside 200 to 1200 Ω; look up the coefficients in openScale's `StandardImpedanceLib` and cite the source in a comment.
 - [ ] **Step 4:** Run `npx jest src/domain` (PASS) and `npx tsc --noEmit`.
 
 ### Task 3: Data layer
@@ -165,7 +166,8 @@ expect(c.fatPct).toBeGreaterThan(5); expect(c.fatPct).toBeLessThan(40); expect(c
 - Test: `src/features/__tests__/slaap-lichaam-progressie.test.tsx`
 
 **Interfaces:**
-- Consumes: `useSleep`, `useBody`, `useTraining`, `useSettings`, domain `sleep`, `weight`, `strength`, `bodycomp`, `format`; `scale` service (`ScaleService`) through `src/services/scale` (fallback implementation until Task 8).
+- Consumes: `useSleep`, `useBody`, `useTraining`, `useSettings`, domain `sleep`, `weight`, `strength`, `bodycomp`, `format`.
+- Produces: `src/services/scale/types.ts` (`ScaleFrame`, `ScaleDevice`, `ScaleService` as in `ARCHITECTURE.md`) and the fallback `src/services/scale/index.ts` exporting `scale: ScaleService` whose `scan` never reports a device and whose `measure` rejects with `Error('Geen weegschaal gevonden')`. Task 8 adds the protocol and the iOS implementation.
 
 - [ ] **Step 1: Failing tests:** all seven screens render with empty stores and show an empty state; with demo data `Gewicht` shows "82,4" and "Doel 80,0 kg"; `GewichtVerloop` shows "−3,7" and a line starting with "Bij dit tempo haal je 80 kg rond"; `Nacht` shows "7:12"; adding a weight by hand with the text `82,4` stores 82.4.
 - [ ] **Step 2:** Run; expected FAIL.
@@ -176,6 +178,7 @@ expect(c.fatPct).toBeGreaterThan(5); expect(c.fatPct).toBeLessThan(40); expect(c
 
 **Files:**
 - Create: `src/features/vandaag/Vandaag.tsx`, `src/features/instellingen/Instellingen.tsx`, `src/features/start/{Doel,Health,Weegschaal}.tsx`
+- Create: `src/services/health/types.ts` (`HealthService` as in `ARCHITECTURE.md`) and the fallback `src/services/health/index.ts` exporting `health: HealthService` (`available()` resolves `false`, `requestAccess()` resolves `'unavailable'`, reads resolve `null` or `[]`, writes resolve). Task 8 adds the iOS implementation.
 - Modify: the matching route files; `app/_layout.tsx` redirects to `start/doel` while `settings.onboarded` is false
 - Test: `src/features/__tests__/vandaag-start.test.tsx`
 
@@ -187,7 +190,7 @@ expect(c.fatPct).toBeGreaterThan(5); expect(c.fatPct).toBeLessThan(40); expect(c
 ### Task 8: Apple Health and scale services
 
 **Files:**
-- Create: `src/services/health/{index.ts,index.ios.ts,types.ts}`, `src/services/scale/{protocol.ts,index.ts,index.ios.ts,types.ts}`, `src/features/instellingen/Diagnose.tsx`, `app/diagnose.tsx`
+- Create: `src/services/health/index.ios.ts`, `src/services/scale/{protocol.ts,index.ios.ts}`, `src/features/instellingen/Diagnose.tsx`, `app/diagnose.tsx` (the `types.ts` and fallback `index.ts` of both services exist from Tasks 6 and 7)
 - Modify: `app.json` (plugins and permission texts), `src/features/start/Health.tsx`, `src/features/lichaam/Wegen.tsx`, `src/features/slaap/Nacht.tsx` to call the services
 - Test: `src/services/scale/__tests__/protocol.test.ts`, `src/services/health/__tests__/fallback.test.ts`
 
