@@ -75,6 +75,7 @@ export interface Settings {
 
 - `health/`: `HealthService { available(); requestAccess(): 'granted' | 'denied' | 'unavailable'; steps(date); activeKcal(date); sleep(from, to); weights(from, to); saveWorkout(w); saveWeight(w) }`. `index.ts` is de terugval (niet beschikbaar), `index.ios.ts` gebruikt HealthKit.
 - `scale/`: `protocol.ts` (puur): `parseFrame(bytes: Uint8Array): ScaleFrame | null`, `ScaleFrame = { kind: 'live'; weightKg: number; stable: boolean } | { kind: 'final'; weightKg: number; impedanceOhm: number }`. `ScaleService { scan(onDevice): () => void; measure(deviceId, onFrame): Promise<{ weightKg: number; impedanceOhm: number | null }> }`. `index.ts` is de terugval, `index.ios.ts` gebruikt Bluetooth.
+- `kitchenScale/`: `KitchenScaleService { scan(onDevice): () => void; watch(deviceId, onWeight: (grams: number, stable: boolean) => void): () => void }` voor de keukenweegschaal KN2432LB. `index.ts` is de terugval (vindt niets), `index.ios.ts` gebruikt Bluetooth. Het protocol is nog niet gemeten; grammen intypen kan altijd.
 - `food/off.ts`: `parseOffProduct(json): Food | null`, `lookupBarcode(code): Promise<Food | null>`, `searchFoods(query): Promise<Food[]>`.
 
 ## Routes (`app/`)
@@ -82,35 +83,38 @@ export interface Settings {
 | Route | Ontwerp | Scherm in `src/features` |
 |---|---|---|
 | `(tabs)/index` | B-Vandaag | `vandaag/Vandaag` |
-| `(tabs)/training` | B-Schema | `training/Overzicht` |
-| `(tabs)/voeding` | B-Voeding | `voeding/Dag` |
-| `(tabs)/slaap` | B-Slaap | `slaap/Nacht` |
+| `(tabs)/training/index` | B-Schema | `training/Overzicht` |
+| `(tabs)/voeding/index` | B-Voeding | `voeding/Dag` |
+| `(tabs)/slaap/index` | B-Slaap | `slaap/Nacht` |
 | `(tabs)/gewicht` | B-Gewicht | `lichaam/Gewicht` |
-| `(tabs)/progressie` | B-Progressie | `progressie/Overzicht` |
+| `(tabs)/progressie/index` | B-Progressie | `progressie/Overzicht` |
 | `training/schema/[id]` | B-SchemaDetail | `training/SchemaBewerken` |
 | `training/oefeningen` | B-Oefeningen | `training/OefeningKiezen` |
 | `training/sessie` | B-Training | `training/SetLoggen` |
 | `training/rust` | B-Rust | `training/Rust` |
 | `training/klaar` | B-Klaar | `training/Klaar` |
 | `training/oefening/[id]` | B-Oefening | `training/Oefening` |
-| `training/historie` | B-Historie | `training/Historie` |
-| `training/records` | B-Records | `training/Records` |
+| `(tabs)/training/historie` | B-Historie | `training/Historie` |
+| `(tabs)/training/records` | B-Records | `training/Records` |
 | `training/schijven` | B-Schijven | `training/Schijven` |
 | `voeding/toevoegen` | B-Eten | `voeding/Toevoegen` |
 | `voeding/scan` | B-Scan | `voeding/Scan` |
 | `voeding/gerecht/[id]` | B-Maaltijd | `voeding/Gerecht` |
-| `voeding/week` | B-VoedingWeek | `voeding/Week` |
-| `slaap/trend` | B-SlaapTrend | `slaap/Trend` |
+| `(tabs)/voeding/week` | B-VoedingWeek | `voeding/Week` |
+| `(tabs)/slaap/trend` | B-SlaapTrend | `slaap/Trend` |
 | `gewicht/wegen` | B-Wegen | `lichaam/Wegen` |
 | `gewicht/lichaam` | B-Lichaam | `lichaam/Samenstelling` |
-| `progressie/gewicht` | B-ProgressieDetail | `progressie/GewichtVerloop` |
+| `(tabs)/progressie/gewicht` | B-ProgressieDetail | `progressie/GewichtVerloop` |
 | `start/doel`, `start/health`, `start/weegschaal` | B-Start, B-Health, B-Koppelen | `start/Doel`, `start/Health`, `start/Weegschaal` |
 | `instellingen` | B-Instellingen | `instellingen/Instellingen` |
 | `dev/ui` | geen | galerij van alle bouwstenen, alleen in ontwikkeling |
+| `diagnose` | geen | `instellingen/Diagnose` (Bluetooth en Apple Health nalopen) |
+
+Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Training, Voeding, Slaap en Progressie zijn mappen met een eigen `_layout.tsx` (Stack zonder kop) zodat hun vervolgscherm de menubalk houdt en de tab actief blijft. Schermen zonder menubalk (set loggen, rust, eten toevoegen, wegen, start, instellingen) staan buiten `(tabs)` in de hoofdstack. Maak nooit een map `src/app` aan: expo-router ziet die als routemap.
 
 ## Stijl (`src/theme/tokens.ts`)
 
-`bg #26282B`, `panel #1D1F21`, `raised #3A3D42`, `line #3F4247`, `track #4A4E54`, `text #F3F3F1`, `muted #B9BCC1`, `dark #1D1F21`, `yellow #F2C230`, `sleep #8FB4F7`, `bar2 #6E7785`, stang `#8E9196`, kraag `#B9BCC1`. Schijven: 25 `#D9382E`, 20 `#3B7BE8`, 15 `#F2C230`, 10 `#2FA865`, 5 `#F3F3F1`, 2,5 en 1,25 `#8E9196`. Tekst in Barlow (400, 500, 600), grote cijfers en knoppen in Barlow Condensed (600, 700). Zijmarge 24, raakvlakken minimaal 44.
+`bg #26282B`, `panel #1D1F21`, `raised #3A3D42`, `line #3F4247`, `track #4A4E54`, `text #F3F3F1`, `muted #B9BCC1`, `dark #1D1F21`, `yellow #F2C230`, `sleep #8FB4F7`, `bar2 #6E7785`, stang `#8E9196`, kraag `#B9BCC1`. Schijven: 25 `#D9382E`, 20 `#3B7BE8`, 15 `#F2C230`, 10 `#2FA865`, 5 `#F3F3F1`, 2,5 en 1,25 `#8E9196`. Schijfjes met tekst erop gebruiken `plateChipColors(kg): { bg; fg }` met donkerdere vullingen voor leesbaarheid: 25 `#C22F26` met wit, 20 `#2B62C9` met wit, 15 `#F2C230` met `#1D1F21`, 10 `#1B7F49` met wit, 5 `#F3F3F1` met `#1D1F21`, 2,5 en 1,25 `#8E9196` met `#1D1F21`. Tekst in Barlow (400, 500, 600), grote cijfers en knoppen in Barlow Condensed (600, 700). Zijmarge 24, raakvlakken minimaal 44.
 
 ## Commando's (in `halterstang/`)
 
@@ -119,4 +123,6 @@ export interface Settings {
 | Typecontrole | `npx tsc --noEmit` |
 | Tests | `npx jest` |
 | Bekijken in de browser | `npx expo start --web` |
-| Statische webversie | `npx expo export --platform web` |
+| Statische webversie | `npx expo export --platform web` (`web.output` is `single`, zodat de uitvoer ook als Claude-artifact kan dienen) |
+
+Tests: `@testing-library/react-native` 14 rendert asynchroon, dus `await render(...)`.

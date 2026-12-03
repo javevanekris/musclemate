@@ -22,6 +22,8 @@
 - Commit locally on branch `bouw/app-v1` when a task is done (Dutch commit subject, prefix `feat:`, `test:` or `chore:`). Never push. Do not add dependencies outside Task 1 without reporting it.
 - `plateColor(kg)` and `plateHeight(kg)` live in `src/theme/tokens.ts` (Task 1), not in `src/domain`.
 - Each task ends with `npx tsc --noEmit` and `npx jest` passing.
+- `@testing-library/react-native` 14 renders asynchronously: `await render(...)`. Never create `src/app` (expo-router would treat it as the routes folder).
+- Screens that show the tab bar in the design live inside `app/(tabs)` in the nested stacks listed in the route table of `ARCHITECTURE.md`; follow that table for every route path.
 
 ## Review Focus
 
@@ -151,11 +153,11 @@ expect(c.fatPct).toBeGreaterThan(5); expect(c.fatPct).toBeLessThan(40); expect(c
 
 **Interfaces:**
 - Consumes: `useNutrition`, `useSettings`, domain `nutrition`, `format`, `dates`.
-- Produces: `parseOffProduct`, `lookupBarcode`, `searchFoods` as in `ARCHITECTURE.md`.
+- Produces: `parseOffProduct`, `lookupBarcode`, `searchFoods` as in `ARCHITECTURE.md`; `src/services/kitchenScale/types.ts` (`KitchenScaleService`, `KitchenScaleDevice`) and the fallback `src/services/kitchenScale/index.ts` exporting `kitchenScale` whose `scan` never reports a device and whose `watch` never calls back.
 
 - [ ] **Step 1: Failing tests:** `parseOffProduct({ product: { product_name: 'Magere kwark', nutriments: { 'energy-kcal_100g': 59, proteins_100g: 10.4, carbohydrates_100g: 3.6, fat_100g: 0.3 }, code: '8710398500434' }, status: 1 })` returns a `Food` with `kcal100: 59`, `source: 'openfoodfacts'`, `barcode: '8710398500434'`; a product without `energy-kcal_100g` returns `null`; `{ status: 0 }` returns `null`; `lookupBarcode` with a rejecting `fetch` mock rejects with an `Error` whose message is "Geen verbinding met Open Food Facts" (Review Focus 5); `Dag` with empty stores shows "Nog niets gegeten vandaag"; `Toevoegen` shows a "Handmatig invoeren" action; typing `82,5` in the grams field of the manual form stores 82.5 (Review Focus 2).
 - [ ] **Step 2:** Run; expected FAIL.
-- [ ] **Step 3:** Build to the designs. `Scan` uses `expo-camera` barcode scanning on iOS and shows a "Barcode intypen" field elsewhere and when camera permission is denied. Lookup failures show the error text plus the manual form. Search is debounced by 400 ms and only runs for 3 or more characters.
+- [ ] **Step 3:** Build to the designs. `Scan` uses `expo-camera` barcode scanning on iOS and shows a "Barcode intypen" field elsewhere and when camera permission is denied. Lookup failures show the error text plus the manual form. Search is debounced by 400 ms and only runs for 3 or more characters. The portion step in `Toevoegen`, `Scan` and `Gerecht` has a "Weeg met keukenweegschaal" action: it scans with `kitchenScale`, shows the live grams, has "Tarra" (remember the current reading as zero) and "Gebruik dit gewicht"; after 15 s without a device it shows "Geen keukenweegschaal gevonden" and the grams stay editable by hand. Add a test: with a fake `kitchenScale` that reports 250 g stable, pressing "Gebruik dit gewicht" sets the portion to 250 g.
 - [ ] **Step 4:** Run the two test files (PASS), `npx tsc --noEmit`.
 
 ### Task 6: Slaap, lichaam and progressie screens
@@ -196,7 +198,7 @@ expect(c.fatPct).toBeGreaterThan(5); expect(c.fatPct).toBeLessThan(40); expect(c
 
 - [ ] **Step 1: Failing tests:** the fallback `health.available()` resolves `false` and `requestAccess()` resolves `'unavailable'`; `parseFrame` on a 20-byte `AC 27` frame with wire type `0xD5` and weight bytes `69 5B 8A` at offset 8 returns `{ kind: 'live', weightKg: 88.97, stable: false }`; a `0xD6` frame with impedance `01 D5` at offset 4 returns `impedanceOhm: 469`; a frame with a wrong checksum or wrong length returns `null`.
 - [ ] **Step 2:** Run; expected FAIL.
-- [ ] **Step 3:** Implement the protocol from the openScale description (issue 1534: frame layout, 18-bit weight in grams, checksum `sum(bytes[2..18]) & 0x1F`). The iOS scale service scans for service `0xFFB0`, subscribes to `0xFFB2`, and passes frames to `parseFrame`. The iOS health service reads steps, active energy, sleep analysis and body mass, and writes workouts and body mass. `Diagnose` lists nearby Bluetooth devices with their service UUIDs and the raw hex of received frames, plus the Apple Health authorization status, so the real scale can be analysed on the phone.
+- [ ] **Step 3:** Implement the protocol from the openScale description (issue 1534: frame layout, 18-bit weight in grams, checksum `sum(bytes[2..18]) & 0x1F`). The iOS scale service scans for service `0xFFB0`, subscribes to `0xFFB2`, and passes frames to `parseFrame`. The iOS health service reads steps, active energy, sleep analysis and body mass, and writes workouts and body mass. `Diagnose` lists nearby Bluetooth devices with their service UUIDs and the raw hex of received frames, plus the Apple Health authorization status, so the real scales can be analysed on the phone. Also create `src/services/kitchenScale/index.ios.ts`: scan and connect over Bluetooth and forward notifications; the KN2432LB frame format is unknown, so until it has been captured with `Diagnose` the service reports raw frames to `Diagnose` and no grams (do not invent a protocol). For the 8-electrode body scale also read https://github.com/dandwhelan/fitdays-lefu-scale and https://github.com/ynsgnr/sacoma-lib (frame layouts with 10 impedances and segment calculations); check their licenses before reusing formulas and cite them.
 - [ ] **Step 4:** Run the tests (PASS), `npx tsc --noEmit`, `npx expo export --platform web` (exits 0).
 
 ### Task 9: Build pipeline
@@ -205,12 +207,13 @@ expect(c.fatPct).toBeGreaterThan(5); expect(c.fatPct).toBeLessThan(40); expect(c
 - Create: `.github/workflows/ios.yml`, `SIDELOAD.md`
 - Modify: `halterstang/app.json` (name "Halterstang", bundle identifier `nl.halterstang.app`, deployment target, HealthKit entitlement, usage descriptions in Dutch)
 
-- [ ] **Step 1:** Workflow on `workflow_dispatch` and on push to `main`: macOS runner, Node 22, `npm ci`, `npx expo prebuild --platform ios`, `pod install`, `xcodebuild` Release for `iphoneos` with `CODE_SIGNING_ALLOWED=NO`, ad-hoc `codesign` of the `.app` with the generated entitlements file, zip to `Halterstang.ipa`, upload as artifact.
-- [ ] **Step 2:** `SIDELOAD.md` in Dutch: download the IPA from the workflow run, install Impactor and iTunes, sign and install, trust the developer profile on the iPhone, repeat every 7 days, and what to check on the Diagnose screen.
+- [ ] **Step 1:** Workflow on `workflow_dispatch` and on push to `main`: macOS runner, Node 22, `npm ci`, `npx expo prebuild --platform ios`, `pod install`, `xcodebuild` Release for `iphoneos` with `CODE_SIGNING_ALLOWED=NO`, ad-hoc `codesign` of the `.app` with the generated entitlements file, zip to `Halterstang.ipa`, upload as artifact. Keep signing in one clearly named step so a later paid Apple Developer account only has to replace that step.
+- [ ] **Step 2:** `SIDELOAD.md` in Dutch: download the IPA from the workflow run, install Impactor and iTunes, sign and install, trust the developer profile on the iPhone, repeat every 7 days, and what to check on the Diagnose screen, and a short section on what changes with a paid Apple Developer account (TestFlight, no weekly re-signing).
 - [ ] **Step 3:** Validate the workflow file with `npx --yes yaml-lint .github/workflows/ios.yml` or equivalent (exits 0).
 
 ### Task 10: Whole-app check
 
 - [ ] **Step 1:** `npx tsc --noEmit`, `npx jest`, `npx expo export --platform web` all pass.
 - [ ] **Step 2:** Start `npx expo start --web`, load demo data, and walk every route at 414 × 896: no crash, no `NaN`, no clipped primary action. Fix what fails.
-- [ ] **Step 3:** Update `ARCHITECTURE.md` where the code ended up different.
+- [ ] **Step 3:** Confirm `web.output` is `single` in `app.json` and that the exported `dist/` opens as a single-page app (this is the Claude-artifact fallback).
+- [ ] **Step 4:** Update `ARCHITECTURE.md` where the code ended up different.

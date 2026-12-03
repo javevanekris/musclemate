@@ -12,6 +12,7 @@ Een eigen iPhone-app die training, voeding (kcal), slaap, gewicht en progressie 
 - Kcal en macro's per dag bijhouden, met zoeken, barcode scannen en eigen gerechten.
 - Slaap tonen uit Apple Health (tijd in bed) of handmatig invoeren.
 - Gewicht en lichaamssamenstelling bijhouden, via de weegschaal of handmatig.
+- Eten afwegen met de Bluetooth-keukenweegschaal: het gewicht komt direct in de portie te staan.
 - Progressie in grafieken: gewicht, vetpercentage, kracht.
 - Werkt volledig offline; gegevens blijven op het toestel.
 
@@ -32,6 +33,9 @@ Een eigen iPhone-app die training, voeding (kcal), slaap, gewicht en progressie 
 - iPhone 11 (414 × 896 pt), Windows 11-pc, geen Mac.
 - Installatie via sideloaden met een gratis Apple ID (verloopt elke 7 dagen). Of de HealthKit-toestemming dat signeren overleeft is nog niet getest.
 - Weegschaal: Evolve EV10765, 8 elektroden, Fitdays-familie. Het exacte Bluetooth-protocol van dit model is nog niet gemeten.
+- Keukenweegschaal: KN2432LB (5 kg, 1 g), werkt met Fitdays+. Protocol nog niet gemeten.
+- Later komt er mogelijk een betaald Apple Developer-account; de build moet dan een signeerstap kunnen krijgen zonder dat de app verandert.
+- Terugvaloptie als de app niet goed werkt: de webversie als Claude-artifact, zonder Apple Health, Bluetooth en camera.
 - Taal van de app: Nederlands. Getallen in Nederlandse notatie (1.640 kcal, 82,4 kg).
 
 ## Aanpakken die zijn overwogen
