@@ -79,7 +79,17 @@ export function Wegen() {
     return () => {
       alive = false;
     };
-  }, [deviceId, attempt, addWeight]);
+  }, [deviceId, addWeight]);
+
+  // Eerst het oude apparaat vergeten, anders start de meting-effect nog een keer op het apparaat van de vorige poging.
+  const retry = () => {
+    setDevice(null);
+    setTimedOut(false);
+    setLive(null);
+    setMeasured(false);
+    setError(null);
+    setAttempt((a) => a + 1);
+  };
 
   const lost = !device && timedOut && !done;
   const failed = error !== null && !done;
@@ -106,7 +116,7 @@ export function Wegen() {
               ? 'Probeer het opnieuw of voer je gewicht zelf in.'
               : 'Zet de weegschaal aan en probeer het opnieuw, of voer je gewicht zelf in.'}
           </Txt>
-          <Button title="Opnieuw zoeken" variant="secondary" onPress={() => setAttempt((a) => a + 1)} />
+          <Button title="Opnieuw zoeken" variant="secondary" onPress={retry} />
           <ManualWeightForm onSaved={(w) => setDone({ weightKg: w, composed: false, note: null })} />
         </View>
       ) : (

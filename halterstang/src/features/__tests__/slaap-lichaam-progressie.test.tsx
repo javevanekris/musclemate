@@ -364,4 +364,28 @@ describe('Wegen', () => {
     expect(screen.getByText('Verbinding verbroken')).toBeTruthy();
     expect(screen.getByLabelText('Gewicht in kg')).toBeTruthy();
   });
+
+  it('Opnieuw zoeken meet per poging precies één keer en niet met het oude apparaat', async () => {
+    const calls: string[] = [];
+    let scans = 0;
+    setScale({
+      scan: (onDevice) => {
+        scans += 1;
+        // Een echte Bluetooth-scan meldt het apparaat pas even later.
+        const timer = setTimeout(() => onDevice(found), 100);
+        return () => clearTimeout(timer);
+      },
+      measure: (id) => {
+        calls.push(id + '#' + scans);
+        return Promise.reject(new Error('Verbinding verbroken'));
+      },
+    });
+    await open('/gewicht/wegen');
+    await tick(200);
+    expect(calls).toEqual(['s1#1']);
+    await fireEvent.press(screen.getByText('Opnieuw zoeken'));
+    await tick(200);
+    expect(scans).toBe(2);
+    expect(calls).toEqual(['s1#1', 's1#2']);
+  });
 });
