@@ -4,10 +4,15 @@ import type { SleepNight } from '@/domain/types';
 
 const MAX_NIGHT_MIN = 16 * 60;
 
-/** "23:38" naar minuten sinds middernacht; alles wat geen uu:mm is (23.38, 7:05, 24:00) geeft null. */
+/**
+ * "23:38" naar minuten sinds middernacht. Ook "23.38" en drie of vier cijfers zonder scheiding ("730" is 7:30,
+ * "2330" is 23:30) tellen, want een cijfertoetsenbord op de iPhone heeft geen dubbele punt. Met een scheiding zijn
+ * twee cijfers voor het uur verplicht; al het andere (7:05, 24:00, 12:60, 99) geeft null.
+ */
 export function parseClock(text: string): number | null {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text.trim());
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  const match = /^(?:([01]\d|2[0-3])[:.]([0-5]\d)|([01]?\d|2[0-3])([0-5]\d))$/.exec(text.trim());
+  if (!match) return null;
+  return Number(match[1] ?? match[3]) * 60 + Number(match[2] ?? match[4]);
 }
 
 export const CLOCK_ERROR = 'Vul de tijden in als uu:mm, bijvoorbeeld 23:38';

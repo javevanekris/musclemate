@@ -10,10 +10,20 @@ import { clockText, dayBars, sleepStats, weekBars } from '../slaap/stats';
 const NOW = new Date(2026, 11, 3, 17);
 
 describe('parseClock en nightFromTimes', () => {
-  it('leest alleen uu:mm', () => {
+  it('leest uu:mm, uu.mm en drie of vier cijfers zonder scheiding', () => {
     expect(parseClock('23:38')).toBe(23 * 60 + 38);
     expect(parseClock('00:00')).toBe(0);
-    for (const bad of ['23.38', '7:05', '24:00', '23:60', '2338', '', 'ab:cd', '23:38:00']) expect(parseClock(bad)).toBeNull();
+    expect(parseClock('23.38')).toBe(23 * 60 + 38);
+    expect(parseClock('730')).toBe(7 * 60 + 30);
+    expect(parseClock('2330')).toBe(23 * 60 + 30);
+    expect(parseClock('0730')).toBe(7 * 60 + 30);
+    expect(parseClock(' 2330 ')).toBe(23 * 60 + 30);
+  });
+
+  it('weigert al het andere', () => {
+    for (const bad of ['7:05', '24:00', '23:60', '12:60', '2460', '2400', '99', '7', '', 'ab:cd', '23:38:00', '23:3', '23330', '23,30']) {
+      expect(parseClock(bad)).toBeNull();
+    }
   });
 
   it('naar bed 23:38 is gisteren, 01:00 is vandaag', () => {
@@ -25,7 +35,7 @@ describe('parseClock en nightFromTimes', () => {
   });
 
   it('weigert slechte tijden en gelijke tijden', () => {
-    expect(nightFromTimes('23.38', '06:50', NOW).ok).toBe(false);
+    expect(nightFromTimes('24:00', '06:50', NOW).ok).toBe(false);
     expect(nightFromTimes('07:00', '07:00', NOW).ok).toBe(false);
     expect(nightFromTimes('10:00', '07:00', NOW).ok).toBe(false); // 21 uur
   });

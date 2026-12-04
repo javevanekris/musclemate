@@ -156,7 +156,7 @@ describe('met demodata', () => {
     useSleep.setState({ nights: [] });
     await open('/slaap');
     await fireEvent.press(screen.getByText('Handmatig invoeren'));
-    await fireEvent.changeText(screen.getByLabelText('Naar bed'), '23.38');
+    await fireEvent.changeText(screen.getByLabelText('Naar bed'), '2460');
     await fireEvent.changeText(screen.getByLabelText('Opgestaan'), '06:50');
     await fireEvent.press(screen.getByText('Opslaan'));
     expect(screen.getByText('Vul de tijden in als uu:mm, bijvoorbeeld 23:38')).toBeTruthy();

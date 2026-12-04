@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { clearAllData, loadDemoData, useBody, useNutrition, useSettings, useSleep, useTraining } from '@/data';
+import { clearAllData, loadDemoData, useSettings } from '@/data';
 import { decimal, nl, parseDecimal } from '@/domain/format';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, Header, PlateChip, Row, Screen, Tap, Txt } from '@/ui';
 
 import { parseClock } from '../slaap/clock';
-import { hoursText } from '../slaap/stats';
+import { clockText, hoursText } from '../slaap/stats';
 import { NumberRow } from './NumberRow';
 import {
   commitWith, GOAL_WEIGHT_ERROR, parseGoalWeight, parseHours, parseRest, parseTrainingsPerWeek, parseWhole, PER_WEEK_ERROR,
@@ -22,7 +22,6 @@ type Confirm = 'demo' | 'wipe' | null;
 export function Instellingen() {
   const settings = useSettings((s) => s.settings);
   const update = useSettings((s) => s.update);
-  const hasData = useHasData();
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -61,7 +60,7 @@ export function Instellingen() {
           unit="kcal"
           inputMode="numeric"
           value={nl(settings.goalKcal)}
-          error="Vul een heel getal in"
+          error="Vul 500 tot 10.000 kcal in"
           onCommit={whole(500, 10000, (n) => update({ goalKcal: n }))}
         />
         <NumberRow
@@ -69,7 +68,7 @@ export function Instellingen() {
           unit="g"
           inputMode="numeric"
           value={nl(settings.goalProteinG)}
-          error="Vul een heel getal in"
+          error="Vul 20 tot 500 gram in"
           onCommit={whole(20, 500, (n) => update({ goalProteinG: n }))}
         />
         <NumberRow
@@ -94,12 +93,14 @@ export function Instellingen() {
         />
         <NumberRow
           label="Bedtijd"
-          inputMode="numeric"
+          keyboardType="numbers-and-punctuation"
           value={settings.bedtimeGoal}
           error="Vul de tijd in als uu:mm, bijvoorbeeld 23:00"
           onCommit={(text) => {
-            if (parseClock(text) === null) return false;
-            update({ bedtimeGoal: text.trim() });
+            // 2330 en 23.30 worden 23:30, zodat de rest van de app één notatie ziet.
+            const minutes = parseClock(text);
+            if (minutes === null) return false;
+            update({ bedtimeGoal: clockText(minutes) });
             return true;
           }}
         />
@@ -159,8 +160,9 @@ export function Instellingen() {
         </View>
         <NumberRow
           label="Rust tussen sets"
+          keyboardType="numbers-and-punctuation"
           value={restText(settings.restSec)}
-          error="Vul de rust in als m:ss of in seconden, bijvoorbeeld 2:00"
+          error="Vul de rust in als m:ss of in seconden, bijvoorbeeld 150 of 2:30"
           onCommit={(text) => {
             const seconds = parseRest(text);
             if (seconds === null) return false;
@@ -171,7 +173,7 @@ export function Instellingen() {
       </Section>
 
       <Section title="Gegevens">
-        <Row label="Voorbeelddata laden" onPress={() => (hasData ? setConfirm('demo') : loadDemo())} />
+        <Row label="Voorbeelddata laden" onPress={() => setConfirm('demo')} />
         {loaded ? (
           <Txt muted size={14} accessibilityRole="alert" style={styles.status}>
             Voorbeelddata geladen
@@ -206,14 +208,6 @@ export function Instellingen() {
       </Section>
     </Screen>
   );
-}
-
-function useHasData(): boolean {
-  const workouts = useTraining((s) => s.workouts.length > 0 || s.active !== null);
-  const meals = useNutrition((s) => s.entries.length > 0);
-  const weights = useBody((s) => s.weights.length > 0);
-  const nights = useSleep((s) => s.nights.length > 0);
-  return workouts || meals || weights || nights;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
