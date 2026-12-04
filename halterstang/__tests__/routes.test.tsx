@@ -145,6 +145,17 @@ describe('routes', () => {
     expect(screen.queryAllByTestId(/^tab-/)).toHaveLength(0);
   });
 
+  // Het vangnet voor een pagina die op een onbekend pad start (zoals een artifact in een frame): altijd naar Vandaag.
+  it.each(['/bestaat-niet', '/nested/deep/path/index.html', '/training/bestaat-niet'])(
+    'onbekend pad %s gaat naar Vandaag',
+    async (url) => {
+      await renderRouter('./app', { initialUrl: url });
+      expect(screen).toHavePathname('/');
+      expect(screen.getByTestId('tab-index')).toBeSelected();
+      expect(screen.getByText('Vandaag')).toBeTruthy();
+    },
+  );
+
   it('/dev/ui toont elke bouwsteen', async () => {
     await renderRouter('./app', { initialUrl: '/dev/ui' });
     expect(screen.getByText('Bouwstenen')).toBeTruthy();

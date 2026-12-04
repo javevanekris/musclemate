@@ -118,6 +118,7 @@ export interface Settings {
 | `instellingen` | B-Instellingen | `instellingen/Instellingen` |
 | `dev/ui` | geen | galerij van alle bouwstenen, alleen in ontwikkeling |
 | `diagnose` | geen | `instellingen/Diagnose` (Apple Health-status, Bluetooth-apparaten, log van elk bericht met oordeel en van elke nieuwe advertentie met fabrikantgegevens, Deel log; scanresultaten komen gebundeld om de 500 ms op het scherm) |
+| `+not-found` | geen | geen scherm: elk onbekend pad gaat naar `/` (vangnet voor het artifact, dat op een onbekend pad start) |
 
 Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Training, Voeding, Slaap en Progressie zijn mappen met een eigen `_layout.tsx` zodat hun vervolgscherm de menubalk houdt en de tab actief blijft. De vier bestanden zijn gelijk en geven `TabStack` uit `src/ui` (Stack zonder kop) door, met `anchor: 'index'` zodat het overzicht onder een vervolgscherm ligt. Schermen zonder menubalk (set loggen, rust, eten toevoegen, wegen, start, instellingen) staan buiten `(tabs)` in de hoofdstack. Maak nooit een map `src/app` aan: expo-router ziet die als routemap.
 
