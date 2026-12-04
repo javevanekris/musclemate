@@ -80,7 +80,8 @@ jobs:
         run: |
           set -euo pipefail
           cd ios
-          WORKSPACE=$(find . -maxdepth 1 -name '*.xcworkspace' | head -n 1)
+          FOUND=$(find . -maxdepth 1 -name '*.xcworkspace')
+          WORKSPACE=$(head -n 1 <<< "$FOUND")
           if [ -z "$WORKSPACE" ]; then
             echo "::error::Geen .xcworkspace in halterstang/ios. Is prebuild gelukt?"
             ls -la
@@ -88,12 +89,14 @@ jobs:
           fi
           WORKSPACE=${WORKSPACE#./}
           APP_NAME=${WORKSPACE%.xcworkspace}
-          if ! xcodebuild -list -workspace "$WORKSPACE" | grep -qx "[[:space:]]*$APP_NAME"; then
+          SCHEMES=$(xcodebuild -list -workspace "$WORKSPACE")
+          if ! grep -qx "[[:space:]]*$APP_NAME" <<< "$SCHEMES"; then
             echo "::error::Schema $APP_NAME ontbreekt in $WORKSPACE. Schema's:"
-            xcodebuild -list -workspace "$WORKSPACE"
+            echo "$SCHEMES"
             exit 1
           fi
-          ENTITLEMENTS=$(find . -maxdepth 2 -name '*.entitlements' -not -path './Pods/*' | head -n 1)
+          FOUND=$(find . -maxdepth 2 -name '*.entitlements' -not -path './Pods/*')
+          ENTITLEMENTS=$(head -n 1 <<< "$FOUND")
           if [ -z "$ENTITLEMENTS" ]; then
             echo "::error::Geen .entitlements-bestand in halterstang/ios. HealthKit zou ontbreken."
             exit 1
@@ -136,7 +139,8 @@ jobs:
       - name: Signeren (ad hoc, voor sideloaden)
         run: |
           set -euo pipefail
-          APP=$(find "$DERIVED_DATA/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)
+          FOUND=$(find "$DERIVED_DATA/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app')
+          APP=$(head -n 1 <<< "$FOUND")
           if [ -z "$APP" ]; then
             echo "::error::Geen .app in Release-iphoneos. Bouwen is niet gelukt."
             find "$DERIVED_DATA/Build/Products" -maxdepth 2 || true
@@ -152,8 +156,9 @@ jobs:
           codesign --force --sign - --entitlements "$IOS_ENTITLEMENTS" "$APP"
           codesign --verify --verbose=2 "$APP"
           echo "Ingesloten entitlements:"
-          codesign -d --entitlements :- "$APP"
-          if codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q 'com.apple.developer.healthkit'; then
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/entitlements.txt" 2>&1
+          cat "$RUNNER_TEMP/entitlements.txt"
+          if grep -q 'com.apple.developer.healthkit' "$RUNNER_TEMP/entitlements.txt"; then
             echo "HealthKit-entitlement aanwezig."
           else
             echo "::warning::com.apple.developer.healthkit staat niet in de ondertekende app."
@@ -169,7 +174,8 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/build"
           mv "$OUT/Halterstang.ipa" "$GITHUB_WORKSPACE/build/Halterstang.ipa"
           ls -l "$GITHUB_WORKSPACE/build/Halterstang.ipa"
-          unzip -l "$GITHUB_WORKSPACE/build/Halterstang.ipa" | head -n 8
+          unzip -l "$GITHUB_WORKSPACE/build/Halterstang.ipa" > "$RUNNER_TEMP/ipa-listing.txt"
+          head -n 8 "$RUNNER_TEMP/ipa-listing.txt"
 
       - name: IPA uploaden
         uses: actions/upload-artifact@v4

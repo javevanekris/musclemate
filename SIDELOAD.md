@@ -14,9 +14,11 @@ Niet getest: de build in GitHub Actions is nog niet gedraaid en de installatie m
 
 ## De IPA ophalen
 
+De code moet eerst op de branch `main` op GitHub staan. De knop Run workflow verschijnt pas als het bestand `.github/workflows/ios.yml` op `main` staat. Een push naar `main` die iets in `halterstang/` wijzigt, start een build vanzelf.
+
 1. Ga naar de repository op GitHub en open het tabblad Actions.
 2. Kies links de workflow iOS build.
-3. Klik op Run workflow, kies de branch en bevestig. Een push naar `main` die iets in `halterstang/` wijzigt, start de build ook.
+3. Staat de code op `main`, klik dan op Run workflow en bevestig. Heeft een push net een build gestart, dan hoef je dat niet te doen.
 4. Open de afgeronde run. Een build duurt waarschijnlijk 20 tot 40 minuten.
 5. Scroll onderaan naar Artifacts en download `Halterstang-ipa`. Pak het zip-bestand uit. Daarin zit `Halterstang.ipa`.
 6. In het logboek van de stap Signeren (ad hoc, voor sideloaden) staan de ingesloten entitlements. Staat daar `com.apple.developer.healthkit`, dan zit de Apple Health-rechtenvraag in de app.
@@ -52,15 +54,13 @@ Open het scherm Diagnose en loop dit na:
 3. Tik op elk apparaat in de lijst. Ga op de weegschaal staan of leg iets op de keukenweegschaal. Kijk of er berichten binnenkomen.
 4. Deel het log met Deel log en stuur het naar de bouwer. Onbekende berichten zijn de invoer voor de volgende versie van de decoder.
 
-De volledige lijst van dingen om op het toestel te proberen staat in het verslag van taak 8.
-
 ## Meldt Apple Health dat het niet beschikbaar is
 
-Dan heeft het sideload-programma de HealthKit-entitlement waarschijnlijk niet meegenomen. Dat is niet erg voor het gebruik. De app werkt volledig met handmatige invoer, alleen zonder import en export met Apple Health. Controleer eerst in het logboek van de build of de entitlement aanwezig was. Stond hij er wel in, dan ligt het aan het signeren op de iPhone en is dat een reden om later het betaalde account te nemen.
+Dan heeft het sideload-programma de HealthKit-entitlement waarschijnlijk niet meegenomen. Je kunt dan alles met handmatige invoer blijven doen. Alleen de import en export met Apple Health ontbreken. Controleer eerst in het logboek van de build of de entitlement aanwezig was. Stond hij er wel in, dan ligt het aan het signeren op de iPhone en is dat een reden om later het betaalde account te nemen.
 
 ## Met een betaald Apple Developer-account
 
-- Je app verloopt niet meer na 7 dagen. Dat scheelt het wekelijks opnieuw signeren.
+- De installatie verloopt pas na een jaar. Het wekelijks opnieuw signeren vervalt.
 - Je kunt TestFlight gebruiken in plaats van Impactor.
 - De HealthKit-entitlement is dan een gewone toegestane capability.
-- De workflow wijzigt maar op één plek: de stap Signeren (ad hoc, voor sideloaden) wordt vervangen door signeren met een certificaat en provisioning profile en een export voor TestFlight. De app zelf verandert niet.
+- De workflow wijzigt op twee plekken: de stap Signeren (ad hoc, voor sideloaden) wordt signeren met een certificaat en provisioning profile, en daarachter komt een uploadstap naar TestFlight. De app zelf verandert niet.
