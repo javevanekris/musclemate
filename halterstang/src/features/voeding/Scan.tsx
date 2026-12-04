@@ -117,7 +117,7 @@ export function Scan() {
                 />
               </View>
               <Button title="Toevoegen aan vandaag" onPress={() => add(state.food)} />
-              <Button title="Zoek op naam" variant="text" href="/voeding/toevoegen" />
+              <Button title="Zoek op naam" variant="text" align="center" href="/voeding/toevoegen" />
             </View>
           </>
         ) : null}

@@ -167,7 +167,7 @@ export function Wegen() {
             onPress={() => (done.composed ? router.replace('/gewicht/lichaam') : router.dismissTo('/gewicht'))}
           />
         ) : (
-          <Button title="Annuleren" variant="text" onPress={() => router.dismissTo('/gewicht')} />
+          <Button title="Annuleren" variant="text" align="center" onPress={() => router.dismissTo('/gewicht')} />
         )}
       </View>
     </Screen>
