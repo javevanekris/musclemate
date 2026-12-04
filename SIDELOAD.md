@@ -1,0 +1,66 @@
+# Halterstang op je iPhone zetten
+
+Deze gids brengt de app van GitHub naar een iPhone 11 vanaf een Windows-pc, zonder Mac en zonder betaald Apple Developer-account.
+
+Niet getest: de build in GitHub Actions is nog niet gedraaid en de installatie met Impactor is nog niet geprobeerd. Elke stap hieronder is geschreven uit documentatie. Waar iets onzeker is, staat dat erbij. Of Apple Health blijft werken na het signeren met een gratis Apple ID is de grootste open vraag.
+
+## Wat je nodig hebt
+
+- Een Windows-pc.
+- Een iPhone 11 en een usb-kabel die data doorgeeft.
+- iTunes voor Windows. Impactor gebruikt de stuurprogramma's die daarmee komen om je iPhone te herkennen.
+- [Impactor](https://github.com/claration/impactor), te downloaden bij de releases op die pagina.
+- Een Apple ID. Gebruik bij voorkeur een aparte, aanvullende Apple ID die je alleen hiervoor aanmaakt. Een externe tool logt namens jou in bij Apple en een eigen Apple ID houdt je hoofdaccount daarbuiten.
+
+## De IPA ophalen
+
+1. Ga naar de repository op GitHub en open het tabblad Actions.
+2. Kies links de workflow iOS build.
+3. Klik op Run workflow, kies de branch en bevestig. Een push naar `main` die iets in `halterstang/` wijzigt, start de build ook.
+4. Open de afgeronde run. Een build duurt waarschijnlijk 20 tot 40 minuten.
+5. Scroll onderaan naar Artifacts en download `Halterstang-ipa`. Pak het zip-bestand uit. Daarin zit `Halterstang.ipa`.
+6. In het logboek van de stap Signeren (ad hoc, voor sideloaden) staan de ingesloten entitlements. Staat daar `com.apple.developer.healthkit`, dan zit de Apple Health-rechtenvraag in de app.
+
+Mislukt de run, dan staat bij de run ook het artifact `xcodebuild-log`.
+
+## Installeren met Impactor
+
+1. Installeer iTunes en start het eenmaal.
+2. Sluit de iPhone aan met de kabel, ontgrendel hem en tik op Vertrouw deze computer.
+3. Start Impactor. Je iPhone moet in de lijst met apparaten staan.
+4. Sleep `Halterstang.ipa` in Impactor of kies het bestand via het menu.
+5. Log in met de Apple ID die je hiervoor gebruikt. Zet geen wachtwoord in bestanden en deel het met niemand. Impactor praat zelf met Apple.
+6. Wacht tot de installatie klaar is. Het pictogram verschijnt op het beginscherm.
+
+## Developerprofiel vertrouwen en Developer Mode
+
+1. Open op de iPhone Instellingen, Algemeen, VPN en apparaatbeheer.
+2. Kies onder Developer-app jouw Apple ID en tik op Vertrouw.
+3. Vraagt iOS om Developer Mode, zet die dan aan via Instellingen, Privacy en beveiliging, Developer Mode. De iPhone start opnieuw op en vraagt daarna om bevestiging.
+4. Open Halterstang.
+
+## Elke 7 dagen opnieuw
+
+Met een gratis Apple ID verloopt de installatie na 7 dagen. De app start dan niet meer. Installeer dezelfde IPA opnieuw met Impactor. Je gegevens blijven in de regel staan als je over de bestaande app heen installeert, maar dat is niet getest. Een gratis Apple ID mag maximaal 3 apps tegelijk hebben die zo zijn geïnstalleerd.
+
+## Wat je eerst controleert in de app
+
+Open het scherm Diagnose en loop dit na:
+
+1. Apple Health: kijk wat de status zegt. Tik op Toegang geven en geef toestemming. Daarna moet Diagnose Ja tonen.
+2. Zoeken: zoek naar de weegschaal Evolve EV10765. Zoek daarna naar de keukenweegschaal KN2432LB.
+3. Tik op elk apparaat in de lijst. Ga op de weegschaal staan of leg iets op de keukenweegschaal. Kijk of er berichten binnenkomen.
+4. Deel het log met Deel log en stuur het naar de bouwer. Onbekende berichten zijn de invoer voor de volgende versie van de decoder.
+
+De volledige lijst van dingen om op het toestel te proberen staat in het verslag van taak 8.
+
+## Meldt Apple Health dat het niet beschikbaar is
+
+Dan heeft het sideload-programma de HealthKit-entitlement waarschijnlijk niet meegenomen. Dat is niet erg voor het gebruik. De app werkt volledig met handmatige invoer, alleen zonder import en export met Apple Health. Controleer eerst in het logboek van de build of de entitlement aanwezig was. Stond hij er wel in, dan ligt het aan het signeren op de iPhone en is dat een reden om later het betaalde account te nemen.
+
+## Met een betaald Apple Developer-account
+
+- Je app verloopt niet meer na 7 dagen. Dat scheelt het wekelijks opnieuw signeren.
+- Je kunt TestFlight gebruiken in plaats van Impactor.
+- De HealthKit-entitlement is dan een gewone toegestane capability.
+- De workflow wijzigt maar op één plek: de stap Signeren (ad hoc, voor sideloaden) wordt vervangen door signeren met een certificaat en provisioning profile en een export voor TestFlight. De app zelf verandert niet.

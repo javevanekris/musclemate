@@ -1,0 +1,188 @@
+name: iOS build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "halterstang/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Expo SDK 58 vraagt Xcode 26.4 of nieuwer. De image macos-15 heeft alleen
+  # Xcode tot 26.3, dus de build draait op macos-26 met Xcode 26.4.1.
+  XCODE_VERSION: "26.4.1"
+  DERIVED_DATA: ${{ github.workspace }}/build/DerivedData
+
+jobs:
+  build:
+    name: IPA bouwen
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: halterstang
+        shell: bash
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+
+      - name: Node 22 installeren
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: halterstang/package-lock.json
+
+      - name: Xcode kiezen
+        run: |
+          set -euo pipefail
+          XCODE_APP="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ ! -d "$XCODE_APP" ]; then
+            echo "::error::$XCODE_APP bestaat niet op deze runner. Beschikbaar:"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+
+      - name: Pakketten installeren
+        run: npm ci
+
+      - name: Poort, typecontrole
+        run: npx tsc --noEmit
+
+      - name: Poort, tests
+        run: npx jest --ci
+
+      - name: Native iOS-project genereren
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: CocoaPods-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('halterstang/package-lock.json') }}
+          restore-keys: pods-${{ runner.os }}-
+
+      - name: Pods installeren
+        working-directory: halterstang/ios
+        run: pod install
+
+      - name: Project, schema en entitlements zoeken
+        run: |
+          set -euo pipefail
+          cd ios
+          WORKSPACE=$(find . -maxdepth 1 -name '*.xcworkspace' | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "::error::Geen .xcworkspace in halterstang/ios. Is prebuild gelukt?"
+            ls -la
+            exit 1
+          fi
+          WORKSPACE=${WORKSPACE#./}
+          APP_NAME=${WORKSPACE%.xcworkspace}
+          if ! xcodebuild -list -workspace "$WORKSPACE" | grep -qx "[[:space:]]*$APP_NAME"; then
+            echo "::error::Schema $APP_NAME ontbreekt in $WORKSPACE. Schema's:"
+            xcodebuild -list -workspace "$WORKSPACE"
+            exit 1
+          fi
+          ENTITLEMENTS=$(find . -maxdepth 2 -name '*.entitlements' -not -path './Pods/*' | head -n 1)
+          if [ -z "$ENTITLEMENTS" ]; then
+            echo "::error::Geen .entitlements-bestand in halterstang/ios. HealthKit zou ontbreken."
+            exit 1
+          fi
+          ENTITLEMENTS="$PWD/${ENTITLEMENTS#./}"
+          echo "Workspace: $WORKSPACE"
+          echo "Schema: $APP_NAME"
+          echo "Entitlements: $ENTITLEMENTS"
+          cat "$ENTITLEMENTS"
+          {
+            echo "IOS_WORKSPACE=$WORKSPACE"
+            echo "IOS_SCHEME=$APP_NAME"
+            echo "IOS_ENTITLEMENTS=$ENTITLEMENTS"
+          } >> "$GITHUB_ENV"
+
+      - name: Bouwen (Release, zonder signeren)
+        working-directory: halterstang/ios
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -workspace "$IOS_WORKSPACE" \
+            -scheme "$IOS_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      # Dit is de enige stap die met signeren te maken heeft. Een ad-hoc
+      # handtekening (zonder certificaat) zet de entitlements, zoals
+      # com.apple.developer.healthkit, in de app, zodat Impactor ze kan lezen
+      # en bij het signeren met jouw Apple ID kan aanvragen.
+      # Met een betaald Apple Developer-account vervang je alleen deze stap:
+      # certificaat en provisioning profile uit repository secrets halen,
+      # de app met die identiteit signeren en exporteren voor TestFlight.
+      # De rest van de workflow blijft gelijk.
+      - name: Signeren (ad hoc, voor sideloaden)
+        run: |
+          set -euo pipefail
+          APP=$(find "$DERIVED_DATA/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "::error::Geen .app in Release-iphoneos. Bouwen is niet gelukt."
+            find "$DERIVED_DATA/Build/Products" -maxdepth 2 || true
+            exit 1
+          fi
+          echo "App: $APP"
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          # Ingesloten frameworks en dylibs eerst, daarna de app zelf.
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 \
+              | xargs -0 -n 1 codesign --force --sign -
+          fi
+          codesign --force --sign - --entitlements "$IOS_ENTITLEMENTS" "$APP"
+          codesign --verify --verbose=2 "$APP"
+          echo "Ingesloten entitlements:"
+          codesign -d --entitlements :- "$APP"
+          if codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q 'com.apple.developer.healthkit'; then
+            echo "HealthKit-entitlement aanwezig."
+          else
+            echo "::warning::com.apple.developer.healthkit staat niet in de ondertekende app."
+          fi
+
+      - name: IPA maken
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/ipa"
+          mkdir -p "$OUT/Payload"
+          cp -R "$APP_PATH" "$OUT/Payload/"
+          (cd "$OUT" && zip -qry Halterstang.ipa Payload)
+          mkdir -p "$GITHUB_WORKSPACE/build"
+          mv "$OUT/Halterstang.ipa" "$GITHUB_WORKSPACE/build/Halterstang.ipa"
+          ls -l "$GITHUB_WORKSPACE/build/Halterstang.ipa"
+          unzip -l "$GITHUB_WORKSPACE/build/Halterstang.ipa" | head -n 8
+
+      - name: IPA uploaden
+        uses: actions/upload-artifact@v4
+        with:
+          name: Halterstang-ipa
+          path: build/Halterstang.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Bouwlog uploaden bij een fout
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
