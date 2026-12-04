@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "Halterstang",
-    "slug": "halterstang",
+    "name": "MuscleMate",
+    "slug": "musclemate",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "halterstang",
+    "scheme": "musclemate",
     "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "nl.halterstang.app",
+      "bundleIdentifier": "nl.musclemate.app",
       "buildNumber": "1",
       "supportsTablet": false,
       "infoPlist": {
@@ -44,21 +44,21 @@
         {
           "isBackgroundEnabled": false,
           "modes": [],
-          "bluetoothAlwaysPermission": "Halterstang gebruikt Bluetooth om je weegschaal en keukenweegschaal uit te lezen. De metingen blijven op je iPhone."
+          "bluetoothAlwaysPermission": "MuscleMate gebruikt Bluetooth om je weegschaal en keukenweegschaal uit te lezen. De metingen blijven op je iPhone."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Halterstang gebruikt de camera om de barcode van een product te scannen.",
+          "cameraPermission": "MuscleMate gebruikt de camera om de barcode van een product te scannen.",
           "microphonePermission": false
         }
       ],
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Halterstang leest je stappen, actieve energie, slaap, gewicht en vetpercentage uit Apple Health. Je gegevens blijven op je iPhone.",
-          "NSHealthUpdateUsageDescription": "Halterstang schrijft je trainingen, je gewicht en je vetpercentage naar Apple Health.",
+          "NSHealthShareUsageDescription": "MuscleMate leest je stappen, actieve energie, slaap, gewicht en vetpercentage uit Apple Health. Je gegevens blijven op je iPhone.",
+          "NSHealthUpdateUsageDescription": "MuscleMate schrijft je trainingen, je gewicht en je vetpercentage naar Apple Health.",
           "background": false
         }
       ],

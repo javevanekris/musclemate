@@ -1,4 +1,4 @@
-// Bouwt de artifact-editie van Halterstang: één HTML-bestand met alle JavaScript, stijlen en letters erin.
+// Bouwt de artifact-editie van MuscleMate: één HTML-bestand met alle JavaScript, stijlen en letters erin.
 //
 //   npm run build:artifact
 //
@@ -223,14 +223,14 @@ const html = [
   '<head>',
   '<meta charset="utf-8">',
   `<meta name="viewport" content="${viewport}">`,
-  '<title>Halterstang</title>',
+  '<title>MuscleMate</title>',
   inlineScript(bootJs),
   `<style id="expo-reset">${resetCss}</style>`,
   `<style>html,body{background-color:${bgMatch[1]}}</style>`,
   `<style id="expo-generated-fonts">${fontCss}</style>`,
   '</head>',
   '<body>',
-  '<noscript>Zet JavaScript aan om Halterstang te gebruiken.</noscript>',
+  '<noscript>Zet JavaScript aan om MuscleMate te gebruiken.</noscript>',
   '<div id="root"></div>',
   ...scripts,
   '</body>',

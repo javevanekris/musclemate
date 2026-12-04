@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "halterstang/**"
+      - "musclemate/**"
       - ".github/workflows/ios.yml"
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: halterstang
+        working-directory: musclemate
         shell: bash
     steps:
       - name: Code ophalen
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: halterstang/package-lock.json
+          cache-dependency-path: musclemate/package-lock.json
 
       - name: Xcode kiezen
         run: |
@@ -69,11 +69,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/CocoaPods
-          key: pods-${{ runner.os }}-${{ hashFiles('halterstang/package-lock.json') }}
+          key: pods-${{ runner.os }}-${{ hashFiles('musclemate/package-lock.json') }}
           restore-keys: pods-${{ runner.os }}-
 
       - name: Pods installeren
-        working-directory: halterstang/ios
+        working-directory: musclemate/ios
         run: pod install
 
       - name: Project, schema en entitlements zoeken
@@ -83,7 +83,7 @@ jobs:
           FOUND=$(find . -maxdepth 1 -name '*.xcworkspace')
           WORKSPACE=$(head -n 1 <<< "$FOUND")
           if [ -z "$WORKSPACE" ]; then
-            echo "::error::Geen .xcworkspace in halterstang/ios. Is prebuild gelukt?"
+            echo "::error::Geen .xcworkspace in musclemate/ios. Is prebuild gelukt?"
             ls -la
             exit 1
           fi
@@ -98,7 +98,7 @@ jobs:
           FOUND=$(find . -maxdepth 2 -name '*.entitlements' -not -path './Pods/*')
           ENTITLEMENTS=$(head -n 1 <<< "$FOUND")
           if [ -z "$ENTITLEMENTS" ]; then
-            echo "::error::Geen .entitlements-bestand in halterstang/ios. HealthKit zou ontbreken."
+            echo "::error::Geen .entitlements-bestand in musclemate/ios. HealthKit zou ontbreken."
             exit 1
           fi
           ENTITLEMENTS="$PWD/${ENTITLEMENTS#./}"
@@ -113,7 +113,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Bouwen (Release, zonder signeren)
-        working-directory: halterstang/ios
+        working-directory: musclemate/ios
         run: |
           set -euo pipefail
           xcodebuild build \
@@ -170,18 +170,18 @@ jobs:
           OUT="$RUNNER_TEMP/ipa"
           mkdir -p "$OUT/Payload"
           cp -R "$APP_PATH" "$OUT/Payload/"
-          (cd "$OUT" && zip -qry Halterstang.ipa Payload)
+          (cd "$OUT" && zip -qry MuscleMate.ipa Payload)
           mkdir -p "$GITHUB_WORKSPACE/build"
-          mv "$OUT/Halterstang.ipa" "$GITHUB_WORKSPACE/build/Halterstang.ipa"
-          ls -l "$GITHUB_WORKSPACE/build/Halterstang.ipa"
-          unzip -l "$GITHUB_WORKSPACE/build/Halterstang.ipa" > "$RUNNER_TEMP/ipa-listing.txt"
+          mv "$OUT/MuscleMate.ipa" "$GITHUB_WORKSPACE/build/MuscleMate.ipa"
+          ls -l "$GITHUB_WORKSPACE/build/MuscleMate.ipa"
+          unzip -l "$GITHUB_WORKSPACE/build/MuscleMate.ipa" > "$RUNNER_TEMP/ipa-listing.txt"
           head -n 8 "$RUNNER_TEMP/ipa-listing.txt"
 
       - name: IPA uploaden
         uses: actions/upload-artifact@v4
         with:
-          name: Halterstang-ipa
-          path: build/Halterstang.ipa
+          name: MuscleMate-ipa
+          path: build/MuscleMate.ipa
           if-no-files-found: error
           retention-days: 30
 

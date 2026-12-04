@@ -44,13 +44,13 @@ describe('logText', () => {
       entry(45, { source: 'weegschaal', hex: 'AC 27 00 69', verdict: 'AC 27 D5: live gewicht 88,97 kg, nog niet stabiel' }),
     ]);
     expect(text).toBe(
-      'Halterstang Bluetooth-log, 1 bericht\n' +
+      'MuscleMate Bluetooth-log, 1 bericht\n' +
         '07:05:12.045  weegschaal  MY_SCALE  FFB2  AC 27 00 69  AC 27 D5: live gewicht 88,97 kg, nog niet stabiel',
     );
   });
 
   it('meervoud en een leeg log', () => {
-    expect(logText([entry(1), entry(2)]).split('\n')[0]).toBe('Halterstang Bluetooth-log, 2 berichten');
-    expect(logText([])).toBe('Halterstang Bluetooth-log, 0 berichten');
+    expect(logText([entry(1), entry(2)]).split('\n')[0]).toBe('MuscleMate Bluetooth-log, 2 berichten');
+    expect(logText([])).toBe('MuscleMate Bluetooth-log, 0 berichten');
   });
 });

@@ -2,15 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "halterstang-web",
+      "name": "musclemate-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "halterstang", "run", "web", "--", "--port", "8081"],
+      "runtimeArgs": ["--prefix", "musclemate", "run", "web", "--", "--port", "8081"],
       "port": 8081
     },
     {
-      "name": "halterstang-artifact",
+      "name": "musclemate-artifact",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["halterstang/scripts/serve-artifact.mjs"],
+      "runtimeArgs": ["musclemate/scripts/serve-artifact.mjs"],
       "port": 8090
     }
   ]

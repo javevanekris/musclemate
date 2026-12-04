@@ -1,4 +1,4 @@
-# Halterstang op je iPhone zetten
+# MuscleMate op je iPhone zetten
 
 Deze gids brengt de app van GitHub naar een iPhone 11 vanaf een Windows-pc, zonder Mac en zonder betaald Apple Developer-account.
 
@@ -14,13 +14,13 @@ Stand 2026-12-04: de build in GitHub Actions is geslaagd en de app bevat na het 
 
 ## De IPA ophalen
 
-De code moet eerst op de branch `main` op GitHub staan. De knop Run workflow verschijnt pas als het bestand `.github/workflows/ios.yml` op `main` staat. Een push naar `main` die iets in `halterstang/` wijzigt, start een build vanzelf.
+De code moet eerst op de branch `main` op GitHub staan. De knop Run workflow verschijnt pas als het bestand `.github/workflows/ios.yml` op `main` staat. Een push naar `main` die iets in `musclemate/` wijzigt, start een build vanzelf.
 
 1. Ga naar de repository op GitHub en open het tabblad Actions.
 2. Kies links de workflow iOS build.
 3. Staat de code op `main`, klik dan op Run workflow en bevestig. Heeft een push net een build gestart, dan hoef je dat niet te doen.
 4. Open de afgeronde run. De eerste build duurde bijna 9 minuten.
-5. Scroll onderaan naar Artifacts en download `Halterstang-ipa`. Pak het zip-bestand uit. Daarin zit `Halterstang.ipa`.
+5. Scroll onderaan naar Artifacts en download `MuscleMate-ipa`. Pak het zip-bestand uit. Daarin zit `MuscleMate.ipa`.
 6. In het logboek van de stap Signeren (ad hoc, voor sideloaden) staan de ingesloten entitlements. Staat daar `com.apple.developer.healthkit`, dan zit de Apple Health-rechtenvraag in de app.
 
 Mislukt de run, dan staat bij de run ook het artifact `xcodebuild-log`. Een run die faalt in de teststap kan opnieuw starten met Re-run jobs.
@@ -30,7 +30,7 @@ Mislukt de run, dan staat bij de run ook het artifact `xcodebuild-log`. Een run 
 1. Installeer iTunes en start het eenmaal.
 2. Sluit de iPhone aan met de kabel, ontgrendel hem en tik op Vertrouw deze computer.
 3. Start Impactor. Je iPhone moet in de lijst met apparaten staan.
-4. Sleep `Halterstang.ipa` in Impactor of kies het bestand via het menu.
+4. Sleep `MuscleMate.ipa` in Impactor of kies het bestand via het menu.
 5. Log in met de Apple ID die je hiervoor gebruikt. Zet geen wachtwoord in bestanden en deel het met niemand. Impactor praat zelf met Apple.
 6. Wacht tot de installatie klaar is. Het pictogram verschijnt op het beginscherm.
 
@@ -39,7 +39,7 @@ Mislukt de run, dan staat bij de run ook het artifact `xcodebuild-log`. Een run 
 1. Open op de iPhone Instellingen, Algemeen, VPN en apparaatbeheer.
 2. Kies onder Developer-app jouw Apple ID en tik op Vertrouw.
 3. Vraagt iOS om Developer Mode, zet die dan aan via Instellingen, Privacy en beveiliging, Developer Mode. De iPhone start opnieuw op en vraagt daarna om bevestiging.
-4. Open Halterstang.
+4. Open MuscleMate.
 
 ## Elke 7 dagen opnieuw
 

@@ -98,7 +98,7 @@ describe('lookupBarcode', () => {
     expect(url).toBe(
       'https://world.openfoodfacts.org/api/v2/product/8710398500434.json?fields=code,product_name,brands,nutriments,serving_quantity',
     );
-    expect(init.headers['User-Agent']).toBe('Halterstang/0.1 (persoonlijke app)');
+    expect(init.headers['User-Agent']).toBe('MuscleMate/0.1 (persoonlijke app)');
   });
 
   it('geeft null voor een onbekend product (404 met status 0)', async () => {

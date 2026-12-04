@@ -52,7 +52,7 @@ const stamp = (d: Date) => `${timeHM(d)}:${String(d.getSeconds()).padStart(2, '0
 
 /** Tekst om te delen: een kopregel en één regel per bericht. */
 export function logText(entries: readonly LogEntry[]): string {
-  const head = `Halterstang Bluetooth-log, ${entries.length} ${entries.length === 1 ? 'bericht' : 'berichten'}`;
+  const head = `MuscleMate Bluetooth-log, ${entries.length} ${entries.length === 1 ? 'bericht' : 'berichten'}`;
   const lines = entries.map((e) => [stamp(e.at), e.source, e.device, e.characteristic, e.hex, e.verdict].join('  '));
   return [head, ...lines].join('\n');
 }

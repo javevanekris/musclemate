@@ -1,6 +1,6 @@
 # Architectuur
 
-Expo-app (React Native, TypeScript, expo-router) in `halterstang/`. Eén gebruiker, alles lokaal. Ontwerp: `design/B-*.dc.html`. Beslissingen: [DECISIONS.md](DECISIONS.md).
+Expo-app (React Native, TypeScript, expo-router) in `musclemate/`. Eén gebruiker, alles lokaal. Ontwerp: `design/B-*.dc.html`. Beslissingen: [DECISIONS.md](DECISIONS.md).
 
 ## Mappen
 
@@ -9,7 +9,7 @@ design/                    27 ontwerpschermen (visuele specificatie)
 docs/superpowers/          spec en bouwplan
 .github/workflows/ios.yml  cloud-build naar ongesigneerde IPA
 SIDELOAD.md                installatiegids: IPA downloaden en op de iPhone zetten
-halterstang/
+musclemate/
   jest.resolver.js         tests kiezen het gewone bestand naast een `.ios.ts(x)`-bestand
   app/                     routes (dun: importeren een scherm uit src/features)
   src/theme/tokens.ts      kleuren, lettertypes, maten
@@ -128,7 +128,7 @@ Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Tra
 
 `bg #26282B`, `panel #1D1F21`, `raised #3A3D42`, `line #3F4247`, `track #4A4E54`, `text #F3F3F1`, `muted #B9BCC1`, `dark #1D1F21`, `yellow #F2C230`, `sleep #8FB4F7`, `bar2 #6E7785`, stang `#8E9196`, kraag `#B9BCC1`. Schijven: 25 `#D9382E`, 20 `#3B7BE8`, 15 `#F2C230`, 10 `#2FA865`, 5 `#F3F3F1`, 2,5 en 1,25 `#8E9196`. Schijfjes met tekst erop gebruiken `plateChipColors(kg): { bg; fg }` met donkerdere vullingen voor leesbaarheid: 25 `#C22F26` met wit, 20 `#2B62C9` met wit, 15 `#F2C230` met `#1D1F21`, 10 `#1B7F49` met wit, 5 `#F3F3F1` met `#1D1F21`, 2,5 en 1,25 `#8E9196` met `#1D1F21`. Tekst in Barlow (400, 500, 600), grote cijfers en knoppen in Barlow Condensed (600, 700). Zijmarge 24, raakvlakken minimaal 44.
 
-## Commando's (in `halterstang/`)
+## Commando's (in `musclemate/`)
 
 | Doel | Commando |
 |---|---|
@@ -137,7 +137,7 @@ Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Tra
 | Bekijken in de browser | `npx expo start --web` |
 | Statische webversie | `npx expo export --platform web` (`web.output` is `single`, zodat `dist/` als losse app met `index.html` werkt; `dist/` staat in `.gitignore`) |
 | Claude-artifact | `npm run build:artifact` schrijft één zelfstandig `artifact/index.html` (export in `dist-artifact/`; beide in `.gitignore`) |
-| Artifact proberen | `node halterstang/scripts/serve-artifact.mjs` vanuit de repo, of `halterstang-artifact` in `.claude/launch.json`: `/` toont het in een frame met sandbox en strenge CSP, `/hostile` via srcdoc zonder eigen origin |
+| Artifact proberen | `node musclemate/scripts/serve-artifact.mjs` vanuit de repo, of `musclemate-artifact` in `.claude/launch.json`: `/` toont het in een frame met sandbox en strenge CSP, `/hostile` via srcdoc zonder eigen origin |
 | Bouwen naar een IPA | de workflow `.github/workflows/ios.yml`, zie [SIDELOAD.md](SIDELOAD.md) |
 
 ### Artifact-editie

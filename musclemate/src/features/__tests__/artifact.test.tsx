@@ -261,7 +261,7 @@ describe('artifact: Diagnose', () => {
     await fireEvent.press(screen.getByText('Kopieer log'));
     await settle();
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toContain('Halterstang Bluetooth-log');
+    expect(writeText.mock.calls[0][0]).toContain('MuscleMate Bluetooth-log');
     expect(share).not.toHaveBeenCalled();
     expect(screen.getByText('Log gekopieerd')).toBeTruthy();
   });

@@ -1,6 +1,6 @@
 // Proefomgeving voor artifact/index.html: bootst het frame van de artifact-viewer na.
 //
-//   node halterstang/scripts/serve-artifact.mjs      (poort 8090; of via .claude/launch.json "halterstang-artifact")
+//   node musclemate/scripts/serve-artifact.mjs      (poort 8090; of via .claude/launch.json "musclemate-artifact")
 //
 //   /          Normaal frame: iframe met sandbox="allow-scripts allow-same-origin allow-forms" op een diep pad, met
 //              een strenge CSP. Elk ander pad onder /nested/ geeft een zichtbare 404.
@@ -42,7 +42,7 @@ send("start",location.href);
 function artifactHtml(head) {
   if (!existsSync(artifactFile)) return null;
   // Waarnemer vóór het opstartscript, zodat ook een fout daarin gemeld wordt.
-  return readFileSync(artifactFile, 'utf8').replace('<title>Halterstang</title>', (title) => `${title}\n${head}`);
+  return readFileSync(artifactFile, 'utf8').replace('<title>MuscleMate</title>', (title) => `${title}\n${head}`);
 }
 
 const escapeAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -111,7 +111,7 @@ const server = createServer((req, res) => {
 
   if (path === '/' || path === '/hostile') {
     if (path === '/') {
-      const frame = `<iframe title="Halterstang" sandbox="allow-scripts allow-same-origin allow-forms" src="${FRAME_PATH}"></iframe>`;
+      const frame = `<iframe title="MuscleMate" sandbox="allow-scripts allow-same-origin allow-forms" src="${FRAME_PATH}"></iframe>`;
       send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, wrapper('normaal', frame));
       done(200);
       return;
@@ -122,7 +122,7 @@ const server = createServer((req, res) => {
       done(404);
       return;
     }
-    const frame = `<iframe title="Halterstang" sandbox="allow-scripts" srcdoc="${escapeAttr(html)}"></iframe>`;
+    const frame = `<iframe title="MuscleMate" sandbox="allow-scripts" srcdoc="${escapeAttr(html)}"></iframe>`;
     send(res, 200, { 'content-type': 'text/html; charset=utf-8' }, wrapper('vijandig', frame));
     done(200);
     return;

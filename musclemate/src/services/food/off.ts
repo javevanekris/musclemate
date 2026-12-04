@@ -16,7 +16,7 @@ function readableBrand(text: string): string {
 }
 
 const FIELDS = 'code,product_name,brands,nutriments,serving_quantity';
-const USER_AGENT = 'Halterstang/0.1 (persoonlijke app)';
+const USER_AGENT = 'MuscleMate/0.1 (persoonlijke app)';
 const OFFLINE = 'Geen verbinding met Open Food Facts';
 const MIN_QUERY = 3;
 

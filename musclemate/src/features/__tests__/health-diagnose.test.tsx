@@ -295,7 +295,7 @@ describe('Diagnose', () => {
     await fireEvent.press(screen.getByText('Deel log'));
     expect(share).toHaveBeenCalledTimes(1);
     const message = (share.mock.calls[0][0] as { message?: string }).message ?? '';
-    expect(message).toContain('Halterstang Bluetooth-log, 3 berichten');
+    expect(message).toContain('MuscleMate Bluetooth-log, 3 berichten');
     expect(message).toContain('MY_SCALE  advertentie  AC 27 01  advertentie');
     expect(message).toContain('AC 27 D5: live gewicht 88,97 kg, nog niet stabiel');
 

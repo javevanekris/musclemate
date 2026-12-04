@@ -1,4 +1,4 @@
-# Halterstang
+# MuscleMate
 
 Persoonlijke app voor training, voeding, slaap en gewicht. Gebouwd met Expo (React Native, TypeScript, expo-router) voor een iPhone, met een webversie om in de browser te bekijken. Alle gegevens blijven op het toestel. Apple Health, de weegschaal en Open Food Facts zijn optioneel; alles kan ook met de hand worden ingevoerd.
 
