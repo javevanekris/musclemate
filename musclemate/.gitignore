@@ -44,3 +44,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# opnames van de Bluetooth-luisteraar (bevatten je gewicht)
+/ble-log/

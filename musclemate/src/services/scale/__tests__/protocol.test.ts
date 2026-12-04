@@ -168,6 +168,37 @@ describe('Sacoma (sacoma-lib)', () => {
   });
 });
 
+/*
+ * Vlagbits in het gewicht. De Evolve EV10765 gaf op 2026-12-04 in de app 6380,8 kg bij een gewicht van ruim 89 kg:
+ * de bovenste gewichtsbyte was 0x61 in plaats van 0x01. Net als bij AC 27 is het gewicht de onderste 18 bits van de
+ * u24; de zes bits erboven zijn vlaggen. De frames hieronder zijn GEEN opnames: het zijn de opnames van hierboven met
+ * 0x60 in de bovenste gewichtsbyte. De checksum telt vijf bits en verandert daar niet door.
+ */
+describe('vlagbits boven bit 18 van het gewicht tellen niet mee', () => {
+  it('Lefu A2 live', () => {
+    expect(parseFrame(frame('65000700a203006119a40003'))).toEqual({ kind: 'live', weightKg: 72.1, stable: true });
+  });
+
+  it('Lefu A2 met 61 5D 06 is 89,35 kg en geen 6380,806 kg', () => {
+    expect(parseFrame(frame('65000700a20300615d060009'))).toEqual({ kind: 'live', weightKg: 89.35, stable: true });
+  });
+
+  it('Lefu A7 resultaat', () => {
+    const flagged = '52002300a76aa9a5d3256119a4000a011b0bf40c520ab90af500da0a5e0ad10959098e124de8bf36';
+    expect(parseFrame(frame(flagged))).toMatchObject({ kind: 'final', weightKg: 72.1 });
+  });
+
+  it('Sacoma A2 live', () => {
+    expect(parseFrame(frame('150700a2031960fae6000000000000000000001e'))).toEqual({ kind: 'live', weightKg: 64.23, stable: true });
+  });
+
+  it('Sacoma A3 resultaat in twee stukken', () => {
+    const decode = createFrameDecoder();
+    decode(frame('01 1a 00 a3 19 60 fd 02 00 00 d3 0b 85 0b 4e 0a 74 0a f6 15'));
+    expect(decode(frame(SACOMA_A3_PART1)).frame).toMatchObject({ kind: 'final', weightKg: 64.77 });
+  });
+});
+
 describe('createFrameDecoder', () => {
   it('decodeert ook de families zonder geheugen', () => {
     const decode = createFrameDecoder();

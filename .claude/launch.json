@@ -4,14 +4,32 @@
     {
       "name": "musclemate-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "musclemate", "run", "web", "--", "--port", "8081"],
+      "runtimeArgs": [
+        "--prefix",
+        "musclemate",
+        "run",
+        "web",
+        "--",
+        "--port",
+        "8081"
+      ],
       "port": 8081
     },
     {
       "name": "musclemate-artifact",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["musclemate/scripts/serve-artifact.mjs"],
+      "runtimeArgs": [
+        "musclemate/scripts/serve-artifact.mjs"
+      ],
       "port": 8090
+    },
+    {
+      "name": "musclemate-ble",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "musclemate/scripts/ble-luister.mjs"
+      ],
+      "port": 8091
     }
   ]
 }

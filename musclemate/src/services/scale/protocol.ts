@@ -49,7 +49,12 @@ const sum = (b: Uint8Array, from: number, to: number) => {
   for (let i = from; i <= to; i++) s += b[i];
   return s;
 };
-const grams = (g: number) => g / 1000;
+/**
+ * Gewicht in kg uit een big-endian u24 in grammen. Alleen de onderste 18 bits zijn gewicht (tot 262 kg); de zes bits
+ * erboven zijn vlaggen. De bronnen voor Lefu en Sacoma noemen die vlaggen niet omdat ze in hun opnames nul zijn. De
+ * Evolve EV10765 zet ze wel (0x60): zonder masker gaf 89,35 kg in de app 6380,8 kg.
+ */
+const weightKg = (b: Uint8Array, i: number) => (u24(b, i) & 0x3ffff) / 1000;
 
 /** Tien impedanties van 0,1 ohm; alleen nullen betekent geen contact met de handgreep. */
 function impedances(b: Uint8Array, offset: number): number[] | null {
@@ -76,7 +81,7 @@ function decodeAc27(b: Uint8Array): Decoded | null {
   if (b.length !== 20 || b[0] !== 0xac || b[1] !== 0x27) return null;
   if ((sum(b, 2, 18) & 0x1f) !== (b[19] & 0x1f)) return null;
   const type = b[18];
-  const weight = (i: number) => grams(u24(b, i) & 0x3ffff);
+  const weight = (i: number) => weightKg(b, i);
   switch (type) {
     case 0xd5:
       return { family: 'ac27', type, frame: { kind: 'live', weightKg: weight(3), stable: (b[2] & 0x80) !== 0 } };
@@ -96,7 +101,7 @@ function decodeAc27(b: Uint8Array): Decoded | null {
  * JEETIF2421. Dienst FFB0, A2 op FFB2 (notify), A7 op FFB3 (indicate).
  * Omslag: [volgnummer][lengte u16 BE][deel][type][inhoud][checksum]; totale lengte = lengte + 5.
  * Checksum: (type + som van de inhoud) & 0x1F, met 0x20 erbij behalve bij type A2.
- * - A2 live (12 bytes): status op byte 5 (01 meten, 03 vast, 00 uit), gewicht u24 in grammen op byte 7.
+ * - A2 live (12 bytes): status op byte 5 (01 meten, 03 vast, 00 uit), gewicht op byte 7 (u24, onderste 18 bits, grammen).
  * - A7 resultaat (40 bytes): gewicht u24 in grammen op byte 10, tien impedanties u16 van 0,1 ohm vanaf byte 15.
  * Andere typen (AA hallo, A0 bevestiging, A5 opgeslagen) worden herkend maar niet gedecodeerd: de layout van A5
  * staat niet in de bron. De meting met impedanties vraagt een handdruk (schrijven naar FFB1); de app luistert alleen.
@@ -107,10 +112,10 @@ function decodeLefu(b: Uint8Array): Decoded | null {
   const low = (type + sum(b, 5, b.length - 2)) & 0x1f;
   if (b[b.length - 1] !== (type === 0xa2 ? low : low | 0x20)) return null;
   if (type === 0xa2 && b.length === 12) {
-    return { family: 'lefu', type, frame: { kind: 'live', weightKg: grams(u24(b, 7)), stable: b[5] === 0x03 } };
+    return { family: 'lefu', type, frame: { kind: 'live', weightKg: weightKg(b, 7), stable: b[5] === 0x03 } };
   }
   if (type === 0xa7 && b.length === 40) {
-    return { family: 'lefu', type, frame: final(grams(u24(b, 10)), impedances(b, 15)) };
+    return { family: 'lefu', type, frame: final(weightKg(b, 10), impedances(b, 15)) };
   }
   return { family: 'lefu', type, frame: null };
 }
@@ -134,10 +139,10 @@ function sacomaFrame(b: Uint8Array): { total: number; part: number; payload: Uin
 function decodeSacomaMessage(m: Uint8Array): Decoded {
   const type = m[0];
   if (type === 0xa2 && m.length >= 6) {
-    return { family: 'sacoma', type, frame: { kind: 'live', weightKg: grams(u24(m, 3)), stable: m[1] === 0x02 || m[1] === 0x03 } };
+    return { family: 'sacoma', type, frame: { kind: 'live', weightKg: weightKg(m, 3), stable: m[1] === 0x02 || m[1] === 0x03 } };
   }
   if (type === 0xa3 && m.length >= 26) {
-    return { family: 'sacoma', type, frame: final(grams(u24(m, 2)), impedances(m, 6)) };
+    return { family: 'sacoma', type, frame: final(weightKg(m, 2), impedances(m, 6)) };
   }
   return { family: 'sacoma', type, frame: null };
 }
