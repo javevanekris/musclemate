@@ -1,7 +1,6 @@
+import { validFat } from '@/domain/bodycomp';
 import { isoWeek } from '@/domain/dates';
 import type { Exercise, ID, WeightEntry, Workout } from '@/domain/types';
-
-import { validFat } from '../lichaam/body';
 
 const DAY_MS = 86400000;
 

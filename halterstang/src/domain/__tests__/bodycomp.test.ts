@@ -1,4 +1,4 @@
-import { estimateComposition } from '../bodycomp';
+import { estimateComposition, validFat } from '../bodycomp';
 
 describe('estimateComposition', () => {
   const base = { weightKg: 82.4, heightCm: 180, age: 30, sex: 'm' as const };
@@ -19,5 +19,11 @@ describe('estimateComposition', () => {
   it('gebruikt de vrouwenformule', () => {
     const c = estimateComposition({ weightKg: 65, impedanceOhm: 560, heightCm: 168, age: 30, sex: 'v' })!;
     expect(c.ffmKg).toBeCloseTo(-9.53 + 0.69 * (168 * 168) / 560 + 0.17 * 65 + 0.02 * 560, 5);
+  });
+});
+
+describe('validFat', () => {
+  it('accepteert 3 tot 60', () => {
+    expect([2.9, 3, 18.6, 60, 60.1, NaN, undefined].map(validFat)).toEqual([false, true, true, true, false, false, false]);
   });
 });

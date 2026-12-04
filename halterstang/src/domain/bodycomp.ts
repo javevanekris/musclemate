@@ -35,3 +35,11 @@ export function estimateComposition(input: CompositionInput): Composition | null
     bmrKcal: ffmKg * 21.6 + 370,
   };
 }
+
+export const MIN_FAT_PCT = 3;
+export const MAX_FAT_PCT = 60;
+
+/** Een vetpercentage van 3 tot 60 telt als meting; alles daarbuiten (ook ontbrekend) niet. */
+export function validFat(fatPct: number | undefined): fatPct is number {
+  return fatPct !== undefined && Number.isFinite(fatPct) && fatPct >= MIN_FAT_PCT && fatPct <= MAX_FAT_PCT;
+}

@@ -1,7 +1,7 @@
 import { seedExercises } from '@/data';
 import type { Profile, SleepNight, WeightEntry, Workout } from '@/domain/types';
 
-import { measurementEntry, parseWeight, validFat, weekDelta } from '../lichaam/body';
+import { measurementEntry, parseWeight, weekDelta } from '../lichaam/body';
 import { forecastText } from '../progressie/GewichtVerloop';
 import { change, strengthProgress, windowEntries } from '../progressie/progress';
 import { nightFromTimes, parseClock } from '../slaap/clock';
@@ -90,10 +90,6 @@ describe('gewicht', () => {
     expect(parseWeight('82,4')).toBe(82.4);
     expect(parseWeight('82.4')).toBe(82.4);
     for (const bad of ['', 'abc', '5', '1000', '-80']) expect(parseWeight(bad)).toBeNull();
-  });
-
-  it('validFat accepteert 3 tot 60', () => {
-    expect([2.9, 3, 18.6, 60, 60.1, NaN, undefined].map(validFat)).toEqual([false, true, true, true, false, false, false]);
   });
 
   it('weekDelta telt alleen deze week', () => {

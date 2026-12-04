@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useBody } from '@/data';
+import { validFat } from '@/domain/bodycomp';
 import { decimal, nl } from '@/domain/format';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Header, Row, Screen, Txt } from '@/ui';
 
 import { BodyFigure } from './BodyFigure';
-import { latestEntry, measuredText, validFat } from './body';
+import { latestEntry, measuredText } from './body';
 
 /** B-Lichaam: alleen de waarden die de laatste meting echt heeft, met het lichaamsdeel-figuur als er segmenten zijn. */
 export function Samenstelling() {

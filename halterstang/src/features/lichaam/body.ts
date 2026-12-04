@@ -1,22 +1,15 @@
 import { shortDateNl, startOfWeek, timeHM } from '@/domain/dates';
-import { estimateComposition } from '@/domain/bodycomp';
+import { estimateComposition, validFat } from '@/domain/bodycomp';
 import { parseDecimal } from '@/domain/format';
 import type { Profile, WeightEntry } from '@/domain/types';
 
 export const MIN_WEIGHT_KG = 20;
 export const MAX_WEIGHT_KG = 400;
-export const MIN_FAT_PCT = 3;
-export const MAX_FAT_PCT = 60;
 
 /** Een getypt gewicht in kg ("82,4" of "82.4"); null buiten 20 tot 400 kg of bij onzin. */
 export function parseWeight(text: string): number | null {
   const n = parseDecimal(text);
   return n !== null && n >= MIN_WEIGHT_KG && n <= MAX_WEIGHT_KG ? Math.round(n * 100) / 100 : null;
-}
-
-/** Een vetpercentage van 3 tot 60 telt als meting; alles daarbuiten (ook ontbrekend) niet. */
-export function validFat(fatPct: number | undefined): fatPct is number {
-  return fatPct !== undefined && Number.isFinite(fatPct) && fatPct >= MIN_FAT_PCT && fatPct <= MAX_FAT_PCT;
 }
 
 /** De laatste meting op tijdstip, of null. */

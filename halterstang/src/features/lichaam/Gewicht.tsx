@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useBody, useSettings, useTraining } from '@/data';
+import { validFat } from '@/domain/bodycomp';
 import { shortDateNl } from '@/domain/dates';
 import { decimal, kg, nl, signed } from '@/domain/format';
 import { recordsByExercise } from '@/domain/strength';
 import { colors, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, Header, LineChart, Row, Screen, Tap, Txt, useContentWidth } from '@/ui';
 
-import { byTime, latestEntry, measuredText, validFat, weekDelta } from './body';
+import { byTime, latestEntry, measuredText, weekDelta } from './body';
 import { ManualWeightForm } from './ManualWeightForm';
 
 const CHART_POINTS = 8;

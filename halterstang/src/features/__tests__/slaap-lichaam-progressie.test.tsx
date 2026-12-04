@@ -285,6 +285,41 @@ describe('Wegen', () => {
     expect(useBody.getState().weights[0]).toMatchObject({ weightKg: 82.4, source: 'handmatig' });
   });
 
+  describe('vetpercentage met de hand', () => {
+    const MESSAGE = 'Vul een vetpercentage van 3 tot 60 in, bijvoorbeeld 18,6';
+    const openForm = async () => {
+      await open('/gewicht/wegen');
+      await tick(21000);
+    };
+
+    it('alleen een gewicht bewaart geen vetpercentage', async () => {
+      await openForm();
+      expect(screen.getByLabelText('Vetpercentage').props.placeholder).toBe('18,6');
+      await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), '82,4');
+      await fireEvent.press(screen.getByText('Opslaan'));
+      const [entry] = useBody.getState().weights;
+      expect(entry).toMatchObject({ weightKg: 82.4, source: 'handmatig' });
+      expect(entry).not.toHaveProperty('fatPct');
+    });
+
+    it.each([['18,6'], ['18.6']])('gewicht met vetpercentage %s wordt samen bewaard', async (fat) => {
+      await openForm();
+      await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), '82,4');
+      await fireEvent.changeText(screen.getByLabelText('Vetpercentage'), fat);
+      await fireEvent.press(screen.getByText('Opslaan'));
+      expect(useBody.getState().weights[0]).toMatchObject({ weightKg: 82.4, fatPct: 18.6, source: 'handmatig' });
+    });
+
+    it.each([['2'], ['70'], ['abc']])('vetpercentage %s wordt geweigerd met een melding die het bereik noemt', async (fat) => {
+      await openForm();
+      await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), '82,4');
+      await fireEvent.changeText(screen.getByLabelText('Vetpercentage'), fat);
+      await fireEvent.press(screen.getByText('Opslaan'));
+      expect(screen.getByText(MESSAGE)).toBeTruthy();
+      expect(useBody.getState().weights).toHaveLength(0);
+    });
+  });
+
   it('met een volledig profiel krijgt de meting vet, water en rustverbruik', async () => {
     useSettings.getState().update({ profile: { heightCm: 180, birthYear: 1990, sex: 'm' } });
     setScale(fakeScale({ weightKg: 82.4, impedanceOhm: 500 }));
