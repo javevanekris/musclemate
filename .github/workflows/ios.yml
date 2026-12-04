@@ -62,6 +62,12 @@ jobs:
       - name: Poort, tests
         run: npx jest --ci --runInBand
 
+      # De korte commit gaat via .env.local de bundel in en staat in de app bij
+      # Diagnose. Zo is op de iPhone te zien welke build er draait.
+      - name: Buildnummer meegeven
+        run: |
+          printf "EXPO_PUBLIC_BUILD='%s'\n" "${GITHUB_SHA::7}" > .env.local
+
       # De ijking van de weegschaal komt uit het repository secret SCALE_REFERENCE
       # (een ijkcode, zie src/domain/calibration.ts) en gaat via .env.local de
       # bundel in. Zo staan de waarden van iemands rapport niet in de broncode.
@@ -77,7 +83,7 @@ jobs:
           fi
           # Een code die de app niet kan lezen stopt de build hier al.
           SCALE_REFERENCE_CHECK="$SCALE_REFERENCE" npx jest --ci src/domain/__tests__/reference-env.test.ts
-          printf "EXPO_PUBLIC_SCALE_REFERENCE='%s'\n" "$SCALE_REFERENCE" > .env.local
+          printf "EXPO_PUBLIC_SCALE_REFERENCE='%s'\n" "$SCALE_REFERENCE" >> .env.local
           echo "IJking meegegeven aan de build."
 
       - name: Native iOS-project genereren

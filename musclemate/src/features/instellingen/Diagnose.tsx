@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 
+import { buildLabel } from '@/platform/build';
 import { copyText } from '@/platform/clipboard';
 import { artifactText, isArtifact } from '@/platform/target';
 import { bluetooth, type BluetoothState, type GattCharacteristic, type NearbyDevice } from '@/services/bluetooth';
@@ -57,6 +58,7 @@ export function Diagnose() {
   const advertisement = useRef(recordAdvertisements());
   // Elke asynchrone zet na het verlaten van het scherm moet wegvallen.
   const alive = useRef(true);
+  const build = buildLabel();
 
   useEffect(() => {
     alive.current = true;
@@ -178,6 +180,11 @@ export function Diagnose() {
         <Txt muted size={15} style={styles.text}>
           Voor het uitzoeken van een weegschaal. Alles blijft op je iPhone, tenzij je zelf het log deelt.
         </Txt>
+        {build ? (
+          <Txt muted size={14} style={styles.note}>
+            {`Build ${build}`}
+          </Txt>
+        ) : null}
       </View>
 
       <Section title="Apple Health">

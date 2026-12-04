@@ -217,6 +217,23 @@ describe('Diagnose', () => {
     noNaN();
   });
 
+  it('toont welke build draait, zodat duidelijk is welke versie op de iPhone staat', async () => {
+    process.env.EXPO_PUBLIC_BUILD = 'abc1234';
+    try {
+      await open('/diagnose');
+      await settle();
+      expect(screen.getByText('Build abc1234')).toBeTruthy();
+    } finally {
+      delete process.env.EXPO_PUBLIC_BUILD;
+    }
+  });
+
+  it('zonder buildnummer (web en tests) staat er geen buildregel', async () => {
+    await open('/diagnose');
+    await settle();
+    expect(screen.queryByText(/^Build /)).toBeNull();
+  });
+
   it('rendert ook met demodata', async () => {
     loadDemoData(NOW);
     await open('/diagnose');
