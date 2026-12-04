@@ -34,6 +34,14 @@ describe('isBodyScale', () => {
     expect(isBodyScale(device({ name: 'e.volve-10765' }))).toBe(true);
     expect(isBodyScale(device({ name: 'AirPods', serviceUUIDs: ['180F'] }))).toBe(false);
   });
+
+  it('slaat een keukenweegschaal over, ook met dezelfde dienst en naam', () => {
+    // Zelf samengestelde fabrikantgegevens: apparaattype 42 is keuken, 2C een personenweegschaal.
+    const kitchen = { name: 'MY_SCALE', serviceUUIDs: ['FFB0'], manufacturerData: fromHex('AC 42 01 02 03 04 05 06') };
+    const body = { name: 'MY_SCALE', serviceUUIDs: ['FFB0'], manufacturerData: fromHex('AC 2C 01 02 03 04 05 06') };
+    expect(isBodyScale(device(kitchen))).toBe(false);
+    expect(isBodyScale(device(body))).toBe(true);
+  });
 });
 
 describe('bleScale.scan', () => {

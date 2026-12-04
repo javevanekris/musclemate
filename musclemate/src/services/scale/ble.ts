@@ -2,6 +2,7 @@ import { toHex } from '@/services/bluetooth/bytes';
 import { frameLog, type FrameLog } from '@/services/bluetooth/log';
 import type { BluetoothService, LinkEvent, NearbyDevice } from '@/services/bluetooth/types';
 import { sameUUID, shortUUID } from '@/services/bluetooth/uuid';
+import { isKitchenAdvert } from '@/services/kitchenScale/protocol';
 
 import { createFrameDecoder, frameVerdict, type FrameDecoder, type ScaleFrame } from './protocol';
 import { sessionStep, startSession, type SessionResult } from './session';
@@ -19,8 +20,8 @@ export const MEASURE_TIMEOUT_MS = 60000;
 
 /**
  * Namen uit de bronnen: Lefu/JEETIF (fitdays-lefu-scale), MY_SCALE (openScale 1534), Taylor 5331891. De Evolve EV10765
- * adverteert als "e.volve-10765" (eigen opname). De hele naam staat erin: de keukenweegschaal is van hetzelfde merk
- * en haar naam is nog niet gemeten.
+ * adverteert als "e.volve-10765" (eigen opname). De keukenweegschaal van hetzelfde merk heet ook MY_SCALE en heeft
+ * dezelfde dienst; ze valt af op haar advertentie (isKitchenAdvert).
  */
 const BODY_SCALE_NAMES = ['MY_SCALE', 'JEETI', '5331891', 'E.VOLVE-10765'];
 
@@ -29,8 +30,9 @@ export function hasBodyScaleName(name: string | null): boolean {
   return BODY_SCALE_NAMES.some((n) => upper.startsWith(n));
 }
 
-/** Adverteert de dienst FFB0 of heeft een naam uit de bronnen. */
+/** Adverteert de dienst FFB0 of heeft een naam uit de bronnen, en meldt zich niet als keukenweegschaal. */
 export function isBodyScale(device: NearbyDevice): boolean {
+  if (isKitchenAdvert(device.manufacturerData)) return false;
   return device.serviceUUIDs.some((u) => sameUUID(u, SCALE_SERVICE)) || hasBodyScaleName(device.name);
 }
 

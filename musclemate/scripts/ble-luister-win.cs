@@ -2,8 +2,20 @@
 // Bouwen en starten: zie ble-luister-win.ps1. Geschreven voor de C#-compiler die bij Windows zit (C# 5).
 //
 // Het programma zoekt naar advertenties, verbindt met het eerste apparaat dat de Fitdays-dienst FFB0 adverteert (of met
-// --adres), leest de kenmerken uit en luistert naar meldingen. Het schrijft alleen de aanmelding voor meldingen, net als
-// de app; verder gaat er niets naar het apparaat. Elke regel gaat naar het scherm en naar het logbestand.
+// --adres), leest de kenmerken uit en luistert naar meldingen. Het schrijft alleen de aanmelding voor meldingen; verder
+// gaat er niets naar het apparaat. Elke regel gaat naar het scherm en naar het logbestand.
+//
+// Uitzondering: met --groet <hex> schrijft het na het aanmelden die bytes één keer naar FFB1. Een Icomon-keukenweegschaal
+// (protocol GeneralV2) stuurt pas gewichten na die begroeting van de app. Meerdere berichten gaan met een komma ertussen
+// (--groet aa01,bb02), met --groet-pauze <ms> ertussen. --groet-wacht <s> is hoe lang het eerst op een eigen bericht van
+// de weegschaal wacht (standaard 3 s). Voor de keukenweegschaal KN2432LB is de begroeting het gebruikersbericht (DB) en
+// daarna het antwoord D1 op haar functiebericht; de opbouw staat in src/services/kitchenScale/protocol.ts.
+//
+// De dienst voor firmware-updates (Nordic DFU, 00001530-...) wordt altijd overgeslagen: niet lezen, niet aanmelden.
+//
+// Met --snel slaat het alle diensten behalve FFB0 over en meldt het zich meteen aan, zonder eerst de rest uit te lezen. Zo
+// mist het geen bericht dat de weegschaal kort na het verbinden uit zichzelf stuurt. Zoeken op alleen FFB0 werkt niet:
+// deze weegschaal geeft dan nul diensten terug.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,6 +48,12 @@ static class BleLuister
     static ulong target;
     static string wantedName = "";
     static int notifications;
+    static int scaleNotifications;
+    static List<byte[]> greeting;
+    static int greetingWaitSeconds = 3;
+    static int greetingPauseMs = 1500;
+    static bool fast;
+    static GattCharacteristic writeChar;
 
     static void Log(string line)
     {
@@ -108,6 +126,7 @@ static class BleLuister
     static void OnValue(GattCharacteristic c, GattValueChangedEventArgs e)
     {
         Interlocked.Increment(ref notifications);
+        if (Short(c.Uuid) == "ffb2") Interlocked.Increment(ref scaleNotifications);
         Log("melding " + Short(c.Uuid) + ": " + Hex(e.CharacteristicValue));
     }
 
@@ -128,10 +147,26 @@ static class BleLuister
         Log("# diensten: " + sr.Status + ", " + sr.Services.Count + " stuks");
         if (sr.Status != GattCommunicationStatus.Success) return false;
 
+        // Een melding past alleen als ze korter is dan de afgesproken berichtgrootte min 3 (standaard 23, dus 20 bytes).
+        if (!fast) try
+        {
+            GattSession session = Wait(GattSession.FromDeviceIdAsync(dev.BluetoothDeviceId), 5000, "sessie openen");
+            if (session != null)
+            {
+                keepAlive.Add(session);
+                session.MaintainConnection = true;
+                Log("# berichtgrootte (MTU): " + session.MaxPduSize);
+                session.MaxPduSizeChanged += (s, o) => Log("# berichtgrootte (MTU) gewijzigd: " + s.MaxPduSize);
+            }
+        }
+        catch (Exception e) { Log("# berichtgrootte niet leesbaar: " + e.GetBaseException().Message); }
+
         var listen = new List<GattCharacteristic>();
         foreach (GattDeviceService svc in sr.Services)
         {
             keepAlive.Add(svc);
+            if (svc.Uuid.ToString().StartsWith("00001530-1212")) { Log("dienst " + Short(svc.Uuid) + " overgeslagen (firmware-update)"); continue; }
+            if (fast && Short(svc.Uuid) != "ffb0") continue;
             Log("dienst " + Short(svc.Uuid));
             GattCharacteristicsResult cr = null;
             try { cr = Wait(svc.GetCharacteristicsAsync(BluetoothCacheMode.Uncached), 10000, "kenmerken van " + Short(svc.Uuid)); }
@@ -143,6 +178,7 @@ static class BleLuister
                 keepAlive.Add(c);
                 GattCharacteristicProperties p = c.CharacteristicProperties;
                 Log("  kenmerk " + Short(c.Uuid) + "  [" + p + "]");
+                if (Short(c.Uuid) == "ffb1") writeChar = c;
                 if ((p & GattCharacteristicProperties.Read) != 0)
                 {
                     try
@@ -158,6 +194,7 @@ static class BleLuister
         }
 
         // De bron voor Lefu meldt zich eerst aan op FFB3 en dan op FFB2; hier dezelfde volgorde.
+        int subscribed = 0;
         foreach (GattCharacteristic c in listen.OrderBy(c => Short(c.Uuid) == "ffb3" ? 0 : 1))
         {
             bool indicate = (c.CharacteristicProperties & GattCharacteristicProperties.Indicate) != 0;
@@ -168,10 +205,46 @@ static class BleLuister
                     indicate ? GattClientCharacteristicConfigurationDescriptorValue.Indicate : GattClientCharacteristicConfigurationDescriptorValue.Notify),
                     8000, "aanmelden op " + Short(c.Uuid));
                 Log("    luistert naar " + Short(c.Uuid) + (indicate ? " (indicate)" : " (notify)") + ": " + st);
+                if (st == GattCommunicationStatus.Success) subscribed++;
             }
             catch (Exception e) { Log("    luisteren mislukt op " + Short(c.Uuid) + ": " + e.GetBaseException().Message); }
         }
+        // Zonder aanmelding komt er niets binnen, bijvoorbeeld als Windows de kenmerken weigert (AccessDenied) omdat een
+        // vorige sessie de verbinding nog vasthoudt. Dan meteen stoppen in plaats van de hele luistertijd te wachten.
+        if (subscribed == 0) { Log("# nergens op aangemeld; stop"); return false; }
+        Greet();
         return true;
+    }
+
+    // Alleen met --groet. Wacht eerst kort op een eigen bericht van de weegschaal, zodat het log laat zien wie begint.
+    static void Greet()
+    {
+        if (greeting == null) return;
+        if (writeChar == null) { Log("# geen kenmerk ffb1 om de begroeting naar te schrijven"); return; }
+        DateTime end = DateTime.UtcNow.AddSeconds(greetingWaitSeconds);
+        while (DateTime.UtcNow < end && scaleNotifications == 0) Thread.Sleep(50);
+        Log("# voor de begroeting: " + scaleNotifications + " meldingen op ffb2");
+        for (int i = 0; i < greeting.Count; i++)
+        {
+            if (i > 0) Thread.Sleep(greetingPauseMs);
+            try
+            {
+                var writer = new DataWriter();
+                writer.WriteBytes(greeting[i]);
+                GattCommunicationStatus st = Wait(writeChar.WriteValueAsync(writer.DetachBuffer(), GattWriteOption.WriteWithResponse), 8000, "schrijven naar ffb1");
+                Log("geschreven naar ffb1: " + BitConverter.ToString(greeting[i]).Replace("-", " ").ToLowerInvariant() + ": " + st);
+            }
+            catch (Exception e) { Log("# schrijven naar ffb1 mislukt: " + e.GetBaseException().Message); }
+        }
+    }
+
+    static byte[] ParseHex(string text)
+    {
+        string hex = Regex.Replace(text, "[^0-9a-fA-F]", "");
+        if (hex.Length == 0 || hex.Length % 2 != 0) throw new ArgumentException("--groet verwacht een even aantal hexcijfers");
+        byte[] bytes = new byte[hex.Length / 2];
+        for (int i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+        return bytes;
     }
 
     static int Main(string[] args)
@@ -188,6 +261,10 @@ static class BleLuister
             else if (a == "--naam" && i + 1 < args.Length) wantedName = args[++i];
             else if (a == "--log" && i + 1 < args.Length) logPath = args[++i];
             else if (a == "--alleen-zoeken") scanOnly = true;
+            else if (a == "--groet" && i + 1 < args.Length) greeting = args[++i].Split(',').Select(ParseHex).ToList();
+            else if (a == "--groet-pauze" && i + 1 < args.Length) greetingPauseMs = int.Parse(args[++i]);
+            else if (a == "--groet-wacht" && i + 1 < args.Length) greetingWaitSeconds = int.Parse(args[++i]);
+            else if (a == "--snel") fast = true;
         }
         if (logPath != null) logFile = new StreamWriter(logPath, true);
         if (target != 0) found.Set();
