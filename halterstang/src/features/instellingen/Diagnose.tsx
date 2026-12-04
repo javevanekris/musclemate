@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 
+import { copyText } from '@/platform/clipboard';
+import { artifactText, isArtifact } from '@/platform/target';
 import { bluetooth, type BluetoothState, type GattCharacteristic, type NearbyDevice } from '@/services/bluetooth';
 import { frameLog, logText, type LogEntry } from '@/services/bluetooth/log';
 import { health, type HealthStatus } from '@/services/health';
@@ -43,6 +45,8 @@ export function Diagnose() {
   const [devices, setDevices] = useState<NearbyDevice[]>([]);
   const [scanning, setScanning] = useState(false);
   const [link, setLink] = useState<Link | null>(null);
+  // Artifact: of het kopiëren van het log lukte (null: nog niet geprobeerd).
+  const [copied, setCopied] = useState<boolean | null>(null);
   const entries = useSyncExternalStore(frameLog.subscribe, frameLog.entries, frameLog.entries);
   const stopScan = useRef<(() => void) | null>(null);
   const stopLink = useRef<(() => void) | null>(null);
@@ -154,6 +158,14 @@ export function Diagnose() {
     Share.share({ message: logText(frameLog.entries()) }).catch(noop);
   };
 
+  // Het artifact mag niet delen; kopiëren mag alleen direct vanuit de tik, en de browser kan het weigeren.
+  const copy = () => {
+    flush();
+    copyText(logText(frameLog.entries())).then((ok) => {
+      if (alive.current) setCopied(ok);
+    });
+  };
+
   const shown = entries.slice(-SHOWN_ENTRIES).reverse();
 
   return (
@@ -231,9 +243,18 @@ export function Diagnose() {
 
       <Section title="Berichten">
         <View style={styles.actions}>
-          <Button title="Deel log" variant="secondary" onPress={share} />
+          {isArtifact() ? (
+            <Button title={artifactText('copyLog')} variant="secondary" onPress={copy} />
+          ) : (
+            <Button title="Deel log" variant="secondary" onPress={share} />
+          )}
           <Button title="Wis log" variant="text" onPress={clearLog} />
         </View>
+        {copied !== null ? (
+          <Txt muted size={14} style={styles.text} accessibilityRole="alert">
+            {artifactText(copied ? 'logCopied' : 'copyFailed')}
+          </Txt>
+        ) : null}
         {shown.length === 0 ? (
           <Txt muted style={styles.text}>
             Nog geen berichten

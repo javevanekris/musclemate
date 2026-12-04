@@ -6,6 +6,7 @@ import { useNutrition } from '@/data';
 import { nl } from '@/domain/format';
 import { macrosFor } from '@/domain/nutrition';
 import type { Food } from '@/domain/types';
+import { artifactText, isArtifact } from '@/platform/target';
 import { lookupBarcode } from '@/services/food/off';
 import { colors, space } from '@/theme/tokens';
 import { BigNumber, Button, Header, Screen, Tap, Txt } from '@/ui';
@@ -21,7 +22,9 @@ type Lookup =
   | { kind: 'loading'; code: string }
   | { kind: 'found'; code: string; food: Food }
   | { kind: 'missing'; code: string }
-  | { kind: 'error'; code: string; message: string };
+  | { kind: 'error'; code: string; message: string }
+  /** Artifact: er is geen productdatabase om in te zoeken. */
+  | { kind: 'unavailable'; code: string };
 
 /** B-Scan: barcode scannen (of intypen), het product opzoeken bij Open Food Facts en een portie toevoegen. */
 export function Scan() {
@@ -41,6 +44,11 @@ export function Scan() {
     if (known) {
       setGrams(known.portionG);
       setState({ kind: 'found', code, food: known });
+      return;
+    }
+    // Het artifact kan Open Food Facts niet bereiken: meteen zelf invoeren, zonder zoeken en zonder foutmelding.
+    if (isArtifact()) {
+      setState({ kind: 'unavailable', code });
       return;
     }
     busy.current = true;
@@ -150,6 +158,16 @@ export function Scan() {
             {state.kind === 'error' ? (
               <Button title="Opnieuw proberen" variant="text" align="center" onPress={() => lookup(state.code)} />
             ) : null}
+            <Button title="Opnieuw scannen" variant="text" align="center" onPress={rescan} />
+            <ManualFoodForm barcode={state.code} onDone={() => router.dismissTo('/voeding')} />
+          </View>
+        ) : null}
+
+        {state.kind === 'unavailable' ? (
+          <View style={styles.result}>
+            <Txt size={22} weight={600} style={styles.name}>
+              {artifactText('noFoodDatabase')}
+            </Txt>
             <Button title="Opnieuw scannen" variant="text" align="center" onPress={rescan} />
             <ManualFoodForm barcode={state.code} onDone={() => router.dismissTo('/voeding')} />
           </View>

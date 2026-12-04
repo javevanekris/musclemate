@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useBody, useSettings } from '@/data';
 import { decimal, nl } from '@/domain/format';
+import { isArtifact } from '@/platform/target';
 import { colors, radius, space } from '@/theme/tokens';
 import { Button, Row, Tap, Txt } from '@/ui';
 
@@ -12,6 +13,7 @@ import {
   commitWith, GOAL_WEIGHT_ERROR, parseGoalWeight, parseTrainingsPerWeek, PER_WEEK_ERROR,
 } from '../instellingen/numbers';
 import { CheckIcon } from './CheckIcon';
+import { enterApp } from './flow';
 import { goalProposal, GOAL_LABELS } from './goal';
 import { StartFrame } from './StartFrame';
 
@@ -29,6 +31,12 @@ export function Doel() {
 
   const next = () => {
     update({ goalKcal: proposal.kcal, goalProteinG: proposal.proteinG });
+    // Het artifact heeft geen Apple Health en geen weegschaal: na het doel meteen naar Vandaag.
+    if (isArtifact()) {
+      update({ onboarded: true });
+      enterApp();
+      return;
+    }
     router.push('/start/health');
   };
 

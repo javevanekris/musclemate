@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { isArtifact } from '@/platform/target';
 import { space } from '@/theme/tokens';
 import { Cond, Header, Screen, Segments, Txt } from '@/ui';
 
@@ -20,19 +21,21 @@ type StartFrameProps = {
 /** De kaders van de startschermen: terug, stap 2 van 4 met voortgang, kop, inhoud en onderaan de knoppen. */
 export function StartFrame({ step, title, back, titleSize = 56, children, footer }: StartFrameProps) {
   const firstRun = useFirstRun();
+  // In het artifact is Doel de enige stap, dus geen "Stap 2 van 4".
+  const steps = firstRun && !isArtifact();
   return (
     <Screen scroll>
       <Header
         back={back ? { label: back.label, href: firstRun ? back.firstRunHref : '/instellingen' } : undefined}
         right={
-          firstRun ? (
+          steps ? (
             <Txt muted size={15} style={styles.step}>
               {`Stap ${step} van 4`}
             </Txt>
           ) : null
         }
       />
-      {firstRun ? (
+      {steps ? (
         <View style={styles.progress}>
           <Segments total={4} done={step} label={`Voortgang: stap ${step} van 4`} />
         </View>

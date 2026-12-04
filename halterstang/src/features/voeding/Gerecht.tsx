@@ -6,6 +6,7 @@ import { newId, useNutrition } from '@/data';
 import { nl } from '@/domain/format';
 import { dishTotals, macrosFor } from '@/domain/nutrition';
 import type { Dish, Food } from '@/domain/types';
+import { artifactText } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, Header, Row, Screen, Tap, Txt } from '@/ui';
 
@@ -197,6 +198,11 @@ function IngredientPicker({ onPick, onCancel }: { onPick: (food: Food) => void; 
         ) : (
           found.map((f, i) => row(f, i === 0 && local.length === 0, true))
         )
+      ) : !online.available && local.length === 0 ? (
+        // Artifact: geen productdatabase, dus alleen eigen producten.
+        <Txt muted size={15} style={styles.empty}>
+          {artifactText('dishNoFoodDatabase')}
+        </Txt>
       ) : local.length === 0 ? (
         <Txt muted size={15} style={styles.empty}>
           Nog geen eigen producten. Typ minstens 3 letters om bij Open Food Facts te zoeken, of voer eerst een product in via Eten toevoegen.

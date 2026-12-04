@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { clearAllData, loadDemoData, useSettings } from '@/data';
 import { decimal, nl, parseDecimal } from '@/domain/format';
+import { artifactText, isArtifact } from '@/platform/target';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, Header, PlateChip, Row, Screen, Tap, Txt } from '@/ui';
 
@@ -113,15 +114,18 @@ export function Instellingen() {
         />
       </Section>
 
-      <Section title="Koppelingen">
-        <Row label="Apple Health" value={settings.healthEnabled ? 'Aan' : 'Uit'} href="/start/health" />
-        <Row
-          label="Weegschaal"
-          value={settings.scale ? `${settings.scale.name}, gekoppeld` : 'Niet gekoppeld'}
-          href="/start/weegschaal"
-        />
-        <Row label="Diagnose" value="Bluetooth en Apple Health nalopen" href="/diagnose" />
-      </Section>
+      {/* Het artifact heeft geen Apple Health en geen Bluetooth: daar is niets te koppelen. */}
+      {isArtifact() ? null : (
+        <Section title="Koppelingen">
+          <Row label="Apple Health" value={settings.healthEnabled ? 'Aan' : 'Uit'} href="/start/health" />
+          <Row
+            label="Weegschaal"
+            value={settings.scale ? `${settings.scale.name}, gekoppeld` : 'Niet gekoppeld'}
+            href="/start/weegschaal"
+          />
+          <Row label="Diagnose" value="Bluetooth en Apple Health nalopen" href="/diagnose" />
+        </Section>
+      )}
 
       <Section title="Training">
         <NumberRow
@@ -203,7 +207,7 @@ export function Instellingen() {
           </View>
         ) : null}
         <Txt muted size={14} style={styles.status}>
-          Alles blijft op je iPhone.
+          {isArtifact() ? artifactText('storedInBrowser') : 'Alles blijft op je iPhone.'}
         </Txt>
       </Section>
     </Screen>

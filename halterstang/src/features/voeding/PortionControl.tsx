@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { decimal, parseDecimal } from '@/domain/format';
+import { isArtifact } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Button, Cond, Tap, Txt } from '@/ui';
 
@@ -64,7 +65,8 @@ export function PortionControl({ grams, onChange, info }: { grams: number; onCha
           </Tap>
         </View>
       </View>
-      {weighing ? (
+      {/* Het artifact heeft geen Bluetooth, dus geen keukenweegschaal. */}
+      {isArtifact() ? null : weighing ? (
         <KitchenScalePanel
           onClose={() => setWeighing(false)}
           onUse={(g) => {

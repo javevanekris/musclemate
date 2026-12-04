@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
 import { onStorageError, useHydrated, useSettings } from '@/data';
+import { artifactText, isArtifact } from '@/platform/target';
 import { colors, space } from '@/theme/tokens';
 import { Tap, Txt } from '@/ui';
 
@@ -56,7 +57,7 @@ function StorageBanner() {
   return (
     <View accessibilityRole="alert" style={[styles.banner, { top: insets.top + space.sm }]}>
       <Txt size={15} style={styles.bannerText}>
-        {STORAGE_FAILED_TEXT}
+        {isArtifact() ? artifactText('storageFailed') : STORAGE_FAILED_TEXT}
       </Txt>
       <Tap
         accessibilityLabel="Melding sluiten"

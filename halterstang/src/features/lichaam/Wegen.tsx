@@ -5,6 +5,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { newId, useBody, useSettings } from '@/data';
 import { decimal } from '@/domain/format';
+import { artifactText, isArtifact } from '@/platform/target';
 import { scale, type ScaleDevice } from '@/services/scale';
 import { colors, space } from '@/theme/tokens';
 import { BigNumber, Button, Header, ProgressBar, Screen, Txt, useContentWidth } from '@/ui';
@@ -20,11 +21,55 @@ export const SCAN_TIMEOUT_MS = 20000;
 type Live = { weightKg: number; stable: boolean };
 type Done = { weightKg: number; composed: boolean; note: string | null; manual?: boolean };
 
+/** B-Wegen. Het artifact heeft geen Bluetooth en toont daarom meteen het formulier. */
+export function Wegen() {
+  return isArtifact() ? <ManualWegen /> : <ScaleWegen />;
+}
+
+/** Wegen zonder weegschaal (artifact): één regel waarom, het formulier, en na opslaan "Opgeslagen" en Klaar. */
+function ManualWegen() {
+  const width = useContentWidth();
+  const [savedKg, setSavedKg] = useState<number | null>(null);
+  const back = () => router.dismissTo('/gewicht');
+
+  return (
+    <Screen scroll>
+      <Header close="/gewicht" title="Wegen" />
+      <View style={styles.figure}>
+        <ScaleFigure width={width} />
+      </View>
+      <View style={styles.reading}>
+        <BigNumber value={savedKg === null ? '-' : decimal(savedKg, 1)} unit="kg" size={110} />
+      </View>
+      <View style={styles.block}>
+        {savedKg === null ? (
+          <>
+            <Txt muted size={15}>
+              {artifactText('scaleOnlyInApp')}
+            </Txt>
+            <ManualWeightForm onSaved={setSavedKg} />
+          </>
+        ) : (
+          <Txt weight={600}>Opgeslagen</Txt>
+        )}
+      </View>
+      <View style={styles.spacer} />
+      <View style={styles.actions}>
+        {savedKg === null ? (
+          <Button title="Annuleren" variant="text" align="center" onPress={back} />
+        ) : (
+          <Button title="Klaar" onPress={back} />
+        )}
+      </View>
+    </Screen>
+  );
+}
+
 /**
- * B-Wegen: zoekt de weegschaal, toont het gewicht live en bewaart het eindresultaat. Met impedantie en een compleet
+ * Zoekt de weegschaal, toont het gewicht live en bewaart het eindresultaat. Met impedantie en een compleet
  * profiel komen vet, water en rustverbruik erbij. Zonder weegschaal blijft het gewicht met de hand in te voeren.
  */
-export function Wegen() {
+function ScaleWegen() {
   const addWeight = useBody((s) => s.addWeight);
   const paired = useSettings((s) => s.settings.scale);
   const width = useContentWidth();

@@ -5,6 +5,7 @@ import { useSettings, useSleep } from '@/data';
 import { addDays, timeHM, weekdayLongNl } from '@/domain/dates';
 import { hm } from '@/domain/format';
 import { averageMinutes } from '@/domain/sleep';
+import { artifactText, isArtifact } from '@/platform/target';
 import { colors, space } from '@/theme/tokens';
 import { BarChart, BigNumber, Button, EmptyState, Row, Screen, Tap, Txt, useContentWidth } from '@/ui';
 
@@ -37,7 +38,11 @@ export function Nacht() {
         {form ?? (
           <EmptyState
             title="Nog geen slaap"
-            hint="Zet Apple Health aan in Instellingen, of voer een nacht met de hand in. Zonder horloge meet de iPhone alleen je tijd in bed."
+            hint={
+              isArtifact()
+                ? artifactText('sleepHint')
+                : 'Zet Apple Health aan in Instellingen, of voer een nacht met de hand in. Zonder horloge meet de iPhone alleen je tijd in bed.'
+            }
             action={{ title: 'Handmatig invoeren', onPress: () => setAdding(true) }}
           />
         )}

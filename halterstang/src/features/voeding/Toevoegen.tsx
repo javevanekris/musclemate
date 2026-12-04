@@ -8,6 +8,7 @@ import { useNutrition } from '@/data';
 import { nl } from '@/domain/format';
 import { dishTotals, macrosFor } from '@/domain/nutrition';
 import type { Dish, Food } from '@/domain/types';
+import { artifactText } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Button, Chip, EmptyState, Header, Screen, Tap, Txt } from '@/ui';
 
@@ -121,6 +122,11 @@ export function Toevoegen() {
               ))
             )}
           </View>
+        ) : !online.available ? (
+          // Artifact: geen productdatabase. "Handmatig invoeren" staat direct hieronder.
+          <Txt muted style={styles.note}>
+            {artifactText('noFoodDatabase')}
+          </Txt>
         ) : localFoods.length + localDishes.length === 0 ? (
           <Txt muted style={styles.note}>
             Typ minstens 3 letters om ook in Open Food Facts te zoeken.
