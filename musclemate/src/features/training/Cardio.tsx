@@ -13,6 +13,7 @@ import { Button, Chip, Cond, Field, Header, ProgressBar, Screen, Tap, Toggle, Tx
 import { NumberRow } from '../instellingen/NumberRow';
 import { parseWhole } from '../instellingen/numbers';
 import { KeyboardView } from '../voeding/KeyboardView';
+import { AgendaRitten } from './AgendaRitten';
 import { cardioGoalText } from './cardioText';
 
 const MAX_MINUTES = 600;
@@ -170,6 +171,8 @@ export function Cardio() {
             ) : null}
           </View>
         ) : null}
+
+        <AgendaRitten />
 
         <View style={styles.section}>
           <Txt muted size={15} accessibilityRole="header" style={styles.sectionTitle}>

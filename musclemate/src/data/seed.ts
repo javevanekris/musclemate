@@ -15,6 +15,8 @@ export const defaultSettings: Settings = {
   goalRateKg: 0.5,
   cardioMinPerWeek: 0,
   cardioGoalMin: 120,
+  rideKeyword: 'fiets',
+  gymKeyword: 'sport',
   barKg: 20,
   platesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   restSec: 120,

@@ -38,7 +38,8 @@ export type Intensity = 'rustig' | 'gemiddeld' | 'zwaar';
 /** Een stuk cardio. `kcal` is het verbruik tijdens het blok: de schatting van toen, of wat je zelf invulde. */
 export interface CardioBlock { kind: CardioKind; intensity: Intensity; minutes: number; distanceKm?: number; kcal: number }
 /** Cardio buiten een training, zoals een fietsrit. `counts: false` is een korte rit die los staat van het weekdoel. */
-export interface CardioSession extends CardioBlock { id: ID; at: ISODateTime; name?: string; counts?: boolean }
+/** sourceId: de agenda-afspraak waar de sessie uit komt, zodat dezelfde afspraak niet twee keer wordt gelogd. */
+export interface CardioSession extends CardioBlock { id: ID; at: ISODateTime; name?: string; counts?: boolean; sourceId?: string }
 /** Een vaste rit die je met één tik logt. */
 export interface Ride { id: ID; name: string; kind: CardioKind; intensity: Intensity; minutes: number; counts: boolean }
 // Gezondheid: bloedwaarden, bloeddruk en kuur. Deze gegevens staan in een eigen store en gaan nergens anders heen.
@@ -65,6 +66,10 @@ export interface Settings {
   activity: ActivityLevel; goalRateKg: number; cardioMinPerWeek: number;
   /** Weekdoel voor cardio in minuten; korte ritten tellen daar niet in mee. */
   cardioGoalMin: number;
+  /** Woord in de titel waaraan een rit in de agenda te herkennen is; leeg toont elke afspraak. */
+  rideKeyword: string;
+  /** Woord in de titel waaraan een sportdag in de agenda te herkennen is als de naam van het schema er niet in staat. */
+  gymKeyword: string;
   barKg: number; platesKg: number[]; restSec: number;
   healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile; scaleReference: ScaleReference | null;
 }

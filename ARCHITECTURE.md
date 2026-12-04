@@ -156,6 +156,10 @@ export interface Settings {
 
 Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Training, Voeding, Slaap en Progressie zijn mappen met een eigen `_layout.tsx` zodat hun vervolgscherm de menubalk houdt en de tab actief blijft. De vier bestanden zijn gelijk en geven `TabStack` uit `src/ui` (Stack zonder kop) door, met `anchor: 'index'` zodat het overzicht onder een vervolgscherm ligt. Schermen zonder menubalk (set loggen, rust, eten toevoegen, wegen, start, instellingen) staan buiten `(tabs)` in de hoofdstack. Maak nooit een map `src/app` aan: expo-router ziet die als routemap.
 
+### Agenda
+
+`src/services/agenda` leest de agenda van het toestel met expo-calendar (`index.ios.ts`; `index.ts` is de variant zonder agenda voor web, het artifact en de tests). Alleen lezen, en pas na een tik op een knop. Een Google-account dat in de Agenda van iOS staat komt zo mee, zonder Google-login in de app. `src/domain/agenda.ts` bevat de regels: `rideCandidates` (afspraken van de laatste 14 dagen met het zoekwoord `settings.rideKeyword`, nog niet gelogd; een gelogde rit onthoudt de afspraak in `CardioSession.sourceId`), `daysFromAgenda` (sportdagen van de komende 7 dagen: eerst op schemanaam in de titel, dan op `settings.gymKeyword` in de volgorde van de lijst) en `applyDays`. De schermdelen zijn `AgendaRitten` bij Cardio en `AgendaSportdagen` bij Training.
+
 ### Gezondheid
 
 Zevende tab, `app/(tabs)/gezondheid/` met `index` (drie tabbladen via `?tab=bloedwaarden|bloeddruk|kuur`), `afname`, `waarde` en `middel`; schermen in `src/features/gezondheid/`. De gegevens staan in een eigen store `useMedical` (sleutel `hs.medical`: `labs`, `planned`, `pressures`, `compounds`, `intakes`), los van de rest zodat een back-up hem kan overslaan. Er gaat niets naar Apple Health en de tab zit niet in het artifact.

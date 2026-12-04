@@ -11,6 +11,7 @@ import type { Routine, RoutineItem, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Row, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
+import { AgendaSportdagen } from './AgendaSportdagen';
 import { cardioGoalText } from './cardioText';
 import { nameOf } from './hooks';
 import { estimateMinutes, exerciseCount, itemText, routineDay } from './text';
@@ -116,6 +117,8 @@ export function Overzicht() {
           ))}
         </View>
       )}
+
+      <AgendaSportdagen />
 
       <View style={styles.cardio}>
         <Row label="Cardio deze week" value={cardioGoalText(week, settings.cardioGoalMin)} href="/training/cardio" />

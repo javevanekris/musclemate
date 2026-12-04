@@ -63,7 +63,14 @@
           "background": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "MuscleMate leest je agenda om fietsritjes uit je afspraken te loggen. Je afspraken blijven op je iPhone.",
+          "remindersPermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
