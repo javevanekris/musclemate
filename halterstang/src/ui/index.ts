@@ -14,6 +14,7 @@ export { Row, type RowProps } from './Row';
 export { Screen, type ScreenProps } from './Screen';
 export { Segments, type SegmentsProps } from './Segments';
 export { Stepper, type StepperProps } from './Stepper';
+export { TabStack } from './TabStack';
 export { TabIcon, type TabIconProps, type TabName } from './TabIcon';
 export { Tap, type TapProps } from './Tap';
 export { Toggle, type ToggleProps } from './Toggle';
