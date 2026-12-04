@@ -487,3 +487,85 @@ describe('Gerecht', () => {
     expect(useNutrition.getState().dishes).toHaveLength(0);
   });
 });
+
+describe('gevonden bugs', () => {
+  /** Twee tikken vlak na elkaar: de tweede valt nog op de knop, omdat het scherm pas daarna wegschuift. */
+  const pressTwice = async (text: string) => {
+    const button = screen.getByText(text);
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+  };
+
+  it('twee keer snel tikken op "Toevoegen aan vandaag" logt één keer', async () => {
+    useNutrition.setState({ foods: [kwark] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByLabelText('Kwark mager toevoegen'));
+    await pressTwice('Toevoegen aan vandaag');
+    expect(useNutrition.getState().entries).toHaveLength(1);
+  });
+
+  it('twee keer snel tikken in de handmatige invoer bewaart één product en één maaltijd', async () => {
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.changeText(screen.getByLabelText('Naam'), 'Pindakaas');
+    await fireEvent.changeText(screen.getByLabelText('Kcal per 100 g'), '600');
+    await pressTwice('Toevoegen aan vandaag');
+    expect(useNutrition.getState().foods).toHaveLength(1);
+    expect(useNutrition.getState().entries).toHaveLength(1);
+  });
+
+  it('twee keer snel tikken op Opslaan maakt één gerecht', async () => {
+    useNutrition.setState({ foods: [kwark] });
+    await open('/voeding/gerecht/nieuw');
+    await fireEvent.changeText(screen.getByLabelText('Naam van het gerecht'), 'Ontbijt');
+    await fireEvent.press(screen.getByText('Ingrediënt toevoegen'));
+    await fireEvent.press(screen.getByLabelText('Kwark mager toevoegen'));
+    await pressTwice('Opslaan');
+    expect(useNutrition.getState().dishes).toHaveLength(1);
+  });
+
+  it('de foutmelding van de handmatige invoer verdwijnt zodra je iets aanpast', async () => {
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(screen.getByText('Vul een naam in')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Naam'), 'Water');
+    expect(screen.queryByText('Vul een naam in')).toBeNull();
+  });
+
+  it('een gekozen gerecht dat daarna is aangepast wordt met de nieuwe waarden gelogd', async () => {
+    useNutrition.setState({ dishes: [bowl] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Eigen gerechten'));
+    await fireEvent.press(screen.getByLabelText('Kwark met muesli toevoegen'));
+    await act(async () => useNutrition.getState().saveDish({ ...bowl, ingredients: [{ food: kwark, grams: 100 }] }));
+    expect(screen.getByText('1 portie, 100 g, 59 kcal, 10 g eiwit')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().entries[0]).toMatchObject({ grams: 100, kcal: 59 });
+  });
+
+  it('tijdens het wachten op een nieuwe zoekopdracht staat er "Zoeken...", niet "Geen producten gevonden"', async () => {
+    fetchMock.mockReturnValue(reply({ hits: [] }));
+    await open('/voeding/toevoegen');
+    await fireEvent.changeText(screen.getByLabelText('Zoek product of gerecht'), 'kwark');
+    expect(screen.getByText('Zoeken...')).toBeTruthy();
+    expect(screen.queryByText('Geen producten gevonden')).toBeNull();
+    await tick(400);
+    expect(await screen.findByText('Geen producten gevonden')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Zoek product of gerecht'), 'kwarkje');
+    expect(screen.queryByText('Geen producten gevonden')).toBeNull();
+    expect(screen.getByText('Zoeken...')).toBeTruthy();
+  });
+
+  it('een portie met een decimaal staat ook zo in de lijst en in het logboek', async () => {
+    useNutrition.setState({ foods: [{ ...kwark, portionG: 82.5 }] });
+    await open('/voeding/toevoegen');
+    expect(screen.getByText('Kwark mager, 82,5 g')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Kwark mager toevoegen'));
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    await fireEvent.press(screen.getByText('Kwark mager'));
+    expect(screen.getByText('82,5 g, 49 kcal, 9 g eiwit')).toBeTruthy();
+  });
+});

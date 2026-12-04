@@ -5,7 +5,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { useTraining } from '@/data';
 import { monthNl, timeHM, weekdayLongNl } from '@/domain/dates';
 import { nl } from '@/domain/format';
-import { advice, volumeKg } from '@/domain/strength';
+import { advice, volumeKg, workoutEnd } from '@/domain/strength';
 import type { ID } from '@/domain/types';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Cond, Header, Screen, Txt } from '@/ui';
@@ -14,6 +14,7 @@ import { shareWorkout } from '../start/healthSync';
 import { nameOf, useNow } from './hooks';
 import { NoWorkout } from './NoWorkout';
 import { newRecords, recordText } from './newRecords';
+import { setsByItem } from './session';
 import { adviceText, capitalize, setsSummary } from './text';
 
 /**
@@ -34,7 +35,8 @@ export function Klaar() {
   if (!active) return <NoWorkout title="Training klaar" />;
 
   const start = new Date(active.startedAt);
-  const minutes = Math.max(0, Math.round((now - start.getTime()) / 60000));
+  const end = workoutEnd(active.sets, new Date(now));
+  const minutes = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
   const routine = routines.find((r) => r.id === active.routineId);
   const records = newRecords(active.sets, workouts);
 
@@ -44,9 +46,10 @@ export function Klaar() {
     if (!order.includes(id) && active.sets.some((s) => s.exerciseId === id)) order.push(id);
   }
 
+  const byItem = setsByItem(routine?.items ?? [], active.sets);
   const advices = (routine?.items ?? [])
-    .map((item) => {
-      const done = active.sets.filter((s) => s.exerciseId === item.exerciseId);
+    .map((item, i) => {
+      const done = byItem[i];
       if (done.length === 0) return null;
       const increment = exercises.find((e) => e.id === item.exerciseId)?.incrementKg ?? 0;
       return adviceText(nameOf(exercises, item.exerciseId), item, advice(item, done, increment));
@@ -71,7 +74,7 @@ export function Klaar() {
       <Header close="/" title="Training klaar" />
       <View style={styles.head}>
         <Txt muted size={15}>
-          {capitalize(weekdayLongNl(start))} {start.getDate()} {monthNl(start)}, {timeHM(start)} tot {timeHM(new Date(now))}
+          {capitalize(weekdayLongNl(start))} {start.getDate()} {monthNl(start)}, {timeHM(start)} tot {timeHM(end)}
         </Txt>
         <Cond size={84} accessibilityRole="header">
           {active.name}
@@ -79,7 +82,7 @@ export function Klaar() {
       </View>
 
       <View style={styles.stats}>
-        <Stat value={String(minutes)} label="minuten" />
+        <Stat value={String(minutes)} label={minutes === 1 ? 'minuut' : 'minuten'} />
         <Stat value={nl(volumeKg(active.sets))} label="kg volume" />
         <Stat value={String(active.sets.length)} label="sets" />
       </View>

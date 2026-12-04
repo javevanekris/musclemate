@@ -23,6 +23,8 @@ const MIN_QUERY = 3;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 function num(value: unknown): number | null {
+  // Number('') is 0: een leeg veld zou anders als 0 kcal doorgaan.
+  if (typeof value === 'string' && value.trim() === '') return null;
   const n = typeof value === 'string' ? Number(value.replace(',', '.')) : value;
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 }

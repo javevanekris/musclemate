@@ -14,11 +14,21 @@ const minutesFrom22 = (iso: string) => {
   return m < -12 * 60 ? m + 1440 : m;
 };
 
+/** Begin en eind van de nacht in minuten vanaf 22:00, begrensd op de tijdlijn van 22 tot 8 uur. */
+export function nightSpan(bedAt: string, wakeAt: string): { from: number; to: number } {
+  const from = minutesFrom22(bedAt);
+  let to = minutesFrom22(wakeAt);
+  // Opstaan na 10 uur viel vóór het begin van de tijdlijn, waardoor de balk verdween.
+  if (to < from) to += 1440;
+  const clamp = (minutes: number) => Math.min(SPAN_MIN, Math.max(0, minutes));
+  return { from: clamp(from), to: clamp(to) };
+}
+
 /** B-Slaap: de nacht als balk op een tijdlijn van 22 tot 8 uur. */
 export function NightTimeline({ bedAt, wakeAt, bedText, wakeText, width }: { bedAt: string; wakeAt: string; bedText: string; wakeText: string; width: number }) {
-  const x = (minutes: number) => (Math.min(SPAN_MIN, Math.max(0, minutes)) / SPAN_MIN) * width;
-  const start = x(minutesFrom22(bedAt));
-  const end = x(minutesFrom22(wakeAt));
+  const span = nightSpan(bedAt, wakeAt);
+  const start = (span.from / SPAN_MIN) * width;
+  const end = (span.to / SPAN_MIN) * width;
   return (
     <ChartFrame label={`In bed van ${bedText} tot ${wakeText} op een tijdlijn van 22 tot 8 uur`}>
       <Svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`}>

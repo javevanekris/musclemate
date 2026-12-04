@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { workoutEnd } from '../domain/strength';
 import type {
   Dish, Exercise, Food, ISODate, LoggedSet, MealEntry, Routine, Settings, SleepNight, WeightEntry, Workout,
 } from '../domain/types';
@@ -153,7 +154,7 @@ export const createTrainingStore = () =>
       finishWorkout: (note) => {
         const active = get().active;
         if (!active) return null;
-        const done: Workout = { ...active, finishedAt: new Date().toISOString(), ...(note ? { note } : {}) };
+        const done: Workout = { ...active, finishedAt: workoutEnd(active.sets, new Date()).toISOString(), ...(note ? { note } : {}) };
         set((st) => ({ workouts: [...st.workouts, done], active: null }));
         return done;
       },
@@ -270,6 +271,17 @@ const subscribeHydration = (l: () => void) => {
 /** True zodra de vijf globale stores klaar zijn met herstellen; wacht hiermee met lezen en schrijven. */
 export function useHydrated(): boolean {
   return useSyncExternalStore(subscribeHydration, allDone, allDone);
+}
+
+/**
+ * Maakt stores die na een leesfout niets meer wegschreven weer schrijfbaar. Alleen voor een bewuste nieuwe start
+ * ("Alles wissen"): wat er nog bewaard stond wordt daarna overschreven.
+ */
+export function unlockFailedStores(stores: object[] = globalStores): void {
+  for (const s of stores) {
+    const t = trackOf(s);
+    if (t.state === 'failed') setTrack(t, 'ready');
+  }
 }
 
 /** Leest alle globale stores opnieuw uit de huidige opslag en wacht tot dat klaar is. */

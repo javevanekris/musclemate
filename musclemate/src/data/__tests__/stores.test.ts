@@ -155,3 +155,23 @@ describe('demo data', () => {
     expect(macrosFor({ id: 'x', name: 'x', kcal100: 100, protein100: 10, carbs100: 10, fat100: 1, portionG: 100, source: 'eigen' }, 50).kcal).toBe(50);
   });
 });
+
+describe('gevonden bugs', () => {
+  it('loadDemoData laat de gekoppelde weegschaal, de ijking, Apple Health en je eigen profiel staan', () => {
+    const scale = { id: 'AA:BB', name: 'Weegschaal' };
+    const profile = { heightCm: 190, birthYear: 1990, sex: 'm' as const };
+    useSettings.getState().update({ scale, healthEnabled: true, profile });
+    loadDemoData(new Date(2026, 11, 3, 17));
+    const { settings } = useSettings.getState();
+    expect(settings.scale).toEqual(scale);
+    expect(settings.healthEnabled).toBe(true);
+    expect(settings.profile).toEqual(profile);
+    expect(settings.goalWeightKg).toBe(80);
+  });
+
+  it('loadDemoData vult een onvolledig profiel met het voorbeeldprofiel', () => {
+    useSettings.getState().update({ profile: { heightCm: 190, birthYear: null, sex: null } });
+    loadDemoData(new Date(2026, 11, 3, 17));
+    expect(useSettings.getState().settings.profile).toEqual({ heightCm: 183, birthYear: 1996, sex: 'm' });
+  });
+});

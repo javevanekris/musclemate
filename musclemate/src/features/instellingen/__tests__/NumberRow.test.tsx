@@ -66,3 +66,15 @@ describe('NumberRow typen', () => {
     expect(screen.queryByText(ERROR)).toBeNull();
   });
 });
+
+describe('gevonden bugs', () => {
+  it('aantikken en weer verlaten zonder te typen bewaart niets', async () => {
+    const onCommit = jest.fn(() => false);
+    await setup(onCommit);
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent(input, 'blur');
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(screen.queryByText(ERROR)).toBeNull();
+  });
+});

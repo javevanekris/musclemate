@@ -2,7 +2,7 @@ import { seedRoutines } from '@/data';
 import type { LoggedSet, Routine, RoutineItem, Workout } from '@/domain/types';
 
 import { newRecords, recordText } from '../newRecords';
-import { itemsDone, nextPlannedSet, previousSessionSets, restSecFor, startValues } from '../session';
+import { itemsDone, nextPlannedSet, previousSessionSets, restSecFor, setsByItem, startValues } from '../session';
 import {
   adviceText, clock, estimateMinutes, exerciseCount, platesLong, platesShort, routineDay, setsSummary, stopwatch,
   weightText,
@@ -25,7 +25,7 @@ const items: RoutineItem[] = [
 describe('nextPlannedSet', () => {
   it('begint bij set 1 van de eerste oefening', () => {
     expect(nextPlannedSet(items, [])).toEqual({
-      exerciseId: 'bankdrukken', itemIndex: 0, setNumber: 1, setsTotal: 2, reps: 8, weightKg: 70,
+      exerciseId: 'bankdrukken', itemIndex: 0, setNumber: 1, exerciseSet: 1, setsTotal: 2, reps: 8, weightKg: 70,
     });
   });
 
@@ -75,7 +75,7 @@ describe('previousSessionSets', () => {
 });
 
 describe('startValues', () => {
-  const planned = { exerciseId: 'bankdrukken', itemIndex: 0, setNumber: 2, setsTotal: 4, reps: 8, weightKg: 70 };
+  const planned = { exerciseId: 'bankdrukken', itemIndex: 0, setNumber: 2, exerciseSet: 2, setsTotal: 4, reps: 8, weightKg: 70 };
 
   it('neemt dezelfde set van de vorige sessie', () => {
     expect(startValues(planned, [set('bankdrukken', 65, 8), set('bankdrukken', 67.5, 7)])).toEqual({ weightKg: 67.5, reps: 7 });
@@ -234,5 +234,42 @@ describe('week', () => {
     const all = seedRoutines.map((r, i) => workout(`x${i}`, r.name, new Date(2026, 11, 3, 8 + i), [], r.id));
     expect(nextRoutine(seedRoutines, now, all)).toMatchObject({ routine: { id: 'push-a' } });
     expect(nextRoutine([], now, done)).toBeNull();
+  });
+});
+
+describe('gevonden bugs', () => {
+  const planned = { exerciseId: 'bankdrukken', itemIndex: 0, setNumber: 1, exerciseSet: 1, setsTotal: 3, reps: 10, weightKg: 27.5 };
+
+  it('een schema dat sinds de vorige sessie is aangepast gaat voor op die sessie', () => {
+    expect(startValues(planned, [{ ...set('bankdrukken', 25, 10), planKg: 25 }])).toEqual({ weightKg: 27.5, reps: 10 });
+    // Zelfde plan als toen: herhaal wat je deed, ook als dat lichter was.
+    expect(startValues({ ...planned, weightKg: 25 }, [{ ...set('bankdrukken', 22.5, 9), planKg: 25 }])).toEqual({ weightKg: 22.5, reps: 9 });
+  });
+
+  it('een oefening die twee keer in het schema staat krijgt per regel zijn eigen sets', () => {
+    const items = [
+      { exerciseId: 'bankdrukken', sets: 3, reps: 8, weightKg: 80 },
+      { exerciseId: 'bankdrukken', sets: 2, reps: 8, weightKg: 60 },
+    ];
+    const logged = [80, 80, 80, 60].map((kg) => set('bankdrukken', kg, kg === 60 ? 5 : 8));
+    expect(setsByItem(items, logged).map((list) => list.map((x) => x.weightKg))).toEqual([[80, 80, 80], [60]]);
+    const next = nextPlannedSet(items, logged);
+    expect(next).toMatchObject({ itemIndex: 1, setNumber: 2, exerciseSet: 5 });
+    const previous = [80, 80, 80, 60, 62.5].map((kg) => set('bankdrukken', kg, 8));
+    expect(startValues(next!, previous)).toEqual({ weightKg: 62.5, reps: 8 });
+  });
+
+  it('extra sets boven het plan horen bij de laatste regel van die oefening', () => {
+    const items = [{ exerciseId: 'bankdrukken', sets: 2, reps: 8, weightKg: 70 }];
+    expect(setsByItem(items, [1, 2, 3].map(() => set('bankdrukken', 70, 8)))[0]).toHaveLength(3);
+    expect(itemsDone(items, [1, 2, 3].map(() => set('bankdrukken', 70, 8)))).toBe(1);
+  });
+
+  it('zonder gewicht is meer herhalingen een record', () => {
+    const earlier = [workout('a', 'Push B', new Date(2026, 10, 1, 18), [set('dips', 0, 8)])];
+    const found = newRecords([set('dips', 0, 15)], earlier);
+    expect(found).toHaveLength(1);
+    expect(recordText(found[0], 'Dips')).toBe('Dips: 15 herhalingen, was 8.');
+    expect(newRecords([set('dips', 0, 8)], earlier)).toEqual([]);
   });
 });

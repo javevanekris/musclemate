@@ -1,5 +1,5 @@
 import { nl } from '@/domain/format';
-import { bestSet, epley1RM, recordsByExercise } from '@/domain/strength';
+import { beats, bestSet, epley1RM, recordsByExercise } from '@/domain/strength';
 import type { ID, LoggedSet, Workout } from '@/domain/types';
 
 import { weightText } from './text';
@@ -20,12 +20,13 @@ export function newRecords(sets: LoggedSet[], earlier: Workout[]): NewRecord[] {
   for (const exerciseId of order) {
     const best = bestSet(sets.filter((s) => s.exerciseId === exerciseId));
     const previous = before[exerciseId];
-    if (best && previous && e1rm(best) > e1rm(previous)) found.push({ exerciseId, set: best, previous });
+    if (best && previous && beats(best, previous)) found.push({ exerciseId, set: best, previous });
   }
   return found;
 }
 
-/** "Bankdrukken: 72,5 kg × 8, geschat maximum 92 kg, was 89 kg." */
+/** "Bankdrukken: 72,5 kg × 8, geschat maximum 92 kg, was 89 kg." Zonder gewicht: "Dips: 15 herhalingen, was 8." */
 export function recordText(r: NewRecord, name: string): string {
+  if (r.set.weightKg === 0) return `${name}: ${r.set.reps} herhalingen, was ${r.previous.reps}.`;
   return `${name}: ${weightText(r.set.weightKg)} × ${r.set.reps}, geschat maximum ${nl(e1rm(r.set))} kg, was ${nl(e1rm(r.previous))} kg.`;
 }

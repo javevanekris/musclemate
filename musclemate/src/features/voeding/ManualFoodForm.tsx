@@ -5,7 +5,7 @@ import { newId, useNutrition } from '@/data';
 import { parseDecimal } from '@/domain/format';
 import type { Food } from '@/domain/types';
 import { colors, fonts, radius, space } from '@/theme/tokens';
-import { Button, Txt } from '@/ui';
+import { Button, Txt, useOnce } from '@/ui';
 
 import { foodEntry, MAX_GRAMS, MIN_GRAMS } from './food';
 
@@ -32,6 +32,12 @@ export function ManualFoodForm({ initialName = '', barcode, onDone }: { initialN
   const [fat, setFat] = useState('');
   const [grams, setGrams] = useState('100');
   const [error, setError] = useState<string | null>(null);
+  const once = useOnce();
+  // Een melding hoort bij de invoer van toen: na een aanpassing klopt ze niet meer.
+  const edit = (set: (v: string) => void) => (v: string) => {
+    setError(null);
+    set(v);
+  };
 
   const submit = () => {
     const kcal100 = kcal.trim() === '' ? null : per100(kcal);
@@ -56,19 +62,21 @@ export function ManualFoodForm({ initialName = '', barcode, onDone }: { initialN
       ...(barcode ? { barcode } : {}),
       source: 'eigen',
     };
-    saveFood(food);
-    addEntry(foodEntry(food, amount, new Date()));
-    onDone();
+    once(() => {
+      saveFood(food);
+      addEntry(foodEntry(food, amount, new Date()));
+      onDone();
+    });
   };
 
   return (
     <View style={styles.root}>
-      <Field label="Naam" value={name} onChange={setName} keyboard="default" autoCapitalize="sentences" />
-      <Field label="Kcal per 100 g" value={kcal} onChange={setKcal} />
-      <Field label="Eiwit per 100 g" value={protein} onChange={setProtein} placeholder="0" />
-      <Field label="Koolhydraten per 100 g" value={carbs} onChange={setCarbs} placeholder="0" />
-      <Field label="Vet per 100 g" value={fat} onChange={setFat} placeholder="0" />
-      <Field label="Gewicht in gram" value={grams} onChange={setGrams} />
+      <Field label="Naam" value={name} onChange={edit(setName)} keyboard="default" autoCapitalize="sentences" />
+      <Field label="Kcal per 100 g" value={kcal} onChange={edit(setKcal)} />
+      <Field label="Eiwit per 100 g" value={protein} onChange={edit(setProtein)} placeholder="0" />
+      <Field label="Koolhydraten per 100 g" value={carbs} onChange={edit(setCarbs)} placeholder="0" />
+      <Field label="Vet per 100 g" value={fat} onChange={edit(setFat)} placeholder="0" />
+      <Field label="Gewicht in gram" value={grams} onChange={edit(setGrams)} />
       {error ? (
         <Txt style={styles.error} accessibilityRole="alert">
           {error}

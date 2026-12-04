@@ -47,7 +47,7 @@ export type Measurement = { entry: Omit<WeightEntry, 'id'>; composed: boolean; n
 const PROFILE_NOTE =
   'Vul je lengte, geboortejaar en geslacht in bij Instellingen > Weegschaal voor de lichaamssamenstelling. Alleen het gewicht is opgeslagen.';
 const UNRELIABLE_NOTE = 'Geen betrouwbare meting van de lichaamssamenstelling. Alleen het gewicht is opgeslagen.';
-const CONTACT_NOTE = 'Geen contact met de handgreep. Alleen het gewicht is opgeslagen.';
+const CONTACT_NOTE = 'Geen meting via de handgreep ontvangen. Alleen het gewicht is opgeslagen.';
 
 const round = (n: number, decimals: number) => Math.round(n * 10 ** decimals) / 10 ** decimals;
 

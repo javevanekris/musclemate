@@ -10,7 +10,7 @@ import { colors, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, ProgressBar, Screen, Tap, Txt } from '@/ui';
 
 import { entriesOn } from './day';
-import { macroLine } from './food';
+import { g1, macroLine } from './food';
 
 const COUNT = ['Nul', 'Een', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen', 'Tien'];
 
@@ -139,7 +139,7 @@ function Entry({ entry, open, onToggle, onRemove }: { entry: MealEntry; open: bo
       {open ? (
         <View style={styles.detail}>
           <Txt muted size={14}>
-            {`${nl(entry.grams)} g, ${macroLine(entry)}`}
+            {`${g1(entry.grams)} g, ${macroLine(entry)}`}
           </Txt>
           <Button title="Verwijderen" variant="text" onPress={onRemove} />
         </View>

@@ -5,14 +5,13 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useNutrition } from '@/data';
-import { nl } from '@/domain/format';
 import { dishTotals, macrosFor } from '@/domain/nutrition';
 import type { Dish, Food } from '@/domain/types';
 import { artifactText } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
-import { Button, Chip, EmptyState, Header, Screen, Tap, Txt } from '@/ui';
+import { Button, Chip, EmptyState, Header, Screen, Tap, Txt, useOnce } from '@/ui';
 
-import { dishEntry, dishGrams, foodEntry, macroLine, matches, recentFoods, usualGrams } from './food';
+import { dishEntry, dishGrams, foodEntry, g1, macroLine, matches, recentFoods, usualGrams } from './food';
 import { FoodRow } from './FoodRow';
 import { KeyboardView } from './KeyboardView';
 import { ManualFoodForm } from './ManualFoodForm';
@@ -37,6 +36,7 @@ export function Toevoegen() {
   const [manual, setManual] = useState(false);
   const [picked, setPicked] = useState<Pick | null>(null);
   const online = useOffSearch(query);
+  const once = useOnce();
 
   const q = query.trim();
   const recent = recentFoods(foods, entries);
@@ -45,16 +45,25 @@ export function Toevoegen() {
   const toggle = (next: Pick) => setPicked((cur) => (cur && pickKey(cur) === pickKey(next) ? null : next));
   const foodPick = (food: Food): Pick => ({ kind: 'food', food, grams: usualGrams(food, entries) });
 
+  // Een gekozen gerecht kan intussen in de editor zijn aangepast of verwijderd: de keuze volgt de store.
+  const live: Pick | null = (() => {
+    if (!picked || picked.kind === 'food') return picked;
+    const dish = dishes.find((d) => d.id === picked.dish.id);
+    return dish ? { kind: 'dish', dish } : null;
+  })();
+
   const add = () => {
-    if (!picked) return;
-    const now = new Date();
-    if (picked.kind === 'food') {
-      if (!localIds.has(picked.food.id)) saveFood(picked.food);
-      addEntry(foodEntry(picked.food, picked.grams, now));
-    } else {
-      addEntry(dishEntry(picked.dish, now));
-    }
-    router.dismissTo('/voeding');
+    if (!live) return;
+    once(() => {
+      const now = new Date();
+      if (live.kind === 'food') {
+        if (!localIds.has(live.food.id)) saveFood(live.food);
+        addEntry(foodEntry(live.food, live.grams, now));
+      } else {
+        addEntry(dishEntry(live.dish, now));
+      }
+      router.dismissTo('/voeding');
+    });
   };
 
   const foodRow = (food: Food, first: boolean) => {
@@ -63,7 +72,7 @@ export function Toevoegen() {
       <FoodRow
         key={`food:${food.id}`}
         first={first}
-        title={`${food.name}, ${nl(grams)} g`}
+        title={`${food.name}, ${g1(grams)} g`}
         subtitle={food.brand ? `${macroLine(macrosFor(food, grams))}, ${food.brand}` : macroLine(macrosFor(food, grams))}
         name={food.name}
         selected={picked !== null && pickKey(picked) === `food:${food.id}`}
@@ -113,7 +122,7 @@ export function Toevoegen() {
                 <FoodRow
                   key={`off:${f.id}`}
                   first={i === 0}
-                  title={`${f.name}, ${nl(f.portionG)} g`}
+                  title={`${f.name}, ${g1(f.portionG)} g`}
                   subtitle={f.brand ? `${macroLine(macrosFor(f, f.portionG))}, ${f.brand}` : macroLine(macrosFor(f, f.portionG))}
                   name={f.name}
                   selected={picked !== null && pickKey(picked) === `food:${f.id}`}
@@ -215,7 +224,7 @@ export function Toevoegen() {
               {list}
               <Button title="Handmatig invoeren" variant="text" onPress={() => setManual(true)} />
             </ScrollView>
-            {picked ? <Sheet picked={picked} onGrams={(g) => setPicked((cur) => (cur && cur.kind === 'food' ? { ...cur, grams: g } : cur))} onAdd={add} /> : null}
+            {live ? <Sheet picked={live} onGrams={(g) => setPicked((cur) => (cur && cur.kind === 'food' ? { ...cur, grams: g } : cur))} onAdd={add} /> : null}
           </>
         )}
       </Screen>
@@ -242,7 +251,7 @@ function Sheet({ picked, onGrams, onAdd }: { picked: Pick; onGrams: (g: number) 
           {picked.dish.name}
         </Txt>
         <Txt muted size={14}>
-          {`1 portie, ${nl(dishGrams(picked.dish))} g, ${macroLine(dishTotals(picked.dish))}`}
+          {`1 portie, ${g1(dishGrams(picked.dish))} g, ${macroLine(dishTotals(picked.dish))}`}
         </Txt>
       </>
     );

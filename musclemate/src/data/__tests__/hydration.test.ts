@@ -8,6 +8,7 @@ import {
   memoryStorage,
   onStorageError,
   setStorage,
+  unlockFailedStores,
   whenHydrated,
   type KeyValueStorage,
   type StorageError,
@@ -206,5 +207,21 @@ describe('opslagversie', () => {
     const store = createSettingsStore();
     await whenHydrated([store]);
     expect(store.getState().settings).toEqual(defaultSettings);
+  });
+});
+
+describe('gevonden bugs', () => {
+  it('na een beschadigde opslag maakt een bewuste nieuwe start de store weer schrijfbaar', async () => {
+    const inner = memoryStorage();
+    inner.setItem('hs.settings', '{"state":{"settings":');
+    const off = onStorageError(() => undefined);
+    setStorage(inner);
+    const store = createSettingsStore();
+    await whenHydrated([store]);
+    unlockFailedStores([store]);
+    store.getState().update({ goalKcal: 2100 });
+    await delay(10);
+    off();
+    expect(String(inner.getItem('hs.settings'))).toContain('"goalKcal":2100');
   });
 });

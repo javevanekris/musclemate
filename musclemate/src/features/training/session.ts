@@ -9,32 +9,40 @@ export function restSecFor(routine: Routine | undefined, settingsRestSec: number
   return typeof own === 'number' && Number.isFinite(own) && own >= 0 ? own : settingsRestSec;
 }
 
-/** Eén geplande set uit een schema. setNumber telt vanaf 1 binnen de schemaregel. */
+/**
+ * Eén geplande set uit een schema. setNumber telt vanaf 1 binnen de schemaregel; exerciseSet telt vanaf 1 over alle
+ * regels met deze oefening, voor een oefening die vaker in het schema staat.
+ */
 export type PlannedSet = {
   exerciseId: ID;
   itemIndex: number;
   setNumber: number;
+  exerciseSet: number;
   setsTotal: number;
   reps: number;
   weightKg: number;
 };
 
-/** Gelogde sets per oefening, om in schemavolgorde af te strepen. */
-function countByExercise(logged: LoggedSet[]): Map<ID, number> {
-  const counts = new Map<ID, number>();
-  for (const s of logged) counts.set(s.exerciseId, (counts.get(s.exerciseId) ?? 0) + 1);
-  return counts;
+/**
+ * De gelogde sets per schemaregel. Een oefening die vaker voorkomt vult eerst de eerste regel; sets boven het plan
+ * horen bij de laatste regel van die oefening.
+ */
+export function setsByItem(items: RoutineItem[], logged: LoggedSet[]): LoggedSet[][] {
+  const left = new Map<ID, LoggedSet[]>();
+  for (const s of logged) left.set(s.exerciseId, [...(left.get(s.exerciseId) ?? []), s]);
+  const lastRow = new Map<ID, number>();
+  items.forEach((item, i) => lastRow.set(item.exerciseId, i));
+  return items.map((item, i) => {
+    const have = left.get(item.exerciseId) ?? [];
+    const take = lastRow.get(item.exerciseId) === i ? have.length : Math.min(have.length, item.sets);
+    left.set(item.exerciseId, have.slice(take));
+    return have.slice(0, take);
+  });
 }
 
-/** Hoeveel sets van elke schemaregel al gedaan zijn; een oefening die vaker voorkomt vult eerst de eerste regel. */
+/** Hoeveel geplande sets van elke schemaregel al gedaan zijn. */
 function doneByItem(items: RoutineItem[], logged: LoggedSet[]): number[] {
-  const left = countByExercise(logged);
-  return items.map((item) => {
-    const have = left.get(item.exerciseId) ?? 0;
-    const used = Math.min(have, item.sets);
-    left.set(item.exerciseId, have - used);
-    return used;
-  });
+  return setsByItem(items, logged).map((sets, i) => Math.min(sets.length, items[i].sets));
 }
 
 /** De volgende set volgens het schema, of null als alle geplande sets gedaan zijn. */
@@ -43,10 +51,12 @@ export function nextPlannedSet(items: RoutineItem[], logged: LoggedSet[]): Plann
   const itemIndex = items.findIndex((item, i) => done[i] < item.sets);
   if (itemIndex === -1) return null;
   const item = items[itemIndex];
+  const earlier = items.slice(0, itemIndex).filter((other) => other.exerciseId === item.exerciseId);
   return {
     exerciseId: item.exerciseId,
     itemIndex,
     setNumber: done[itemIndex] + 1,
+    exerciseSet: earlier.reduce((sum, other) => sum + other.sets, 0) + done[itemIndex] + 1,
     setsTotal: item.sets,
     reps: item.reps,
     weightKg: item.weightKg,
@@ -68,8 +78,12 @@ export function previousSessionSets(workouts: Workout[], exerciseId: ID): Logged
   return [];
 }
 
-/** Beginwaarden voor een set: dezelfde set van de vorige sessie als die er was, anders het plan. */
+/**
+ * Beginwaarden voor een set: dezelfde set van de vorige sessie als die er was, anders het plan. Vroeg het schema toen
+ * een ander gewicht dan nu, dan is het schema sindsdien aangepast en gaat het plan voor.
+ */
 export function startValues(planned: PlannedSet, previous: LoggedSet[]): { weightKg: number; reps: number } {
-  const same = previous[planned.setNumber - 1];
-  return same ? { weightKg: same.weightKg, reps: same.reps } : { weightKg: planned.weightKg, reps: planned.reps };
+  const same = previous[planned.exerciseSet - 1];
+  const planChanged = same?.planKg !== undefined && same.planKg !== planned.weightKg;
+  return same && !planChanged ? { weightKg: same.weightKg, reps: same.reps } : { weightKg: planned.weightKg, reps: planned.reps };
 }

@@ -125,7 +125,8 @@ export function Rust() {
 
       <View style={styles.fill} />
       <View style={styles.footer}>
-        <Button title="Training nu afronden" variant="text" onPress={() => router.push('/training/klaar')} />
+        {/* Vervangen, niet erbovenop: anders blijft dit scherm bestaan en trilt de rust nog achter Training klaar. */}
+        <Button title="Training nu afronden" variant="text" onPress={() => router.replace('/training/klaar')} />
       </View>
     </Screen>
   );

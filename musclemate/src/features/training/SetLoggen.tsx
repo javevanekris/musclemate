@@ -10,7 +10,7 @@ import { colors, radius, space } from '@/theme/tokens';
 import { Barbell, Button, Cond, EmptyState, Screen, Segments, Stepper, Tap, Txt, useContentWidth } from '@/ui';
 
 import { NoWorkout } from './NoWorkout';
-import { nextPlannedSet, previousSessionSets, restSecFor, startValues, type PlannedSet } from './session';
+import { nextPlannedSet, previousSessionSets, restSecFor, setsByItem, startValues, type PlannedSet } from './session';
 import { clock, platesShort, weightText } from './text';
 import { WorkoutHeader } from './WorkoutHeader';
 
@@ -47,7 +47,7 @@ export function SetLoggen() {
   }
 
   const isLast = next.itemIndex === items.length - 1 && next.setNumber === next.setsTotal;
-  const done = active.sets.filter((s) => s.exerciseId === next.exerciseId);
+  const done = setsByItem(items, active.sets)[next.itemIndex];
 
   return (
     <Screen scroll>
@@ -66,7 +66,7 @@ export function SetLoggen() {
         isLast={isLast}
         done={done}
         onDone={(weightKg, reps) => {
-          logSet({ exerciseId: next.exerciseId, weightKg, reps });
+          logSet({ exerciseId: next.exerciseId, weightKg, reps, planKg: next.weightKg });
           router.push(isLast ? '/training/klaar' : '/training/rust');
         }}
       />

@@ -9,7 +9,7 @@ import type { Food } from '@/domain/types';
 import { artifactText, isArtifact } from '@/platform/target';
 import { lookupBarcode } from '@/services/food/off';
 import { colors, space } from '@/theme/tokens';
-import { BigNumber, Button, Header, Screen, Tap, Txt } from '@/ui';
+import { BigNumber, Button, Header, Screen, Tap, Txt, useOnce } from '@/ui';
 
 import { BarcodeCamera, cameraAvailable } from './BarcodeCamera';
 import { foodEntry, g1 } from './food';
@@ -36,6 +36,7 @@ export function Scan() {
   const [grams, setGrams] = useState(100);
   // De camera meldt dezelfde code vele keren; tijdens een opzoeking tellen nieuwe meldingen niet.
   const busy = useRef(false);
+  const once = useOnce();
 
   const lookup = async (code: string) => {
     if (busy.current) return;
@@ -76,9 +77,11 @@ export function Scan() {
   const add = (food: Food) => {
     // Eén product per barcode: een bewaard product krijgt geen tweede exemplaar.
     const existing = foods.find((f) => f.id === food.id || (food.barcode !== undefined && f.barcode === food.barcode));
-    if (!existing) saveFood(food);
-    addEntry(foodEntry(existing ?? food, grams, new Date()));
-    router.dismissTo('/voeding');
+    once(() => {
+      if (!existing) saveFood(food);
+      addEntry(foodEntry(existing ?? food, grams, new Date()));
+      router.dismissTo('/voeding');
+    });
   };
 
   return (

@@ -105,7 +105,8 @@ describe('met demodata', () => {
     const t = useTraining.getState();
     t.startWorkout('push-a');
     t.logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
-    t.logSet({ exerciseId: 'bankdrukken', weightKg: 72.5, reps: 8 });
+    // De laatste set kort voor het opslaan: een training eindigt bij Opslaan, tenzij dat pas veel later gebeurt.
+    t.logSet({ exerciseId: 'bankdrukken', weightKg: 72.5, reps: 8, doneAt: new Date(NOW.getTime() + 40 * 60000).toISOString() });
     jest.setSystemTime(new Date(NOW.getTime() + 45 * 60000));
     useTraining.getState().finishWorkout();
     await open('/training');
@@ -512,5 +513,39 @@ describe('schema bewerken en oefening kiezen', () => {
     expect(useTraining.getState().routines).toHaveLength(4);
     await fireEvent.press(screen.getByText('Tik nogmaals om te verwijderen'));
     expect(useTraining.getState().routines.map((r) => r.id)).not.toContain('legs-a');
+  });
+});
+
+describe('gevonden bugs', () => {
+  beforeEach(() => loadDemoData(NOW));
+
+  it('Set klaar onthoudt welk gewicht het schema vroeg', async () => {
+    await open('/training');
+    await fireEvent.press(screen.getByText('Start training'));
+    await fireEvent.press(screen.getByText('Set klaar'));
+    const [logged] = useTraining.getState().active!.sets;
+    const plan = useTraining.getState().routines.find((r) => r.id === useTraining.getState().active!.routineId)!.items[0];
+    expect(logged.planKg).toBe(plan.weightKg);
+  });
+
+  it('pas de volgende ochtend opslaan geeft de laatste set als eindtijd, niet het moment van opslaan', async () => {
+    const t = useTraining.getState();
+    t.startWorkout('push-a');
+    t.logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8, doneAt: new Date(2026, 11, 3, 17, 50).toISOString() });
+    jest.setSystemTime(new Date(2026, 11, 4, 7, 0));
+    await open('/training/klaar');
+    expect(screen.getByText('Donderdag 3 december, 17:00 tot 17:50')).toBeTruthy();
+    expect(screen.getByText('50')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Opslaan'));
+    const saved = useTraining.getState().workouts.at(-1)!;
+    expect(saved.finishedAt).toBe(new Date(2026, 11, 3, 17, 50).toISOString());
+  });
+
+  it('Klaar schrijft "1 minuut" bij een training van één minuut', async () => {
+    useTraining.getState().startWorkout('push-a');
+    jest.setSystemTime(new Date(NOW.getTime() + 60000));
+    await open('/training/klaar');
+    expect(screen.getByText('minuut')).toBeTruthy();
+    expect(screen.queryByText('minuten')).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { addDays, startOfWeek, toISODate } from '../domain/dates';
 import { sleepMinutes } from '../domain/sleep';
 import type { LoggedSet, MealEntry, SleepNight, WeightEntry, Workout } from '../domain/types';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
-import { useBody, useNutrition, useSettings, useSleep, useTraining } from './stores';
+import { unlockFailedStores, useBody, useNutrition, useSettings, useSleep, useTraining } from './stores';
 
 const at = (d: Date, h: number, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
 
@@ -132,8 +132,19 @@ function demoSleep(now: Date): SleepNight[] {
 
 /** Vult alle stores met de voorbeelddata uit de ontwerpen, relatief aan `now`. */
 export function loadDemoData(now: Date): void {
+  const current = useSettings.getState().settings;
+  const ownProfile = current.profile.heightCm !== null && current.profile.birthYear !== null && current.profile.sex !== null;
   useSettings.setState({
-    settings: { ...defaultSettings, onboarded: true, goalWeightKg: 80, profile: { heightCm: 183, birthYear: 1996, sex: 'm' } },
+    settings: {
+      ...defaultSettings,
+      onboarded: true,
+      goalWeightKg: 80,
+      profile: ownProfile ? current.profile : { heightCm: 183, birthYear: 1996, sex: 'm' },
+      // De gekoppelde weegschaal, de ijking en Apple Health horen bij het toestel, niet bij de voorbeelddata.
+      scale: current.scale,
+      scaleReference: current.scaleReference,
+      healthEnabled: current.healthEnabled,
+    },
   });
   useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: demoWorkouts(now), active: null });
   useNutrition.setState({ entries: demoMeals(now), foods: [], dishes: [] });
@@ -143,6 +154,8 @@ export function loadDemoData(now: Date): void {
 
 /** Wist alle gegevens; instellingen, oefeningen en schema's gaan terug naar de standaard. */
 export function clearAllData(): void {
+  // Na een leesfout schreef een store niets meer weg; een bewuste nieuwe start mag dat wel.
+  unlockFailedStores();
   useSettings.setState({ settings: defaultSettings });
   useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: [], active: null });
   useNutrition.setState({ entries: [], foods: [], dishes: [] });

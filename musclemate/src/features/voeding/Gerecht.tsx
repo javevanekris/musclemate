@@ -8,9 +8,9 @@ import { dishTotals, macrosFor } from '@/domain/nutrition';
 import type { Dish, Food } from '@/domain/types';
 import { artifactText } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
-import { BigNumber, Button, Cond, EmptyState, Header, Row, Screen, Tap, Txt } from '@/ui';
+import { BigNumber, Button, Cond, EmptyState, Header, Row, Screen, Tap, Txt, useOnce } from '@/ui';
 
-import { matches, recentFoods } from './food';
+import { g1, matches, recentFoods } from './food';
 import { FoodRow } from './FoodRow';
 import { KeyboardView } from './KeyboardView';
 import { PortionControl } from './PortionControl';
@@ -46,6 +46,7 @@ function Editor({ existing }: { existing: Dish | undefined }) {
   const [ingredients, setIngredients] = useState<Ingredient[]>(existing?.ingredients ?? []);
   const [editing, setEditing] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const once = useOnce();
 
   const totals = dishTotals({ id: '', name, favorite, ingredients });
   const canSave = name.trim() !== '' && ingredients.length > 0;
@@ -59,9 +60,11 @@ function Editor({ existing }: { existing: Dish | undefined }) {
 
   const save = () => {
     if (!canSave) return;
-    saveDish({ id: existing?.id ?? newId(), name: name.trim(), favorite, ingredients });
-    if (router.canGoBack()) router.back();
-    else router.replace('/voeding/toevoegen');
+    once(() => {
+      saveDish({ id: existing?.id ?? newId(), name: name.trim(), favorite, ingredients });
+      if (router.canGoBack()) router.back();
+      else router.replace('/voeding/toevoegen');
+    });
   };
 
   return (
@@ -101,11 +104,11 @@ function Editor({ existing }: { existing: Dish | undefined }) {
                 </View>
                 <Tap
                   onPress={() => setEditing(editing === i ? null : i)}
-                  accessibilityLabel={`${item.food.name}, ${nl(item.grams)} g aanpassen`}
+                  accessibilityLabel={`${item.food.name}, ${g1(item.grams)} g aanpassen`}
                   accessibilityState={{ expanded: editing === i }}
                   style={styles.amount}
                 >
-                  <Cond size={22} weight={600}>{`${nl(item.grams)} g`}</Cond>
+                  <Cond size={22} weight={600}>{`${g1(item.grams)} g`}</Cond>
                 </Tap>
               </View>
               {editing === i ? (
@@ -165,7 +168,7 @@ function IngredientPicker({ onPick, onCancel }: { onPick: (food: Food) => void; 
     <FoodRow
       key={`${fromOnline ? 'off' : 'own'}:${f.id}`}
       first={first}
-      title={`${f.name}, ${nl(f.portionG)} g`}
+      title={`${f.name}, ${g1(f.portionG)} g`}
       subtitle={`${nl(macrosFor(f, f.portionG).kcal)} kcal`}
       name={f.name}
       selected={false}

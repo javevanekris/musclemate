@@ -35,7 +35,8 @@ export function startSession(): SessionState {
 
 /**
  * Eén frame verwerken. Regels:
- * - live gewicht boven 0 wordt getoond; stabiel (gemeld of na PLATEAU_FRAMES keer hetzelfde) vanaf 20 kg wordt onthouden;
+ * - live gewicht boven 0 wordt getoond; stabiel (gemeld of na PLATEAU_FRAMES keer hetzelfde) telt pas vanaf 20 kg en wordt
+ *   dan onthouden. De Evolve stuurt ook zonder iemand erop een vaste lage waarde; die mag niet als stabiel op het scherm;
  * - een eindresultaat telt alleen na een stabiel gewicht in deze weging. Lefu-weegschalen sturen bij verbinden hun
  *   vorige resultaat opnieuw (fitdays-lefu-scale, docs); dat mag geen nieuwe meting worden;
  * - een opgeslagen meting (AC 27 D8) hoort niet bij deze weging en wordt overgeslagen.
@@ -46,8 +47,8 @@ export function sessionStep(state: SessionState, frame: ScaleFrame): SessionStep
 
   if (frame.kind === 'live') {
     const repeats = frame.weightKg === state.lastKg ? state.repeats + 1 : 1;
-    const stable = frame.stable || repeats >= PLATEAU_FRAMES;
-    const stableKg = stable && frame.weightKg >= MIN_PERSON_KG ? frame.weightKg : state.stableKg;
+    const stable = (frame.stable || repeats >= PLATEAU_FRAMES) && frame.weightKg >= MIN_PERSON_KG;
+    const stableKg = stable ? frame.weightKg : state.stableKg;
     return {
       state: { stableKg, lastKg: frame.weightKg, repeats },
       show: { kind: 'live', weightKg: frame.weightKg, stable },

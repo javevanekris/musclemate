@@ -12,7 +12,7 @@ import { BarChart, BigNumber, Button, EmptyState, Row, Screen, Tap, Txt, useCont
 import { syncHealth } from '../start/healthSync';
 import { NightTimeline } from './NightTimeline';
 import { SleepForm } from './SleepForm';
-import { dayBars, dayOf, hoursText, nightsIn } from './stats';
+import { bedLabel, dayBars, dayOf, hoursText, nightsIn } from './stats';
 
 /** B-Slaap: de laatste nacht, de tijd in bed op een tijdlijn en de laatste zeven nachten. */
 export function Nacht() {
@@ -57,7 +57,6 @@ export function Nacht() {
   const week = dayBars(nights, now);
   const weekNights = nightsIn(nights, now, 7);
   const weekAverage = weekNights.length ? averageMinutes(weekNights) : null;
-  const bedLabel = isSameDay(wakeDay, now) ? 'Naar bed, gisteren' : `Naar bed, ${weekdayLongNl(bedDay)}`;
   const goalText = hoursText(settings.goalSleepMin);
 
   return (
@@ -103,7 +102,7 @@ export function Nacht() {
 
       <View style={styles.rows}>
         <Row label="Bedtijd, doel" value={settings.bedtimeGoal} muted />
-        <Row label={bedLabel} value={bedText} muted />
+        <Row label={bedLabel(last.bedAt, now)} value={bedText} muted />
         <Row label="Bron" value={last.source === 'health' ? 'Apple Health, tijd in bed' : 'Handmatig ingevoerd'} muted />
         {last.source === 'health' ? (
           <Txt muted size={14} style={styles.note}>

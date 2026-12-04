@@ -81,3 +81,11 @@ describe('sessionStep', () => {
     expect(result).toEqual({ weightKg: 89.24, impedanceOhm: null });
   });
 });
+
+describe('gevonden bugs', () => {
+  it('een vast gewicht onder de 20 kg telt niet als stabiel: de weegschaal stuurt dat ook als er niemand op staat', () => {
+    const { shown, state } = run([...Array(PLATEAU_FRAMES + 2).fill(live(7.3)), live(7.3, true)]);
+    expect(shown.every((f) => f.kind === 'live' && f.stable === false)).toBe(true);
+    expect(state.stableKg).toBeNull();
+  });
+});

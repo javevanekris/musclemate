@@ -41,7 +41,8 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
   const commit = () => {
     if (draft === null || done.current) return;
     done.current = true;
-    setInvalid(saved.current === draft ? false : !onCommit(draft));
+    // Aantikken en weer verlaten zonder te typen is geen invoer: de getoonde waarde ("2.400") gaat niet opnieuw door de controle.
+    setInvalid(saved.current === draft || draft === value ? false : !onCommit(draft));
     setDraft(null);
   };
 

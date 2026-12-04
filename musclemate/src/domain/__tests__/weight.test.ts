@@ -21,6 +21,15 @@ describe('weight', () => {
     expect(ratePerWeek(list, now, 4)).toBeCloseTo(-0.5, 5);
     expect(ratePerWeek([entry(100, 90), ...list], now, 4)).toBeCloseTo(-0.5, 5);
   });
+  it('ratePerWeek geeft geen tempo zolang de metingen nog geen week beslaan', () => {
+    const today = (hour: number, minute: number, weightKg: number): WeightEntry => ({
+      id: `${hour}:${minute}`, at: new Date(2026, 11, 3, hour, minute).toISOString(), weightKg, source: 'handmatig',
+    });
+    // Twee metingen tien minuten na elkaar gaven honderden kilo's per week.
+    expect(ratePerWeek([today(7, 0, 82), today(7, 10, 81.6)], now, 12)).toBeNull();
+    expect(ratePerWeek([entry(5, 83), entry(0, 82)], now, 12)).toBeNull();
+    expect(ratePerWeek([entry(6, 83), entry(0, 82)], now, 12)).toBeCloseTo(-7 / 6, 5);
+  });
   it('deltaKg', () => {
     const list = [entry(30, 85), entry(6, 83), entry(0, 82)];
     expect(deltaKg(list, now, 7)).toBe(-1);

@@ -2,6 +2,8 @@ import { addDays, startOfWeek, toISODate } from './dates';
 import type { ISODate, WeightEntry } from './types';
 
 const DAY_MS = 86400000;
+/** Korter dan dit zegt een trendlijn niets: twee metingen op één ochtend gaven anders honderden kilo's per week. */
+const MIN_TREND_DAYS = 6;
 
 /** Gemiddeld gewicht per week (maandag als begin), oplopend op datum. */
 export function weeklyAverages(entries: WeightEntry[]): { weekStart: ISODate; avgKg: number; count: number }[] {
@@ -30,11 +32,15 @@ function inWindow(entries: WeightEntry[], now: Date, days: number): WeightEntry[
     .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 }
 
-/** Trend in kg per week: kleinste-kwadratenlijn door de metingen van de afgelopen `weeks` weken. Null bij minder dan twee metingen op verschillende momenten. */
+/**
+ * Trend in kg per week: kleinste-kwadratenlijn door de metingen van de afgelopen `weeks` weken. Null bij minder dan twee
+ * metingen of als de eerste en laatste minder dan zes dagen uit elkaar liggen.
+ */
 export function ratePerWeek(entries: WeightEntry[], now: Date, weeks: number): number | null {
   const list = inWindow(entries, now, weeks * 7);
   if (list.length < 2) return null;
   const t0 = new Date(list[0].at).getTime();
+  if (new Date(list[list.length - 1].at).getTime() - t0 < MIN_TREND_DAYS * DAY_MS) return null;
   const xs = list.map((e) => (new Date(e.at).getTime() - t0) / (7 * DAY_MS));
   const ys = list.map((e) => e.weightKg);
   const n = list.length;

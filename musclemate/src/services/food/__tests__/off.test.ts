@@ -21,6 +21,13 @@ beforeEach(() => {
 });
 
 describe('parseOffProduct', () => {
+  it('slaat een product met een lege kcal-waarde over in plaats van er 0 kcal van te maken', () => {
+    const withKcal = (kcal: unknown) => parseOffProduct({ ...kwark, product: { ...kwark.product, nutriments: { 'energy-kcal_100g': kcal } } });
+    expect(withKcal('')).toBeNull();
+    expect(withKcal('  ')).toBeNull();
+    expect(withKcal('59,5')?.kcal100).toBe(59.5);
+  });
+
   it('maakt een Food van een product met kcal', () => {
     const food = parseOffProduct({
       product: {

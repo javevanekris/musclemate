@@ -1,4 +1,4 @@
-import { addDays, isoWeek, startOfWeek, toISODate, weekdayNl } from '@/domain/dates';
+import { addDays, isoWeek, startOfWeek, toISODate, weekdayLongNl, weekdayNl } from '@/domain/dates';
 import { averageMinutes } from '@/domain/sleep';
 import type { ISODate, SleepNight } from '@/domain/types';
 
@@ -105,4 +105,14 @@ export function dayBars(nights: SleepNight[], now: Date): DayBar[] {
 export function hoursText(minutes: number): string {
   const h = minutes / 60;
   return Number.isInteger(h) ? String(h) : h.toFixed(1).replace('.', ',');
+}
+
+/** "Naar bed, gisteren": de dag waarop je echt naar bed ging. Na middernacht naar bed is vannacht, niet gisteren. */
+export function bedLabel(bedAt: string, now: Date): string {
+  const bed = new Date(bedAt);
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const daysAgo = Math.round((midnight(now) - midnight(bed)) / 86400000);
+  if (daysAgo === 0) return 'Naar bed, vannacht';
+  if (daysAgo === 1) return 'Naar bed, gisteren';
+  return `Naar bed, ${weekdayLongNl(bed)}`;
 }
