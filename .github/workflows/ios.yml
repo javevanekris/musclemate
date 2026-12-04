@@ -62,6 +62,22 @@ jobs:
       - name: Poort, tests
         run: npx jest --ci --runInBand
 
+      # De ijking van de weegschaal komt uit het repository secret SCALE_REFERENCE
+      # (een ijkcode, zie src/domain/calibration.ts) en gaat via .env.local de
+      # bundel in. Zo staan de waarden van iemands rapport niet in de broncode.
+      # De stap staat na de tests, zodat die zonder ingebouwde ijking draaien.
+      - name: IJking meegeven
+        env:
+          SCALE_REFERENCE: ${{ secrets.SCALE_REFERENCE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SCALE_REFERENCE:-}" ]; then
+            echo "::warning::Geen secret SCALE_REFERENCE. De app rekent vet en spier met de algemene formule."
+            exit 0
+          fi
+          printf "EXPO_PUBLIC_SCALE_REFERENCE='%s'\n" "$SCALE_REFERENCE" > .env.local
+          echo "IJking meegegeven aan de build."
+
       - name: Native iOS-project genereren
         run: npx expo prebuild --platform ios --clean --no-install
 
@@ -162,6 +178,30 @@ jobs:
             echo "HealthKit-entitlement aanwezig."
           else
             echo "::warning::com.apple.developer.healthkit staat niet in de ondertekende app."
+          fi
+
+      # Zonder deze controle zou een build waarin de ijking niet is aangekomen
+      # er goed uitzien en toch te veel vet tonen. De code zelf wordt niet
+      # afgedrukt.
+      - name: IJking in de app controleren
+        env:
+          SCALE_REFERENCE: ${{ secrets.SCALE_REFERENCE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SCALE_REFERENCE:-}" ]; then
+            echo "Geen ijking meegegeven, niets te controleren."
+            exit 0
+          fi
+          BUNDLE="$APP_PATH/main.jsbundle"
+          if [ ! -f "$BUNDLE" ]; then
+            echo "::error::Geen main.jsbundle in de app."
+            exit 1
+          fi
+          if grep -a -q -F -- "$SCALE_REFERENCE" "$BUNDLE"; then
+            echo "De ijking zit in de app."
+          else
+            echo "::error::De ijking staat niet in de gebouwde app. Vet en spier zouden met de algemene formule berekend worden."
+            exit 1
           fi
 
       - name: IPA maken

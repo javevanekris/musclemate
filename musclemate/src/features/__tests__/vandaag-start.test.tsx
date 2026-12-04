@@ -1,8 +1,9 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import {
-  clearAllData, loadDemoData, memoryStorage, setStorage, useBody, useNutrition, useSettings, useSleep, useTraining,
+  clearAllData, loadDemoData, memoryStorage, setBuiltinReference, setStorage, useBody, useNutrition, useSettings, useSleep, useTraining,
 } from '@/data';
+import { parseReference } from '@/domain/calibration';
 import { health as realHealth, setHealth, type HealthAccess } from '@/services/health';
 import { setScale } from '@/services/scale';
 import type { ScaleService } from '@/services/scale';
@@ -23,6 +24,7 @@ beforeEach(() => {
 afterEach(() => {
   setScale(null);
   setHealth(null);
+  setBuiltinReference(null);
   jest.useRealTimers();
 });
 
@@ -261,6 +263,8 @@ describe('start', () => {
     await fireEvent.press(screen.getByText('Vrouw'));
     expect(settings().profile.sex).toBe('v');
     expect(screen.getByText(/alleen .*lichaamssamenstelling/i)).toBeTruthy();
+    // IJken hoort bij Instellingen, niet bij de eerste keer.
+    expect(screen.queryByLabelText('IJkcode')).toBeNull();
   });
 
   it('Weegschaal: een geboortejaar dat geen vier cijfers is wordt geweigerd', async () => {
@@ -323,6 +327,38 @@ describe('start vanuit Instellingen (al onboarded)', () => {
     await fireEvent.press(screen.getByText('Apple Health'));
     await fireEvent.press(screen.getByText('Terug'));
     expect(screen).toHavePathname('/instellingen');
+  });
+
+  // Een verzonnen rapport, zie domain/__tests__/calibration.test.ts.
+  const CODE = 'MM1;80;25,300,295,250,245,22,270,265.5,225,220.5;64;3.4;46.9;36.8;3.6,3.7,28,10.4,10.6;0.9,0.9,8.4,2.7,2.7';
+
+  it('Weegschaal: een geplakte ijkcode wordt bewaard en is weer te wissen', async () => {
+    await open('/start/weegschaal');
+    await fireEvent.changeText(screen.getByLabelText('IJkcode'), CODE);
+    await fireEvent.press(screen.getByText('IJken'));
+    expect(settings().scaleReference).toMatchObject({ weightKg: 80, ffmKg: 64, boneKg: 3.4 });
+    expect(screen.getByText('80,0 kg met 20,0% vet')).toBeTruthy();
+    expect(screen.queryByLabelText('IJkcode')).toBeNull();
+    await fireEvent.press(screen.getByText('IJking wissen'));
+    expect(settings().scaleReference).toBeNull();
+    expect(screen.getByLabelText('IJkcode')).toBeTruthy();
+  });
+
+  it('Weegschaal: een ingebouwde ijking staat er zonder invoerveld en is niet te wissen', async () => {
+    setBuiltinReference(parseReference(CODE));
+    await open('/start/weegschaal');
+    expect(screen.getByText('80,0 kg met 20,0% vet')).toBeTruthy();
+    expect(screen.getByText(/De ijking zit in de app/)).toBeTruthy();
+    expect(screen.queryByLabelText('IJkcode')).toBeNull();
+    expect(screen.queryByText('IJking wissen')).toBeNull();
+  });
+
+  it('Weegschaal: een ijkcode die niet klopt wordt geweigerd', async () => {
+    await open('/start/weegschaal');
+    await fireEvent.changeText(screen.getByLabelText('IJkcode'), 'MM1;80;25,300');
+    await fireEvent.press(screen.getByText('IJken'));
+    expect(settings().scaleReference).toBeNull();
+    expect(screen.getByText('Deze code klopt niet. Plak hem precies zoals je hem kreeg.')).toBeTruthy();
   });
 });
 

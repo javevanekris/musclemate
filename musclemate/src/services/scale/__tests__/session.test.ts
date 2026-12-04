@@ -1,5 +1,5 @@
 import type { ScaleFrame } from '../protocol';
-import { PLATEAU_FRAMES, sessionStep, startSession, wholeBodyImpedance, type SessionState } from '../session';
+import { PLATEAU_FRAMES, sessionStep, startSession, type SessionState } from '../session';
 
 const live = (weightKg: number, stable = false): ScaleFrame => ({ kind: 'live', weightKg, stable });
 
@@ -59,7 +59,7 @@ describe('sessionStep', () => {
     expect(run([live(12, true)]).state.stableKg).toBeNull();
   });
 
-  it('bij acht elektrodes wordt de impedantie van het hele lichaam uit de segmenten berekend', () => {
+  it('bij acht elektrodes wordt de impedantie van het hele lichaam uit de segmenten berekend, geschat op 50 kHz', () => {
     const { result } = run([
       live(72.1, true),
       {
@@ -71,7 +71,7 @@ describe('sessionStep', () => {
     ]);
     expect(result).toEqual({
       weightKg: 72.1,
-      impedanceOhm: 616.5,
+      impedanceOhm: 570,
       impedancesOhm: [28.3, 306, 315.4, 274.5, 280.5, 21.8, 265.4, 276.9, 239.3, 244.6],
     });
   });
@@ -79,17 +79,5 @@ describe('sessionStep', () => {
   it('zonder impedantie levert het eindresultaat alleen het gewicht', () => {
     const { result } = run([live(89.2, true), { kind: 'final', weightKg: 89.24, impedanceOhm: null }]);
     expect(result).toEqual({ weightKg: 89.24, impedanceOhm: null });
-  });
-});
-
-describe('wholeBodyImpedance', () => {
-  it('romp plus het gemiddelde van links en rechts voor armen en benen, op de eerste frequentie', () => {
-    expect(wholeBodyImpedance([28.3, 306, 315.4, 274.5, 280.5, 21.8, 265.4, 276.9, 239.3, 244.6])).toBe(616.5);
-  });
-
-  it('null bij te weinig waarden of een nul (geen contact)', () => {
-    expect(wholeBodyImpedance([])).toBeNull();
-    expect(wholeBodyImpedance([28.3, 0, 315.4, 274.5, 280.5])).toBeNull();
-    expect(wholeBodyImpedance(undefined)).toBeNull();
   });
 });

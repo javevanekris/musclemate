@@ -173,7 +173,7 @@ describe('bleScale.measure', () => {
     expect(outcome.value).toBeUndefined();
     notify(EVOLVE_RESULT, 'FFB3');
     await flush();
-    expect(outcome.value).toEqual({ weightKg: 72.1, impedanceOhm: 570, impedancesOhm: EVOLVE_SEGMENTS });
+    expect(outcome.value).toEqual({ weightKg: 72.1, impedanceOhm: 537.3, impedancesOhm: EVOLVE_SEGMENTS });
   });
 
   it('wie laat op de weegschaal stapt krijgt de volle wachttijd op het resultaat', async () => {
@@ -187,7 +187,7 @@ describe('bleScale.measure', () => {
     expect(outcome.value).toBeUndefined();
     notify(EVOLVE_RESULT, 'FFB3');
     await flush();
-    expect(outcome.value).toEqual({ weightKg: 72.1, impedanceOhm: 570, impedancesOhm: EVOLVE_SEGMENTS });
+    expect(outcome.value).toEqual({ weightKg: 72.1, impedanceOhm: 537.3, impedancesOhm: EVOLVE_SEGMENTS });
   });
 
   it('zonder meting binnen de tijd komt er een melding', async () => {

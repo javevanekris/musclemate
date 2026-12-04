@@ -18,10 +18,10 @@ describe('estimateComposition', () => {
   });
   it('schat de skeletspiermassa met Janssen 2000', () => {
     const man = estimateComposition({ ...base, impedanceOhm: 500 })!;
-    expect(man.muscleKg).toBeCloseTo((180 * 180) / 500 * 0.401 + 3.825 - 30 * 0.071 + 5.102, 5);
-    expect(man.muscleKg).toBeCloseTo(32.78, 2);
+    expect(man.skeletalKg).toBeCloseTo((180 * 180) / 500 * 0.401 + 3.825 - 30 * 0.071 + 5.102, 5);
+    expect(man.skeletalKg).toBeCloseTo(32.78, 2);
     const vrouw = estimateComposition({ weightKg: 65, impedanceOhm: 560, heightCm: 168, age: 40, sex: 'v' })!;
-    expect(vrouw.muscleKg).toBeCloseTo(22.47, 2);
+    expect(vrouw.skeletalKg).toBeCloseTo(22.47, 2);
   });
   it('gebruikt de vrouwenformule', () => {
     const c = estimateComposition({ weightKg: 65, impedanceOhm: 560, heightCm: 168, age: 30, sex: 'v' })!;

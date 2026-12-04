@@ -1,7 +1,7 @@
 import { seedExercises } from '@/data';
-import type { Profile, SleepNight, WeightEntry, Workout } from '@/domain/types';
+import type { Profile, ScaleReference, SleepNight, WeightEntry, Workout } from '@/domain/types';
 
-import { measurementEntry, parseWeight, weekDelta } from '../lichaam/body';
+import { bodyDetails, impedanceRows, measurementEntry, parseWeight, weekDelta } from '../lichaam/body';
 import { forecastText } from '../progressie/GewichtVerloop';
 import { change, strengthProgress, windowEntries } from '../progressie/progress';
 import { nightFromTimes, parseClock } from '../slaap/clock';
@@ -104,8 +104,91 @@ describe('gewicht', () => {
     expect(m.composed).toBe(true);
     expect(m.entry).toMatchObject({ weightKg: 82.4, source: 'weegschaal', impedanceOhm: 500 });
     expect(m.entry.fatPct).toBeGreaterThanOrEqual(3);
-    expect(m.entry.muscleKg).toBe(32.4);
+    // Janssen schat de skeletspier; alle spier samen ("Spiermassa") is zonder botmassa niet te geven.
+    expect(m.entry.skeletalKg).toBe(32.4);
+    expect(m.entry).not.toHaveProperty('muscleKg');
     expect(m.entry).not.toHaveProperty('impedancesOhm');
+  });
+
+  // Een verzonnen rapport, hetzelfde als in domain/__tests__/calibration.test.ts.
+  const reference: ScaleReference = {
+    weightKg: 80,
+    impedancesOhm: [25, 300, 295, 250, 245, 22, 270, 265.5, 225, 220.5],
+    ffmKg: 64,
+    boneKg: 3.4,
+    waterKg: 46.9,
+    skeletalKg: 36.8,
+    muscle: { armLeftKg: 3.6, armRightKg: 3.7, trunkKg: 28, legLeftKg: 10.4, legRightKg: 10.6 },
+    fat: { armLeftKg: 0.9, armRightKg: 0.9, trunkKg: 8.4, legLeftKg: 2.7, legRightKg: 2.7 },
+  };
+
+  it('measurementEntry rekent met een ijking alles uit het rapport door', () => {
+    const r = { weightKg: 80, impedanceOhm: 537.3, impedancesOhm: reference.impedancesOhm };
+    const m = measurementEntry(r, profile, NOW, reference);
+    expect(m.composed).toBe(true);
+    expect(m.entry).toMatchObject({
+      weightKg: 80,
+      fatPct: 20,
+      muscleKg: 60.6,
+      skeletalKg: 36.8,
+      boneKg: 3.4,
+      bmrKcal: 1752,
+      impedanceOhm: 537.3,
+      segments: reference.muscle,
+      fatSegments: reference.fat,
+    });
+    expect(m.entry.waterPct).toBeCloseTo(58.63, 1);
+  });
+
+  it('measurementEntry valt zonder tien weerstanden terug op de algemene formule, ook met een ijking', () => {
+    const m = measurementEntry({ weightKg: 82.4, impedanceOhm: 500 }, profile, NOW, reference);
+    expect(m.composed).toBe(true);
+    expect(m.entry.skeletalKg).toBe(32.4);
+    expect(m.entry).not.toHaveProperty('segments');
+  });
+
+  it('measurementEntry bewaart alleen het gewicht als de ijking een onmogelijke uitkomst geeft', () => {
+    const m = measurementEntry({ weightKg: 40, impedanceOhm: 537.3, impedancesOhm: reference.impedancesOhm }, profile, NOW, reference);
+    expect(m.composed).toBe(false);
+    expect(m.note).toMatch(/geen betrouwbare meting/i);
+    expect(m.entry).not.toHaveProperty('fatPct');
+    expect(m.entry.impedancesOhm).toEqual(reference.impedancesOhm);
+  });
+
+  it('bodyDetails leidt massa, eiwit, BMI en spierindex af van wat de meting heeft', () => {
+    const full = entry(0, 80, {
+      fatPct: 20, waterPct: 58.63, boneKg: 3.4, muscleKg: 60.6, segments: reference.muscle,
+    });
+    const d = bodyDetails(full, 180);
+    expect(d.fatKg).toBeCloseTo(16, 2);
+    expect(d.ffmKg).toBeCloseTo(64, 2);
+    expect(d.waterKg).toBeCloseTo(46.9, 2);
+    expect(d.proteinKg).toBeCloseTo(64 - 46.9 - 3.4, 2);
+    expect(d.bmi).toBeCloseTo(80 / 1.8 ** 2, 5);
+    expect(d.smi).toBeCloseTo((3.6 + 3.7 + 10.4 + 10.6) / 1.8 ** 2, 5);
+    // De vier delen van de balk tellen op tot het gewicht.
+    expect(d.fatKg! + d.waterKg! + d.proteinKg! + full.boneKg!).toBeCloseTo(80, 5);
+  });
+
+  it('bodyDetails laat weg wat niet af te leiden is', () => {
+    expect(bodyDetails(entry(0, 80), null)).toEqual({});
+    expect(bodyDetails(entry(0, 80), 180)).toEqual({ bmi: 80 / 1.8 ** 2 });
+    const fatOnly = bodyDetails(entry(0, 80, { fatPct: 20, waterPct: 58.6 }), null);
+    expect(fatOnly).toEqual({ fatKg: 16, ffmKg: 64, waterKg: expect.closeTo(46.88, 2) });
+    // Een onbruikbaar vetpercentage levert geen massa's op.
+    expect(bodyDetails(entry(0, 80, { fatPct: 1 }), null)).toEqual({});
+  });
+
+  it('impedanceRows zet de tien weerstanden per lichaamsdeel naast elkaar', () => {
+    expect(impedanceRows(reference.impedancesOhm)).toEqual([
+      { label: 'Arm links', lowOhm: 300, highOhm: 270 },
+      { label: 'Arm rechts', lowOhm: 295, highOhm: 265.5 },
+      { label: 'Romp', lowOhm: 25, highOhm: 22 },
+      { label: 'Been links', lowOhm: 250, highOhm: 225 },
+      { label: 'Been rechts', lowOhm: 245, highOhm: 220.5 },
+    ]);
+    expect(impedanceRows(reference.impedancesOhm.slice(0, 5))).toBeNull();
+    expect(impedanceRows(undefined)).toBeNull();
   });
 
   it('measurementEntry bewaart de tien segmentwaarden van de weegschaal, ook zonder profiel', () => {

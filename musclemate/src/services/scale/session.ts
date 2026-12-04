@@ -1,3 +1,5 @@
+import { wholeBodyImpedance } from '@/domain/impedance';
+
 import type { ScaleFrame } from './protocol';
 
 /** Onder dit gewicht staat er geen volwassene op de weegschaal (een tas, een kind, een kat). */
@@ -60,19 +62,4 @@ export function sessionStep(state: SessionState, frame: ScaleFrame): SessionStep
   }
 
   return skip;
-}
-
-/**
- * Impedantie van het hele lichaam uit de tien segmentwaarden van een weegschaal met acht elektrodes (volgorde volgens
- * fitdays-lefu-scale en sacoma-lib: romp, linkerarm, rechterarm, linkerbeen, rechterbeen op de eerste frequentie,
- * daarna dezelfde vijf op de tweede). Een meting van hand naar voet loopt door arm, romp en been; het gemiddelde van
- * links en rechts is romp + (armen + benen) / 2. Dat de segmenten zo optellen volgt uit Organ LW et al., "Segmental
- * bioelectrical impedance analysis", J Appl Physiol 1994;77:98-112. Niet tegen een echte meting van deze
- * weegschalen gecontroleerd: vergelijk het vetpercentage met dat in Fitdays.
- */
-export function wholeBodyImpedance(segments: number[] | undefined): number | null {
-  if (!segments || segments.length < 5) return null;
-  const [trunk, armL, armR, legL, legR] = segments;
-  if (![trunk, armL, armR, legL, legR].every((v) => Number.isFinite(v) && v > 0)) return null;
-  return Math.round((trunk + (armL + armR + legL + legR) / 2) * 10) / 10;
 }

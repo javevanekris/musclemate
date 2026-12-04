@@ -10,10 +10,12 @@ export type FieldProps = {
   onChange: (text: string) => void;
   placeholder?: string;
   keyboard?: KeyboardTypeOptions;
+  /** Een code om te plakken: het toetsenbord verbetert niets en maakt geen hoofdletters. */
+  code?: boolean;
 };
 
 /** Invoerveld met een label erboven; het label is ook de toegankelijkheidsnaam. */
-export function Field({ label, value, onChange, placeholder, keyboard = 'decimal-pad' }: FieldProps) {
+export function Field({ label, value, onChange, placeholder, keyboard = 'decimal-pad', code = false }: FieldProps) {
   return (
     <View style={styles.field}>
       <Txt muted size={14}>
@@ -23,6 +25,7 @@ export function Field({ label, value, onChange, placeholder, keyboard = 'decimal
         value={value}
         onChangeText={onChange}
         keyboardType={keyboard}
+        {...(code ? { autoCorrect: false, autoCapitalize: 'none' as const, spellCheck: false } : null)}
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
         accessibilityLabel={label}

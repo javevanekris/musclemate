@@ -7,3 +7,4 @@ export {
 } from './stores';
 export type { BodyState, NutritionState, SettingsState, SleepState, TrainingState } from './stores';
 export { clearAllData, loadDemoData } from './demo';
+export { activeReference, builtinReference, setBuiltinReference } from './builtinReference';

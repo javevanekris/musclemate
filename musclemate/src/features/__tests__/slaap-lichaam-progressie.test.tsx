@@ -1,8 +1,9 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import {
-  clearAllData, loadDemoData, memoryStorage, setStorage, useBody, useSettings, useSleep,
+  clearAllData, loadDemoData, memoryStorage, setBuiltinReference, setStorage, useBody, useSettings, useSleep,
 } from '@/data';
+import { parseReference } from '@/domain/calibration';
 import { scale as realScale, setScale } from '@/services/scale';
 import type { ScaleService } from '@/services/scale';
 
@@ -21,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setScale(null);
+  setBuiltinReference(null);
   jest.useRealTimers();
 });
 
@@ -168,10 +170,59 @@ describe('met demodata', () => {
     expect(screen.getByText('82,4 kg')).toBeTruthy();
     expect(screen.getByText('18,6%')).toBeTruthy();
     expect(screen.getByText('63,8 kg')).toBeTruthy();
+    expect(screen.getByText('38,6 kg')).toBeTruthy();
+    expect(screen.getByText('Skeletspier')).toBeTruthy();
     expect(screen.getByText('58,9%')).toBeTruthy();
     expect(screen.getByText('1.840')).toBeTruthy();
-    expect(screen.getByText('3,4 kg')).toBeTruthy();
-    expect(screen.getByLabelText(/Spiermassa per lichaamsdeel/)).toBeTruthy();
+    expect(screen.getByLabelText(/Spiermassa en vet per lichaamsdeel. Arm links 3,6 kg spier en 0,8 kg vet/)).toBeTruthy();
+  });
+
+  it('Samenstelling verdeelt het gewicht over water, eiwit, bot en vet', async () => {
+    await open('/gewicht/lichaam');
+    for (const text of ['Water', '48,5 kg', 'Eiwit', '15,1 kg', 'Bot', '3,4 kg', '15,3 kg']) expect(screen.getByText(text)).toBeTruthy();
+    // "Vet" staat er twee keer: het percentage bovenaan en de massa in de verdeling.
+    expect(screen.getAllByText('Vet')).toHaveLength(2);
+    expect(screen.queryByText('Botmassa')).toBeNull();
+  });
+
+  it('Samenstelling toont vetvrije massa, BMI en spierindex; die laatste twee alleen met een lengte', async () => {
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('67,1 kg')).toBeTruthy();
+    expect(screen.getByText('24,6')).toBeTruthy();
+    expect(screen.getByText('8,3 kg/m²')).toBeTruthy();
+    await act(() => useSettings.getState().update({ profile: { heightCm: null, birthYear: null, sex: null } }));
+    expect(screen.getByText('Vetvrije massa')).toBeTruthy();
+    expect(screen.queryByText('BMI')).toBeNull();
+    expect(screen.queryByText('Spierindex')).toBeNull();
+  });
+
+  it('Samenstelling laat de weerstand per lichaamsdeel pas zien na een tik', async () => {
+    await open('/gewicht/lichaam');
+    expect(screen.queryByText('300,0 Ω')).toBeNull();
+    await fireEvent.press(screen.getByText('Weerstand per lichaamsdeel'));
+    expect(screen.getByText('20 kHz')).toBeTruthy();
+    expect(screen.getByText('100 kHz')).toBeTruthy();
+    expect(screen.getByText('300,0 Ω')).toBeTruthy();
+    expect(screen.getByText('220,5 Ω')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Weerstand per lichaamsdeel'));
+    expect(screen.queryByText('300,0 Ω')).toBeNull();
+  });
+
+  it('Samenstelling zonder ijking toont skeletspier en geen verdeling of lichaamsdelen', async () => {
+    useBody.setState({
+      weights: [{
+        id: 'w', at: new Date(2026, 11, 3, 7, 5).toISOString(), weightKg: 82.4, source: 'weegschaal',
+        fatPct: 22.4, skeletalKg: 32.4, waterPct: 56.1, bmrKcal: 1751, impedanceOhm: 500,
+      }],
+    });
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('22,4%')).toBeTruthy();
+    expect(screen.getByText('32,4 kg')).toBeTruthy();
+    expect(screen.getByText('Skeletspier')).toBeTruthy();
+    expect(screen.queryByText('Spiermassa')).toBeNull();
+    expect(screen.queryByText('Eiwit')).toBeNull();
+    expect(screen.queryByLabelText(/per lichaamsdeel/)).toBeNull();
+    expect(screen.queryByText('Weerstand per lichaamsdeel')).toBeNull();
   });
 
   it('Samenstelling toont alleen wat de laatste meting heeft', async () => {
@@ -183,7 +234,9 @@ describe('met demodata', () => {
     expect(screen.queryByText('Vet')).toBeNull();
     expect(screen.queryByText('Spiermassa')).toBeNull();
     expect(screen.queryByText('Lichaamswater')).toBeNull();
-    expect(screen.queryByLabelText(/Spiermassa per lichaamsdeel/)).toBeNull();
+    expect(screen.queryByText('Water')).toBeNull();
+    expect(screen.queryByLabelText(/per lichaamsdeel/)).toBeNull();
+    expect(screen.queryByText('Weerstand per lichaamsdeel')).toBeNull();
     expect(screen.getByText(/alleen een gewicht/i)).toBeTruthy();
   });
 
@@ -251,7 +304,7 @@ describe('Wegen', () => {
   const found = { id: 's1', name: 'Weegschaal' };
 
   const noop = () => undefined;
-  const fakeScale = (result: { weightKg: number; impedanceOhm: number | null }, frames: boolean = true): ScaleService => ({
+  const fakeScale = (result: { weightKg: number; impedanceOhm: number | null; impedancesOhm?: number[] }, frames: boolean = true): ScaleService => ({
     scan: (onDevice) => {
       onDevice(found);
       return () => undefined;
@@ -363,6 +416,39 @@ describe('Wegen', () => {
     expect(entry.bmrKcal).toBeGreaterThan(0);
     expect(screen.getByText('Bekijk meting')).toBeTruthy();
     noNaN();
+  });
+
+  // Een verzonnen rapport, zie domain/__tests__/calibration.test.ts.
+  const TEN = [25, 300, 295, 250, 245, 22, 270, 265.5, 225, 220.5];
+  const code = (ffmKg: number) => `MM1;80;${TEN.join(',')};${ffmKg};3.4;44;36.8;3.6,3.7,28,10.4,10.6;0.9,0.9,8.4,2.7,2.7`;
+
+  it('met de ingebouwde ijking krijgt een weging alles van het rapport, zonder dat er iets is ingesteld', async () => {
+    setBuiltinReference(parseReference(code(64)));
+    useSettings.getState().update({ profile: { heightCm: 180, birthYear: 1990, sex: 'm' } });
+    setScale(fakeScale({ weightKg: 80, impedanceOhm: 537.3, impedancesOhm: TEN }));
+    await open('/gewicht/wegen');
+    await act(async () => undefined);
+    const [entry] = useBody.getState().weights;
+    expect(entry).toMatchObject({
+      weightKg: 80,
+      fatPct: 20,
+      muscleKg: 60.6,
+      skeletalKg: 36.8,
+      boneKg: 3.4,
+      segments: { armLeftKg: 3.6, armRightKg: 3.7, trunkKg: 28, legLeftKg: 10.4, legRightKg: 10.6 },
+      fatSegments: { armLeftKg: 0.9, armRightKg: 0.9, trunkKg: 8.4, legLeftKg: 2.7, legRightKg: 2.7 },
+    });
+    expect(useSettings.getState().settings.scaleReference).toBeNull();
+    noNaN();
+  });
+
+  it('een eigen ijkcode uit Instellingen gaat voor op de ingebouwde', async () => {
+    setBuiltinReference(parseReference(code(64)));
+    useSettings.getState().update({ profile: { heightCm: 180, birthYear: 1990, sex: 'm' }, scaleReference: parseReference(code(60)) });
+    setScale(fakeScale({ weightKg: 80, impedanceOhm: 537.3, impedancesOhm: TEN }));
+    await open('/gewicht/wegen');
+    await act(async () => undefined);
+    expect(useBody.getState().weights[0].fatPct).toBe(25);
   });
 
   it('zonder profiel wordt alleen het gewicht opgeslagen', async () => {

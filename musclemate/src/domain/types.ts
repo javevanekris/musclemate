@@ -13,14 +13,16 @@ export interface Food { id: ID; name: string; brand?: string; kcal100: number; p
 export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
 export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: number; legLeftKg: number; legRightKg: number }
-export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; impedancesOhm?: number[]; segments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
+export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; skeletalKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; impedancesOhm?: number[]; segments?: Segments; fatSegments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
 export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODateTime; minutes: number; source: 'health' | 'handmatig' } // date = dag van opstaan
 export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
+/** Een rapport van de app van de fabrikant als ankerpunt voor de berekening, zie domain/calibration.ts. */
+export interface ScaleReference { weightKg: number; impedancesOhm: number[]; ffmKg: number; boneKg: number; waterKg: number; skeletalKg: number; muscle: Segments; fat: Segments }
 export interface Profile { heightCm: number | null; birthYear: number | null; sex: 'm' | 'v' | null }
 export interface Settings {
   onboarded: boolean; goalType: GoalType;
   goalKcal: number; goalProteinG: number; goalCarbsG: number; goalFatG: number;
   goalWeightKg: number | null; goalSleepMin: number; bedtimeGoal: string; workoutsPerWeek: number;
   barKg: number; platesKg: number[]; restSec: number;
-  healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile;
+  healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile; scaleReference: ScaleReference | null;
 }

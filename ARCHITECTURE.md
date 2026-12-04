@@ -44,7 +44,8 @@ export interface Food { id: ID; name: string; brand?: string; kcal100: number; p
 export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
 export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: number; legLeftKg: number; legRightKg: number }
-export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; segments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
+export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; skeletalKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; impedancesOhm?: number[]; segments?: Segments; fatSegments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' } // muscleKg = alle spier, skeletalKg = skeletspier, segments = spier per deel
+export interface ScaleReference { weightKg: number; impedancesOhm: number[]; ffmKg: number; boneKg: number; waterKg: number; skeletalKg: number; muscle: Segments; fat: Segments } // rapport van de fabrikant als ijkpunt
 export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODateTime; minutes: number; source: 'health' | 'handmatig' } // date = dag van opstaan
 export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
 export interface Profile { heightCm: number | null; birthYear: number | null; sex: 'm' | 'v' | null }
@@ -53,7 +54,7 @@ export interface Settings {
   goalKcal: number; goalProteinG: number; goalCarbsG: number; goalFatG: number;
   goalWeightKg: number | null; goalSleepMin: number; bedtimeGoal: string; workoutsPerWeek: number;
   barKg: number; platesKg: number[]; restSec: number;
-  healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile;
+  healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile; scaleReference: ScaleReference | null;
 }
 ```
 
@@ -68,7 +69,9 @@ export interface Settings {
 | `nutrition.ts` | `macrosFor(food, grams): Macros`, `sumMacros(list): Macros`, `dishTotals(dish): Macros` |
 | `sleep.ts` | `sleepMinutes(bedAt, wakeAt)`, `averageMinutes(nights)` |
 | `weight.ts` | `weeklyAverages(entries)`, `ratePerWeek(entries, now, weeks): number \| null`, `forecast(currentKg, goalKg, rateKgPerWeek, from): Date \| null`, `deltaKg(entries, now, days): number \| null` |
-| `bodycomp.ts` | `estimateComposition({ weightKg, impedanceOhm, heightCm, age, sex }): { fatPct; ffmKg; waterPct; bmrKcal } \| null`, `validFat(fatPct)` (3 tot 60 telt als meting, ook voor een met de hand ingevoerd vetpercentage) |
+| `bodycomp.ts` | `estimateComposition({ weightKg, impedanceOhm, heightCm, age, sex }): { fatPct; ffmKg; skeletalKg; waterPct; bmrKcal } \| null` (algemene formules: Sun 2003 en Janssen 2000), `sunFfmKg(weightKg, ohm, heightCm, sex)`, `katchMcArdleKcal(ffmKg)`, `validFat(fatPct)` (3 tot 60 telt als meting, ook voor een met de hand ingevoerd vetpercentage) |
+| `impedance.ts` | `segmentsAt50(impedances): number[] \| null` (tien waarden van 20 en 100 kHz naar vijf bij 50 kHz), `handToFoot(five)`, `wholeBodyImpedance(segments): number \| null` |
+| `calibration.ts` | `calibratedComposition({ weightKg, impedancesOhm, heightCm, sex }, reference): CalibratedComposition \| null` (vetvrije massa is Sun plus het verschil met het rapport; bot, water en skeletspier houden hun aandeel; spier en vet per lichaamsdeel schalen mee), `parseReference(code): ScaleReference \| null` voor een ijkcode `MM1;...` |
 
 ## Data (`src/data/`)
 
@@ -76,6 +79,7 @@ export interface Settings {
 - Stores (zustand met persist): `useSettings` (`settings`, `update(patch)`), `useTraining` (`exercises`, `routines`, `workouts`, `active`, `startWorkout(routineId): Workout` (geeft een lopende training terug in plaats van hem te vervangen), `logSet(set)`, `finishWorkout(note?)`, `cancelWorkout()`, `saveRoutine(r)`, `deleteRoutine(id)`, `addExercise(e)`), `useNutrition` (`entries`, `foods`, `dishes`, `addEntry(e)`, `removeEntry(id)`, `saveFood(f)`, `saveDish(d)`), `useBody` (`weights`, `addWeight(e)`, `removeWeight(id)`), `useSleep` (`nights`, `upsertNight(n)`).
 - Alle stores bewaren met `version: 1` en een `migrate` die versie 0 (de eerste opzet zonder versienummer, dezelfde vorm) ongemoeid laat; zonder migratie gooit zustand bewaarde gegevens weg bij een andere versie. `useSettings` heeft een `merge` die `defaultSettings` onder de bewaarde `settings` legt, zodat een later toegevoegde instelling zijn standaardwaarde krijgt. Bewaarde tekst die geen JSON is komt via `onStorageError` bij dezelfde melding terecht als een leesfout.
 - `seed.ts`: `defaultSettings`, `seedExercises`, `seedRoutines`.
+- `builtinReference.ts`: de ijking die bij het bouwen in de app is gezet (`EXPO_PUBLIC_SCALE_REFERENCE`, zie Bouwen naar een IPA). `builtinReference()`, `activeReference(settings)` (een eigen code uit Instellingen gaat voor op de ingebouwde) en `setBuiltinReference(reference)` voor tests.
 - `demo.ts`: `loadDemoData(now: Date)` vult alle stores met de voorbeelddata uit de ontwerpen en zet `onboarded` aan, zodat de app niet terugspringt naar de startschermen. De wekelijkse voorbeeldgewichten hebben een `fatPct`, zodat Progressie een verandering in vetpercentage toont. `clearAllData()` zet de app terug naar de staat van een verse installatie: standaardinstellingen (dus `onboarded` uit en de startschermen weer eerst), de standaardoefeningen en standaardschema's, en lege lijsten voor trainingen, maaltijden, gerechten, gewichten en nachten.
 - `Gate` (`features/start/Gate.tsx`) is de poort in de hoofdlayout: wacht op het laden van de opslag, stuurt een nieuwe gebruiker naar de startschermen en toont een melding als opslaan mislukt.
 
@@ -140,7 +144,7 @@ Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Tra
 | Statische webversie | `npx expo export --platform web` (`web.output` is `single`, zodat `dist/` als losse app met `index.html` werkt; `dist/` staat in `.gitignore`) |
 | Claude-artifact | `npm run build:artifact` schrijft één zelfstandig `artifact/index.html` (export in `dist-artifact/`; beide in `.gitignore`) |
 | Artifact proberen | `node musclemate/scripts/serve-artifact.mjs` vanuit de repo, of `musclemate-artifact` in `.claude/launch.json`: `/` toont het in een frame met sandbox en strenge CSP, `/hostile` via srcdoc zonder eigen origin |
-| Bouwen naar een IPA | de workflow `.github/workflows/ios.yml`, zie [SIDELOAD.md](SIDELOAD.md) |
+| Bouwen naar een IPA | de workflow `.github/workflows/ios.yml`, zie [SIDELOAD.md](SIDELOAD.md). Het repository secret `SCALE_REFERENCE` (een ijkcode) gaat na de tests via `.env.local` de bundel in; de workflow controleert daarna of de code in `main.jsbundle` staat en drukt hem niet af. Zonder secret bouwt de app zonder ingebouwde ijking |
 
 ### Artifact-editie
 

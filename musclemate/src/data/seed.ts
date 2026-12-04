@@ -17,6 +17,7 @@ export const defaultSettings: Settings = {
   healthEnabled: false,
   scale: null,
   profile: { heightCm: null, birthYear: null, sex: null },
+  scaleReference: null,
 };
 
 const ex = (id: string, name: string, muscle: Muscle, equipment: Equipment, incrementKg: number): Exercise => ({

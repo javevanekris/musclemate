@@ -1,17 +1,28 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useBody } from '@/data';
+import { useBody, useSettings } from '@/data';
 import { validFat } from '@/domain/bodycomp';
 import { decimal, nl } from '@/domain/format';
-import { colors, space } from '@/theme/tokens';
+import { colors, plateColor, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Header, Row, Screen, Txt } from '@/ui';
 
 import { BodyFigure } from './BodyFigure';
-import { latestEntry, measuredText } from './body';
+import { CompositionBar, type MassPart } from './CompositionBar';
+import { bodyDetails, impedanceRows, latestEntry, measuredText } from './body';
 
-/** B-Lichaam: alleen de waarden die de laatste meting echt heeft, met het lichaamsdeel-figuur als er segmenten zijn. */
+const kg = (value: number) => `${decimal(value, 1)} kg`;
+const ohm = (value: number) => `${decimal(value, 1)} Ω`;
+
+/**
+ * B-Lichaam: alleen de waarden die de laatste meting echt heeft. Bovenaan de kerncijfers, daaronder het gewicht
+ * verdeeld over water, eiwit, bot en vet, dan het lichaamsdeel-figuur en de afgeleide waarden. De ruwe weerstanden van
+ * de weegschaal staan achter een tik.
+ */
 export function Samenstelling() {
   const weights = useBody((s) => s.weights);
+  const heightCm = useSettings((s) => s.settings.profile.heightCm);
+  const [showOhm, setShowOhm] = useState(false);
   const latest = latestEntry(weights);
 
   const header = (
@@ -40,12 +51,35 @@ export function Samenstelling() {
     );
   }
 
-  const cells: { value: string; label: string }[] = [{ value: `${decimal(latest.weightKg, 1)} kg`, label: 'Gewicht' }];
+  const details = bodyDetails(latest, heightCm);
+
+  const cells: { value: string; label: string }[] = [{ value: kg(latest.weightKg), label: 'Gewicht' }];
   if (validFat(latest.fatPct)) cells.push({ value: `${nl(latest.fatPct, 1)}%`, label: 'Vet' });
-  if (latest.muscleKg !== undefined) cells.push({ value: `${decimal(latest.muscleKg, 1)} kg`, label: 'Spiermassa' });
+  if (latest.muscleKg !== undefined) cells.push({ value: kg(latest.muscleKg), label: 'Spiermassa' });
+  if (latest.skeletalKg !== undefined) cells.push({ value: kg(latest.skeletalKg), label: 'Skeletspier' });
   if (latest.waterPct !== undefined) cells.push({ value: `${nl(latest.waterPct, 1)}%`, label: 'Lichaamswater' });
   if (latest.bmrKcal !== undefined) cells.push({ value: nl(latest.bmrKcal), label: 'kcal rustverbruik' });
   const hasComposition = cells.length > 1 || latest.boneKg !== undefined || !!latest.segments;
+
+  // De vier delen samen zijn het hele gewicht; ontbreekt er één, dan is er geen eerlijke balk te maken.
+  const { fatKg, waterKg, proteinKg } = details;
+  const parts: MassPart[] | null =
+    fatKg !== undefined && waterKg !== undefined && proteinKg !== undefined && latest.boneKg !== undefined
+      ? [
+          { label: 'Water', kg: waterKg, color: plateColor(20) },
+          { label: 'Eiwit', kg: proteinKg, color: plateColor(25) },
+          { label: 'Bot', kg: latest.boneKg, color: plateColor(5) },
+          { label: 'Vet', kg: fatKg, color: plateColor(15) },
+        ]
+      : null;
+
+  const rows: { label: string; value: string }[] = [];
+  if (details.ffmKg !== undefined) rows.push({ label: 'Vetvrije massa', value: kg(details.ffmKg) });
+  if (latest.boneKg !== undefined && !parts) rows.push({ label: 'Botmassa', value: kg(latest.boneKg) });
+  if (details.bmi !== undefined) rows.push({ label: 'BMI', value: nl(details.bmi, 1) });
+  if (details.smi !== undefined) rows.push({ label: 'Spierindex', value: `${nl(details.smi, 1)} kg/m²` });
+
+  const impedances = impedanceRows(latest.impedancesOhm);
 
   return (
     <Screen scroll>
@@ -64,9 +98,15 @@ export function Samenstelling() {
         ))}
       </View>
 
+      {parts ? (
+        <View style={styles.block}>
+          <CompositionBar parts={parts} />
+        </View>
+      ) : null}
+
       {latest.segments ? (
-        <View style={styles.figure}>
-          <BodyFigure segments={latest.segments} />
+        <View style={styles.block}>
+          <BodyFigure segments={latest.segments} fat={latest.fatSegments} />
         </View>
       ) : null}
 
@@ -75,7 +115,37 @@ export function Samenstelling() {
           ? 'Schattingen op basis van bio-impedantie. Het verloop over weken zegt meer dan één meting.'
           : 'Deze meting heeft alleen een gewicht. Weeg je met de weegschaal en vul je lengte, geboortejaar en geslacht in bij Instellingen om ook vet en water te zien.'}
       </Txt>
-      {latest.boneKg !== undefined ? <Row label="Botmassa" value={`${decimal(latest.boneKg, 1)} kg`} muted /> : null}
+      {rows.map((r) => (
+        <Row key={r.label} label={r.label} value={r.value} muted />
+      ))}
+
+      {impedances ? (
+        <>
+          <Row label="Weerstand per lichaamsdeel" value={showOhm ? 'Verberg' : 'Toon'} onPress={() => setShowOhm((open) => !open)} />
+          {showOhm ? (
+            <View style={styles.table}>
+              <View style={styles.tableRow}>
+                <View style={styles.tableLabel} />
+                <Txt muted size={14} style={styles.tableValue}>
+                  20 kHz
+                </Txt>
+                <Txt muted size={14} style={styles.tableValue}>
+                  100 kHz
+                </Txt>
+              </View>
+              {impedances.map((r) => (
+                <View key={r.label} style={styles.tableRow}>
+                  <Txt muted style={styles.tableLabel}>
+                    {r.label}
+                  </Txt>
+                  <Txt style={styles.tableValue}>{ohm(r.lowOhm)}</Txt>
+                  <Txt style={styles.tableValue}>{ohm(r.highOhm)}</Txt>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </>
+      ) : null}
 
       <View style={styles.spacer} />
       <Button title="Bekijk het verloop" variant="secondary" href="/progressie/gewicht" />
@@ -88,7 +158,11 @@ const styles = StyleSheet.create({
   title: { paddingTop: 6 },
   grid: { paddingTop: 14, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: space.md },
   cell: { width: '30%', flexGrow: 1, minWidth: 96 },
-  figure: { marginTop: 14, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
+  block: { marginTop: 14, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14 },
   note: { paddingTop: 10, paddingBottom: space.md, lineHeight: 20 },
+  table: { paddingBottom: space.sm, rowGap: 10 },
+  tableRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: space.md },
+  tableLabel: { flex: 1 },
+  tableValue: { width: 84, textAlign: 'right', fontVariant: ['tabular-nums'] },
   spacer: { flex: 1, minHeight: space.lg },
 });

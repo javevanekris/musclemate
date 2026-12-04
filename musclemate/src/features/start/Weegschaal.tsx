@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useSettings } from '@/data';
+import { builtinReference, useSettings } from '@/data';
+import { parseReference } from '@/domain/calibration';
+import { decimal, nl } from '@/domain/format';
+import type { ScaleReference } from '@/domain/types';
 import { scale, type ScaleDevice } from '@/services/scale';
 import { colors, radius, space } from '@/theme/tokens';
-import { Button, Cond, Tap, Toggle, Txt, useContentWidth } from '@/ui';
+import { Button, Cond, Field, Row, Tap, Toggle, Txt, useContentWidth } from '@/ui';
 
 import { NumberRow } from '../instellingen/NumberRow';
 import { parseWhole } from '../instellingen/numbers';
@@ -154,7 +157,83 @@ export function Weegschaal() {
           Alleen gebruikt voor de formule van de lichaamssamenstelling.
         </Txt>
       </View>
+
+      {firstRun ? null : (
+        <Calibration own={settings.scaleReference} builtin={builtinReference()} onChange={(scaleReference) => update({ scaleReference })} />
+      )}
     </StartFrame>
+  );
+}
+
+/**
+ * IJken op een rapport van de app van de fabrikant, zie domain/calibration.ts. Zit de ijking in de app (bij het bouwen
+ * meegegeven), dan staat hier alleen waarop geijkt is. Anders is er een veld om een ijkcode te plakken; die eigen code
+ * gaat voor op de ingebouwde en is weer te wissen.
+ */
+function Calibration({
+  own,
+  builtin,
+  onChange,
+}: {
+  own: ScaleReference | null;
+  builtin: ScaleReference | null;
+  onChange: (reference: ScaleReference | null) => void;
+}) {
+  const [code, setCode] = useState('');
+  const [rejected, setRejected] = useState(false);
+  const reference = own ?? builtin;
+
+  const calibrate = () => {
+    const parsed = parseReference(code);
+    setRejected(parsed === null);
+    if (!parsed) return;
+    setCode('');
+    onChange(parsed);
+  };
+
+  return (
+    <View style={styles.calibration}>
+      <Txt muted size={15} weight={500} accessibilityRole="header" style={styles.profileTitle}>
+        IJken op je rapport uit Fitdays
+      </Txt>
+      {reference ? (
+        <>
+          <Row
+            muted
+            label="Geijkt op"
+            value={`${decimal(reference.weightKg, 1)} kg met ${nl((1 - reference.ffmKg / reference.weightKg) * 100, 1)}% vet`}
+          />
+          {own ? <Button title="IJking wissen" variant="text" onPress={() => onChange(null)} /> : null}
+        </>
+      ) : (
+        <View style={styles.code}>
+          <Field
+            code
+            label="IJkcode"
+            value={code}
+            onChange={(text) => {
+              setCode(text);
+              setRejected(false);
+            }}
+            placeholder="MM1;..."
+            keyboard="default"
+          />
+          {rejected ? (
+            <Txt size={14} accessibilityRole="alert" style={styles.error}>
+              Deze code klopt niet. Plak hem precies zoals je hem kreeg.
+            </Txt>
+          ) : null}
+          <Button title="IJken" variant="secondary" onPress={calibrate} />
+        </View>
+      )}
+      <Txt muted size={14} style={styles.note}>
+        {own
+          ? 'Nieuwe wegingen worden vanaf dit rapport berekend. Zonder ijking gebruikt de app een algemene formule.'
+          : builtin
+            ? 'De ijking zit in de app. Nieuwe wegingen worden vanaf dit rapport berekend, zonder Fitdays.'
+            : 'Met een ijkcode rekent de app nieuwe wegingen vanaf jouw rapport uit Fitdays. Zonder code gebruikt hij een algemene formule.'}
+      </Txt>
+    </View>
   );
 }
 
@@ -230,5 +309,8 @@ const styles = StyleSheet.create({
   sexLabel: { flexShrink: 1 },
   toggles: { flexDirection: 'row', columnGap: space.sm },
   note: { paddingTop: space.sm, lineHeight: 20 },
+  calibration: { paddingTop: space.xl },
+  code: { rowGap: space.sm },
+  error: { color: colors.yellow },
   center: { flexDirection: 'row', justifyContent: 'center' },
 });

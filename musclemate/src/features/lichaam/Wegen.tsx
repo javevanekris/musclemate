@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { newId, useBody, useSettings } from '@/data';
+import { activeReference, newId, useBody, useSettings } from '@/data';
 import { decimal } from '@/domain/format';
 import { artifactText, isArtifact } from '@/platform/target';
 import { scale, type ScaleDevice } from '@/services/scale';
@@ -114,8 +114,9 @@ function ScaleWegen() {
       .then((result) => {
         if (!alive || saved.current || !Number.isFinite(result.weightKg)) return;
         saved.current = true;
-        // Het profiel wordt pas gelezen op het moment dat de meting klaar is.
-        const m = measurementEntry(result, useSettings.getState().settings.profile, new Date());
+        // Profiel en ijking worden pas gelezen op het moment dat de meting klaar is.
+        const settings = useSettings.getState().settings;
+        const m = measurementEntry(result, settings.profile, new Date(), activeReference(settings));
         const entry = { ...m.entry, id: newId() };
         addWeight(entry);
         shareWeight(entry);

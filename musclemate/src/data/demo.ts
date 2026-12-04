@@ -55,8 +55,11 @@ function demoWeights(now: Date): WeightEntry[] {
       id: `demo-w-${toISODate(d)}`, at: at(d, 7, 10).toISOString(), weightKg: kg, source: 'weegschaal',
       ...(last
         ? {
-            fatPct: 18.6, muscleKg: 63.8, waterPct: 58.9, boneKg: 3.4, bmrKcal: 1840,
+            fatPct: 18.6, muscleKg: 63.8, skeletalKg: 38.6, waterPct: 58.9, boneKg: 3.4, bmrKcal: 1840,
             segments: { armLeftKg: 3.6, armRightKg: 3.7, trunkKg: 28.9, legLeftKg: 10.2, legRightKg: 10.3 },
+            fatSegments: { armLeftKg: 0.8, armRightKg: 0.8, trunkKg: 8, legLeftKg: 2.5, legRightKg: 2.5 },
+            // Verzonnen weerstanden: romp, linkerarm, rechterarm, linkerbeen, rechterbeen op 20 en op 100 kHz.
+            impedancesOhm: [25, 300, 295, 250, 245, 22, 270, 265.5, 225, 220.5],
           }
         : {}),
     });
@@ -129,7 +132,9 @@ function demoSleep(now: Date): SleepNight[] {
 
 /** Vult alle stores met de voorbeelddata uit de ontwerpen, relatief aan `now`. */
 export function loadDemoData(now: Date): void {
-  useSettings.setState({ settings: { ...defaultSettings, onboarded: true, goalWeightKg: 80 } });
+  useSettings.setState({
+    settings: { ...defaultSettings, onboarded: true, goalWeightKg: 80, profile: { heightCm: 183, birthYear: 1996, sex: 'm' } },
+  });
   useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: demoWorkouts(now), active: null });
   useNutrition.setState({ entries: demoMeals(now), foods: [], dishes: [] });
   useBody.setState({ weights: demoWeights(now) });
