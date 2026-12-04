@@ -75,6 +75,8 @@ jobs:
             echo "::warning::Geen secret SCALE_REFERENCE. De app rekent vet en spier met de algemene formule."
             exit 0
           fi
+          # Een code die de app niet kan lezen stopt de build hier al.
+          SCALE_REFERENCE_CHECK="$SCALE_REFERENCE" npx jest --ci src/domain/__tests__/reference-env.test.ts
           printf "EXPO_PUBLIC_SCALE_REFERENCE='%s'\n" "$SCALE_REFERENCE" > .env.local
           echo "IJking meegegeven aan de build."
 
