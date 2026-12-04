@@ -297,6 +297,81 @@ describe('Scan', () => {
   });
 });
 
+describe('Scan: bekende producten en opnieuw scannen', () => {
+  const scan = async (code: string) => {
+    await fireEvent.changeText(screen.getByLabelText('Barcode intypen'), code);
+    await fireEvent.press(screen.getByText('Zoek barcode'));
+  };
+
+  it('een product dat je zelf met barcode bewaarde wordt lokaal gevonden, ook zonder verbinding', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    await open('/voeding/scan');
+    await scan('8710398500434');
+    expect(await screen.findByText('Geen verbinding met Open Food Facts')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Naam'), 'Kwark');
+    await fireEvent.changeText(screen.getByLabelText('Kcal per 100 g'), '59');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().foods).toHaveLength(1);
+    const stored = useNutrition.getState().foods[0];
+
+    fetchMock.mockClear();
+    await open('/voeding/scan');
+    await scan('8710398500434');
+    expect(await screen.findByText('Gevonden')).toBeTruthy();
+    expect(screen.getByText('Kwark')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().foods).toHaveLength(1);
+    expect(useNutrition.getState().entries).toHaveLength(2);
+    expect(useNutrition.getState().entries[1]).toMatchObject({ foodId: stored.id, name: 'Kwark' });
+  });
+
+  it('toevoegen van een bewaard product maakt geen tweede product', async () => {
+    useNutrition.setState({ foods: [{ ...kwark, barcode: '8710398500434' }] });
+    await open('/voeding/scan');
+    await scan('8710398500434');
+    expect(await screen.findByText('Gevonden')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().foods).toHaveLength(1);
+    expect(useNutrition.getState().entries[0]).toMatchObject({ foodId: 'kwark', grams: 250 });
+  });
+
+  it('Opnieuw scannen na een gevonden product brengt de camera terug en zet de portie op 100 g', async () => {
+    fetchMock.mockReturnValue(
+      reply({ status: 1, product: { code: '1', product_name: 'Magere kwark', serving_quantity: 250, nutriments: { 'energy-kcal_100g': 59 } } }),
+    );
+    await open('/voeding/scan');
+    await scan('1');
+    expect(await screen.findByText('Magere kwark')).toBeTruthy();
+    expect(screen.getByText('148')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Opnieuw scannen'));
+    expect(screen.queryByText('Magere kwark')).toBeNull();
+    expect(screen.queryByText('Gevonden')).toBeNull();
+    expect(screen.getByLabelText('Barcode intypen')).toBeTruthy();
+
+    fetchMock.mockReturnValue(
+      reply({ status: 1, product: { code: '2', product_name: 'Havermout', nutriments: { 'energy-kcal_100g': 370 } } }),
+    );
+    await scan('2');
+    expect(await screen.findByText('Havermout')).toBeTruthy();
+    expect(screen.getByText('370')).toBeTruthy();
+  });
+
+  it.each([
+    ['onbekend product', () => fetchMock.mockReturnValue(reply({ status: 0 }, 404)), 'Product niet gevonden'],
+    ['mislukte opzoeking', () => fetchMock.mockRejectedValue(new TypeError('Network request failed')), 'Geen verbinding met Open Food Facts'],
+  ])('Opnieuw scannen na een %s brengt het scherm terug naar scannen', async (_name, setup, message) => {
+    setup();
+    await open('/voeding/scan');
+    await scan('0000');
+    expect(await screen.findByText(message)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Opnieuw scannen'));
+    expect(screen.queryByText(message)).toBeNull();
+    expect(screen.queryByLabelText('Naam')).toBeNull();
+    expect(screen.getByLabelText('Barcode intypen')).toBeTruthy();
+  });
+});
+
 describe('keukenweegschaal', () => {
   const fakeScale = (grams: number, stable: boolean, find = true): KitchenScaleService => ({
     scan: (onDevice) => {

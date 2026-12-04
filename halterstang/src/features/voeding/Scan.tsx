@@ -36,6 +36,13 @@ export function Scan() {
 
   const lookup = async (code: string) => {
     if (busy.current) return;
+    // Een product dat de app al kent (zelf ingevoerd of eerder gescand) hoeft niet van het netwerk te komen.
+    const known = foods.find((f) => f.barcode === code);
+    if (known) {
+      setGrams(known.portionG);
+      setState({ kind: 'found', code, food: known });
+      return;
+    }
     busy.current = true;
     setState({ kind: 'loading', code });
     try {
@@ -53,9 +60,16 @@ export function Scan() {
     }
   };
 
+  const rescan = () => {
+    setGrams(100);
+    setState({ kind: 'idle' });
+  };
+
   const add = (food: Food) => {
-    if (!foods.some((f) => f.id === food.id)) saveFood(food);
-    addEntry(foodEntry(food, grams, new Date()));
+    // Eén product per barcode: een bewaard product krijgt geen tweede exemplaar.
+    const existing = foods.find((f) => f.id === food.id || (food.barcode !== undefined && f.barcode === food.barcode));
+    if (!existing) saveFood(food);
+    addEntry(foodEntry(existing ?? food, grams, new Date()));
     router.dismissTo('/voeding');
   };
 
@@ -117,6 +131,7 @@ export function Scan() {
                 />
               </View>
               <Button title="Toevoegen aan vandaag" onPress={() => add(state.food)} />
+              <Button title="Opnieuw scannen" variant="text" align="center" onPress={rescan} />
               <Button title="Zoek op naam" variant="text" align="center" href="/voeding/toevoegen" />
             </View>
           </>
@@ -133,8 +148,9 @@ export function Scan() {
                 : `Barcode ${state.code} is niet opgezocht. Probeer het opnieuw, of voer het product zelf in.`}
             </Txt>
             {state.kind === 'error' ? (
-              <Button title="Opnieuw proberen" variant="text" onPress={() => lookup(state.code)} />
+              <Button title="Opnieuw proberen" variant="text" align="center" onPress={() => lookup(state.code)} />
             ) : null}
+            <Button title="Opnieuw scannen" variant="text" align="center" onPress={rescan} />
             <ManualFoodForm barcode={state.code} onDone={() => router.dismissTo('/voeding')} />
           </View>
         ) : null}
