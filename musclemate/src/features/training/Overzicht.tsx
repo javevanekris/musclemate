@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { newId, useSettings, useTraining } from '@/data';
+import { cardioWeek } from '@/domain/cardio';
 import { isoWeek, sinceNl } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { volumeKg } from '@/domain/strength';
@@ -10,6 +11,7 @@ import type { Routine, RoutineItem, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Row, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
+import { cardioWeekShort } from './cardioText';
 import { nameOf } from './hooks';
 import { estimateMinutes, exerciseCount, routineDay, weightText } from './text';
 import { restSecFor } from './session';
@@ -26,6 +28,7 @@ export function Overzicht() {
   const active = useTraining((s) => s.active);
   const startWorkout = useTraining((s) => s.startWorkout);
   const saveRoutine = useTraining((s) => s.saveRoutine);
+  const cardio = useTraining((s) => s.cardio);
   const settings = useSettings((s) => s.settings);
 
   const now = useFreshNow();
@@ -111,6 +114,10 @@ export function Overzicht() {
           ))}
         </View>
       )}
+
+      <View style={styles.cardio}>
+        <Row label="Cardio" value={cardioWeekShort(cardioWeek(cardio, now))} href="/training/cardio" />
+      </View>
     </Screen>
   );
 }
@@ -266,5 +273,6 @@ const styles = StyleSheet.create({
   cardHint: { paddingVertical: space.sm },
   cardAction: { marginTop: space.md, rowGap: space.sm },
   list: { paddingTop: 14 },
+  cardio: { paddingTop: space.lg },
   listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.xs },
 });

@@ -74,3 +74,15 @@ export function deltaKg(entries: WeightEntry[], now: Date, days: number): number
   if (list.length < 2) return null;
   return list[list.length - 1].weightKg - list[0].weightKg;
 }
+
+/** De laatste meting op tijdstip, ook als de lijst niet gesorteerd is. */
+export function latestEntry(entries: WeightEntry[]): WeightEntry | null {
+  return entries.reduce<WeightEntry | null>((best, w) => (!best || w.at > best.at ? w : best), null);
+}
+
+/** Het vetpercentage van de laatste meting die er een heeft, als die hooguit `days` dagen oud is. */
+export function recentFatPct(entries: WeightEntry[], now: Date, days = 30): number | undefined {
+  const withFat = latestEntry(entries.filter((w) => w.fatPct !== undefined));
+  if (!withFat || now.getTime() - new Date(withFat.at).getTime() > days * DAY_MS) return undefined;
+  return withFat.fatPct;
+}

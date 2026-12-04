@@ -30,6 +30,12 @@ export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: numb
 export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; skeletalKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; impedancesOhm?: number[]; segments?: Segments; fatSegments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
 export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODateTime; minutes: number; source: 'health' | 'handmatig' } // date = dag van opstaan
 export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
+export type CardioKind = 'wandelen' | 'hardlopen' | 'fietsen' | 'roeien' | 'crosstrainer' | 'zwemmen' | 'traplopen' | 'anders';
+export type Intensity = 'rustig' | 'gemiddeld' | 'zwaar';
+/** Een cardiosessie. `kcal` is het verbruik tijdens de sessie: de schatting van toen, of wat je zelf invulde. */
+export interface CardioSession { id: ID; at: ISODateTime; kind: CardioKind; intensity: Intensity; minutes: number; distanceKm?: number; kcal: number }
+/** Hoe actief het dagelijks leven is, zonder sport. */
+export type ActivityLevel = 'zittend' | 'licht' | 'actief' | 'zwaar';
 /** Een rapport van de app van de fabrikant als ankerpunt voor de berekening, zie domain/calibration.ts. */
 export interface ScaleReference { weightKg: number; impedancesOhm: number[]; ffmKg: number; boneKg: number; waterKg: number; skeletalKg: number; muscle: Segments; fat: Segments }
 export interface Profile { heightCm: number | null; birthYear: number | null; sex: 'm' | 'v' | null }
@@ -37,6 +43,8 @@ export interface Settings {
   onboarded: boolean; goalType: GoalType;
   goalKcal: number; goalProteinG: number; goalCarbsG: number; goalFatG: number;
   goalWeightKg: number | null; goalSleepMin: number; bedtimeGoal: string; workoutsPerWeek: number;
+  /** Voor de kcal-calculator: dagelijks leven, tempo in kg per week (zonder teken) en cardio per week als er geen logboek is. */
+  activity: ActivityLevel; goalRateKg: number; cardioMinPerWeek: number;
   barKg: number; platesKg: number[]; restSec: number;
   healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile; scaleReference: ScaleReference | null;
 }

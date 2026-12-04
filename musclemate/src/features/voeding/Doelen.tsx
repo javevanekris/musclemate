@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useBody, useSettings } from '@/data';
 import { nl } from '@/domain/format';
 import { goalSplit, gramsFromSplit, stepPercent, type MacroSplit } from '@/domain/macros';
-import type { WeightEntry } from '@/domain/types';
+import { latestEntry } from '@/domain/weight';
 import { colors, radius, space } from '@/theme/tokens';
 import { Button, Chip, Cond, Header, Screen, Tap, Txt, useOnce } from '@/ui';
 
@@ -34,13 +34,18 @@ export function Doelen() {
   const update = useSettings((s) => s.update);
   const weights = useBody((s) => s.weights);
   const [kcal, setKcal] = useState(settings.goalKcal);
+  // De calculator bewaart een nieuw kcal-doel terwijl dit scherm eronder open blijft: het concept volgt dat doel.
+  const [savedKcal, setSavedKcal] = useState(settings.goalKcal);
+  if (savedKcal !== settings.goalKcal) {
+    setSavedKcal(settings.goalKcal);
+    setKcal(settings.goalKcal);
+  }
   const [split, setSplit] = useState<MacroSplit>(() => goalSplit(settings));
   const once = useOnce();
 
   const grams = gramsFromSplit(kcal, split);
   const sum = split.proteinPct + split.carbsPct + split.fatPct;
-  // De laatste meting op tijdstip, ook als de lijst ooit niet gesorteerd is.
-  const latest = weights.reduce<WeightEntry | null>((best, w) => (!best || w.at > best.at ? w : best), null);
+  const latest = latestEntry(weights);
   const perKg = latest && latest.weightKg > 0 ? grams.proteinG / latest.weightKg : null;
 
   const step = (key: keyof MacroSplit, direction: 1 | -1) =>
@@ -79,6 +84,11 @@ export function Doelen() {
             return true;
           }}
         />
+        <Tap href="/voeding/calculator" style={styles.calc}>
+          <Txt muted size={14} style={styles.underline}>
+            Bereken met de calculator
+          </Txt>
+        </Tap>
       </View>
 
       <View style={styles.section}>
@@ -157,6 +167,8 @@ const styles = StyleSheet.create({
   title: { paddingTop: space.xs },
   section: { paddingTop: space.lg },
   sectionTitle: { paddingBottom: 6 },
+  calc: { minHeight: space.touch, alignSelf: 'flex-start', justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
   chips: { paddingBottom: space.md, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   line: { borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: space.sm },
   lineRow: { flexDirection: 'row', alignItems: 'center', columnGap: space.sm },

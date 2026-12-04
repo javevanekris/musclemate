@@ -171,7 +171,7 @@ export function loadDemoData(now: Date): void {
       healthEnabled: current.healthEnabled,
     },
   });
-  useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: demoWorkouts(now), active: null });
+  useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: demoWorkouts(now), active: null, cardio: [] });
   useNutrition.setState({
     entries: demoMeals(now), foods: [], dishes: [],
     supplements: DEMO_SUPPLEMENTS,
@@ -187,7 +187,7 @@ export function clearAllData(): void {
   // Na een leesfout schreef een store niets meer weg; een bewuste nieuwe start mag dat wel.
   unlockFailedStores();
   useSettings.setState({ settings: defaultSettings });
-  useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: [], active: null });
+  useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: [], active: null, cardio: [] });
   useNutrition.setState({ entries: [], foods: [], dishes: [], supplements: [], supplementLog: {}, planned: [] });
   useBody.setState({ weights: [] });
   useSleep.setState({ nights: [] });

@@ -5,7 +5,7 @@ import { timeHM, toISODate } from '../domain/dates';
 import { workoutEnd } from '../domain/strength';
 import { plausibleWeight } from '../domain/weight';
 import type {
-  Dish, Exercise, Food, ID, ISODate, LoggedSet, MealEntry, PlannedMeal, Routine, Settings, SleepNight, Supplement, WeightEntry,
+  CardioSession, Dish, Exercise, Food, ID, ISODate, LoggedSet, MealEntry, PlannedMeal, Routine, Settings, SleepNight, Supplement, WeightEntry,
   Workout,
 } from '../domain/types';
 import { newId, reportStorageError, storageProxy } from './storage';
@@ -110,6 +110,8 @@ export interface TrainingState {
   /** Afgeronde trainingen, oudste eerst. */
   workouts: Workout[];
   active: Workout | null;
+  /** Cardiosessies, oudste eerst. */
+  cardio: CardioSession[];
   /**
    * Start een training; zonder routine (null) wordt het een vrije training. Loopt er al een, dan blijft die
    * staan en komt die terug: gelogde sets gaan nooit verloren.
@@ -123,16 +125,20 @@ export interface TrainingState {
   saveRoutine: (r: Routine) => void;
   deleteRoutine: (id: string) => void;
   addExercise: (e: Exercise) => void;
+  addCardio: (c: Omit<CardioSession, 'id'> & { id?: string }) => void;
+  removeCardio: (id: string) => void;
 }
 
 export const createTrainingStore = () =>
   makeStore<TrainingState>(
     'hs.training',
+    // Oude bewaarde gegevens missen cardio: de standaard samenvoeging van zustand houdt dan de lege lijst.
     (set, get) => ({
       exercises: seedExercises,
       routines: seedRoutines,
       workouts: [],
       active: null,
+      cardio: [],
       startWorkout: (routineId) => {
         const running = get().active;
         if (running) return running;
@@ -165,8 +171,11 @@ export const createTrainingStore = () =>
       saveRoutine: (r) => set((st) => ({ routines: upsertBy(st.routines, r, (x) => x.id) })),
       deleteRoutine: (id) => set((st) => ({ routines: st.routines.filter((r) => r.id !== id) })),
       addExercise: (e) => set((st) => ({ exercises: upsertBy(st.exercises, e, (x) => x.id) })),
+      addCardio: (c) =>
+        set((st) => ({ cardio: [...st.cardio, { ...c, id: c.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)) })),
+      removeCardio: (id) => set((st) => ({ cardio: st.cardio.filter((c) => c.id !== id) })),
     }),
-    (s) => ({ exercises: s.exercises, routines: s.routines, workouts: s.workouts, active: s.active }),
+    (s) => ({ exercises: s.exercises, routines: s.routines, workouts: s.workouts, active: s.active, cardio: s.cardio }),
   );
 
 // Voeding

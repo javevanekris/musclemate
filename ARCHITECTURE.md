@@ -53,11 +53,16 @@ export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct
 export interface ScaleReference { weightKg: number; impedancesOhm: number[]; ffmKg: number; boneKg: number; waterKg: number; skeletalKg: number; muscle: Segments; fat: Segments } // rapport van de fabrikant als ijkpunt
 export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODateTime; minutes: number; source: 'health' | 'handmatig' } // date = dag van opstaan
 export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
+export type CardioKind = 'wandelen' | 'hardlopen' | 'fietsen' | 'roeien' | 'crosstrainer' | 'zwemmen' | 'traplopen' | 'anders';
+export type Intensity = 'rustig' | 'gemiddeld' | 'zwaar';
+export interface CardioSession { id: ID; at: ISODateTime; kind: CardioKind; intensity: Intensity; minutes: number; distanceKm?: number; kcal: number } // kcal: de schatting van toen, of zelf ingevuld
+export type ActivityLevel = 'zittend' | 'licht' | 'actief' | 'zwaar'; // dagelijks leven zonder sport
 export interface Profile { heightCm: number | null; birthYear: number | null; sex: 'm' | 'v' | null }
 export interface Settings {
   onboarded: boolean; goalType: GoalType;
   goalKcal: number; goalProteinG: number; goalCarbsG: number; goalFatG: number;
   goalWeightKg: number | null; goalSleepMin: number; bedtimeGoal: string; workoutsPerWeek: number;
+  activity: ActivityLevel; goalRateKg: number; cardioMinPerWeek: number; // voor de kcal-calculator: tempo in kg per week zonder teken, cardio per week als er geen logboek is
   barKg: number; platesKg: number[]; restSec: number;
   healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile; scaleReference: ScaleReference | null;
 }
@@ -74,7 +79,9 @@ export interface Settings {
 | `nutrition.ts` | `macrosFor(food, grams): Macros`, `sumMacros(list): Macros`, `dishTotals(dish): Macros`, `energyShares(m): { protein, carbs, fat } | null` (hele procenten van de calorieën, samen 100), `DETAIL_KEYS`. `macrosFor` neemt een extra waarde alleen mee als het product haar kent; `sumMacros` telt haar op over de onderdelen die haar kennen en zet haar in `incomplete` als een onderdeel haar mist |
 | `macros.ts` | Verdeling van de calorieën in hele procenten: `gramsFromSplit(kcal, split): MacroGrams`, `splitFromGrams(grams): MacroSplit` (telt altijd op tot 100), `goalSplit(settings)`, `splitText(split)` (`27 / 44 / 29`), `stepPercent(pct, direction)` (stappen van 5) |
 | `sleep.ts` | `sleepMinutes(bedAt, wakeAt)`, `averageMinutes(nights)` |
-| `weight.ts` | `weeklyAverages(entries)`, `ratePerWeek(entries, now, weeks): number \| null`, `forecast(currentKg, goalKg, rateKgPerWeek, from): Date \| null`, `deltaKg(entries, now, days): number \| null`, `plausibleWeight(kg)` (20 tot 400 kg, `MIN_WEIGHT_KG` en `MAX_WEIGHT_KG`). Een tempo is er pas als de eerste en laatste meting zes dagen uit elkaar liggen |
+| `weight.ts` | `weeklyAverages(entries)`, `ratePerWeek(entries, now, weeks): number \| null`, `forecast(currentKg, goalKg, rateKgPerWeek, from): Date \| null`, `deltaKg(entries, now, days): number \| null`, `plausibleWeight(kg)` (20 tot 400 kg, `MIN_WEIGHT_KG` en `MAX_WEIGHT_KG`). Een tempo is er pas als de eerste en laatste meting zes dagen uit elkaar liggen. `latestEntry(entries)`, `recentFatPct(entries, now, days = 30)` |
+| `energy.ts` | De kcal-calculator. `restingKcal({ weightKg, fatPct?, profile, now }): { kcal, formula } | null` (Katch-McArdle met vetpercentage, anders Mifflin-St Jeor), `workoutMinutes(workouts)` (gemiddelde van de laatste vijf, anders 60), `rateFor(goalType, rateKg)`, `energyPlan(input): EnergyPlan` (rust, dagelijks leven, kracht, cardio, verbruik, tekort of overschot, advies op tientallen, `steep` bij een tekort boven een kwart van het verbruik, eiwit). Tabellen `ACTIVITY`, `RATES`, `PROTEIN_PER_KG` |
+| `cardio.ts` | `CARDIO` (soorten met MET per intensiteit), `cardioKcal(kind, intensity, minutes, weightKg)`, `cardioWeek(sessions, now)`, `cardioAverage(sessions, now): { minutesPerWeek, netKcalPerDay } | null` (laatste vier weken, alleen het deel boven rust), `genericCardioPerDay(minutesPerWeek, weightKg)` |
 | `bodycomp.ts` | `estimateComposition({ weightKg, impedanceOhm, heightCm, age, sex }): { fatPct; ffmKg; skeletalKg; waterPct; bmrKcal } \| null` (algemene formules: Sun 2003 en Janssen 2000), `sunFfmKg(weightKg, ohm, heightCm, sex)`, `katchMcArdleKcal(ffmKg)`, `validFat(fatPct)` (3 tot 60 telt als meting, ook voor een met de hand ingevoerd vetpercentage) |
 | `impedance.ts` | `segmentsAt50(impedances): number[] \| null` (tien waarden van 20 en 100 kHz naar vijf bij 50 kHz), `handToFoot(five)`, `wholeBodyImpedance(segments): number \| null` |
 | `calibration.ts` | `calibratedComposition({ weightKg, impedancesOhm, heightCm, sex }, reference): CalibratedComposition \| null` (vetvrije massa is Sun plus het verschil met het rapport; bot, water en skeletspier houden hun aandeel; spier en vet per lichaamsdeel schalen mee), `parseReference(code): ScaleReference \| null` voor een ijkcode `MM1;...` |
@@ -83,7 +90,7 @@ export interface Settings {
 ## Data (`src/data/`)
 
 - `storage.ts`: `KeyValueStorage { getItem; setItem; removeItem }`, `memoryStorage()`, `deviceStorage` (AsyncStorage).
-- Stores (zustand met persist): `useSettings` (`settings`, `update(patch)`), `useTraining` (`exercises`, `routines`, `workouts`, `active`, `startWorkout(routineId): Workout` (geeft een lopende training terug in plaats van hem te vervangen), `logSet(set)`, `finishWorkout(note?)`, `cancelWorkout()`, `saveRoutine(r)`, `deleteRoutine(id)`, `addExercise(e)`), `useNutrition` (`entries`, `foods`, `dishes`, `supplements`, `supplementLog` (per dag de ids die zijn genomen), `planned`, `addEntry(e)`, `removeEntry(id)`, `saveFood(f)`, `saveDish(d)`, `saveSupplement(s)`, `deleteSupplement(id)`, `toggleSupplement(date, id)`, `planMeal(e)`, `removePlanned(id)`, `eatPlanned(id, now)` (zet het in het logboek van vandaag en haalt het uit de planning), `copyPlannedDay(from, to)`), `useBody` (`weights`, `addWeight(e)`, `removeWeight(id)`), `useSleep` (`nights`, `upsertNight(n)`).
+- Stores (zustand met persist): `useSettings` (`settings`, `update(patch)`), `useTraining` (`exercises`, `routines`, `workouts`, `active`, `startWorkout(routineId): Workout` (geeft een lopende training terug in plaats van hem te vervangen), `logSet(set)`, `finishWorkout(note?)`, `cancelWorkout()`, `saveRoutine(r)`, `deleteRoutine(id)`, `addExercise(e)`, `cardio` (sessies, oudste eerst), `addCardio(c)`, `removeCardio(id)`), `useNutrition` (`entries`, `foods`, `dishes`, `supplements`, `supplementLog` (per dag de ids die zijn genomen), `planned`, `addEntry(e)`, `removeEntry(id)`, `saveFood(f)`, `saveDish(d)`, `saveSupplement(s)`, `deleteSupplement(id)`, `toggleSupplement(date, id)`, `planMeal(e)`, `removePlanned(id)`, `eatPlanned(id, now)` (zet het in het logboek van vandaag en haalt het uit de planning), `copyPlannedDay(from, to)`), `useBody` (`weights`, `addWeight(e)`, `removeWeight(id)`), `useSleep` (`nights`, `upsertNight(n)`).
 - Alle stores bewaren met `version: 1` en een `migrate` die versie 0 (de eerste opzet zonder versienummer, dezelfde vorm) ongemoeid laat; zonder migratie gooit zustand bewaarde gegevens weg bij een andere versie. `useSettings` heeft een `merge` die `defaultSettings` onder de bewaarde `settings` legt, zodat een later toegevoegde instelling zijn standaardwaarde krijgt. `useBody` heeft een `merge` die bewaarde gewichten buiten 20 tot 400 kg weglaat. Bewaarde tekst die geen JSON is komt via `onStorageError` bij dezelfde melding terecht als een leesfout.
 - `seed.ts`: `defaultSettings`, `seedExercises`, `seedRoutines`.
 - `builtinReference.ts`: de ijking die bij het bouwen in de app is gezet (`EXPO_PUBLIC_SCALE_REFERENCE`, zie Bouwen naar een IPA). `builtinReference()`, `activeReference(settings)` (een eigen code uit Instellingen gaat voor op de ingebouwde) en `setBuiltinReference(reference)` voor tests.
@@ -121,12 +128,14 @@ export interface Settings {
 | `(tabs)/training/historie` | B-Historie | `training/Historie` |
 | `(tabs)/training/records` | B-Records | `training/Records` |
 | `training/schijven` | B-Schijven | `training/Schijven` (`?kg=` zet het doelgewicht) |
+| `training/cardio` | geen ontwerp, eigen stijl | `training/Cardio` (soort, intensiteit, minuten, optioneel afstand en eigen kcal; logboek met verwijderen). Het trainingsoverzicht heeft een regel Cardio met de stand van de week |
 | `voeding/toevoegen` | B-Eten | `voeding/Toevoegen` (met `?plan=YYYY-MM-DD` plant hij in voor die dag in plaats van te loggen) |
 | `voeding/scan` | B-Scan | `voeding/Scan` (zoekt eerst in de eigen producten op barcode, daarna bij Open Food Facts) |
 | `voeding/gerecht/[id]` | B-Maaltijd | `voeding/Gerecht` (`nieuw` als id maakt een nieuw gerecht). De voedingswaarden staan in `voeding/NutrientTable` (regels uit `voeding/nutrients.ts`): eiwit, koolhydraten en vet met hun deel van de calorieën, daaronder suikers, verzadigd vet, vezels en zout voor zover bekend. Dezelfde tabel staat bij een geopende portie in `voeding/Dag` |
 | `(tabs)/voeding/week` | B-VoedingWeek | `voeding/Week` |
 | `(tabs)/voeding/planning` | geen ontwerp, eigen stijl | `voeding/Planning` (eten per dag inplannen voor deze en volgende week, `?dag=YYYY-MM-DD` kiest de dag) |
 | `voeding/doelen` | geen ontwerp, eigen stijl | `voeding/Doelen` (kcal-doel en de verdeling over eiwit, koolhydraten en vet) |
+| `voeding/calculator` | geen ontwerp, eigen stijl | `voeding/Calculator` (rekent het kcal-doel uit met `domain/energy`; keuzes worden meteen bewaard, het advies wordt pas het doel met "Neem over als doel"). Lengte, geboortejaar en geslacht komen uit `instellingen/ProfileFields`, dat ook `start/Weegschaal` gebruikt |
 | `voeding/supplementen` | geen ontwerp, eigen stijl | `voeding/Supplementen` (lijst beheren; afvinken per dag staat op `voeding/Dag`) |
 | `(tabs)/slaap/trend` | B-SlaapTrend | `slaap/Trend` |
 | `gewicht/wegen` | B-Wegen | `lichaam/Wegen` |

@@ -7,18 +7,14 @@ import { bodyKg, nl } from '@/domain/format';
 import type { ScaleReference } from '@/domain/types';
 import { scale, type ScaleDevice } from '@/services/scale';
 import { colors, radius, space } from '@/theme/tokens';
-import { Button, Cond, Field, Row, Tap, Toggle, Txt, useContentWidth } from '@/ui';
+import { Button, Cond, Field, Row, Tap, Txt, useContentWidth } from '@/ui';
 
-import { NumberRow } from '../instellingen/NumberRow';
-import { parseWhole } from '../instellingen/numbers';
+import { ProfileFields } from '../instellingen/ProfileFields';
 import { SCAN_TIMEOUT_MS } from '../lichaam/Wegen';
 import { ScaleFigure } from '../lichaam/ScaleFigure';
 import { enterApp, leaveToSettings, useFirstRun } from './flow';
 import { StartFrame } from './StartFrame';
 
-const MIN_HEIGHT_CM = 100;
-const MAX_HEIGHT_CM = 250;
-const MIN_YEAR = 1900;
 
 /** B-Koppelen: stap 4 van 4. Weegschaal zoeken en koppelen, en het profiel voor vet en spier. */
 export function Weegschaal() {
@@ -107,52 +103,7 @@ export function Weegschaal() {
         <Txt muted size={15} weight={500} accessibilityRole="header" style={styles.profileTitle}>
           Nodig om vet en spier te berekenen
         </Txt>
-        <NumberRow
-          mutedLabel
-          label="Lengte"
-          unit="cm"
-          inputMode="numeric"
-          value={profile.heightCm === null ? '' : String(profile.heightCm)}
-          placeholder="Niet ingevuld"
-          error="Vul je lengte in centimeters in, bijvoorbeeld 180"
-          onCommit={(text) => {
-            if (text.trim() === '') {
-              setProfile({ heightCm: null });
-              return true;
-            }
-            const cm = parseWhole(text);
-            if (cm === null || cm < MIN_HEIGHT_CM || cm > MAX_HEIGHT_CM) return false;
-            setProfile({ heightCm: cm });
-            return true;
-          }}
-        />
-        <NumberRow
-          mutedLabel
-          label="Geboortejaar"
-          inputMode="numeric"
-          value={profile.birthYear === null ? '' : String(profile.birthYear)}
-          placeholder="Niet ingevuld"
-          error="Vul een jaar van vier cijfers in, bijvoorbeeld 1990"
-          onCommit={(text) => {
-            if (text.trim() === '') {
-              setProfile({ birthYear: null });
-              return true;
-            }
-            const year = /^\d{4}$/.test(text.trim()) ? Number(text.trim()) : null;
-            if (year === null || year < MIN_YEAR || year > new Date().getFullYear()) return false;
-            setProfile({ birthYear: year });
-            return true;
-          }}
-        />
-        <View style={styles.sex}>
-          <Txt muted style={styles.sexLabel}>
-            Geslacht voor de berekening
-          </Txt>
-          <View style={styles.toggles}>
-            <Toggle label="Man" selected={profile.sex === 'm'} onPress={() => setProfile({ sex: 'm' })} />
-            <Toggle label="Vrouw" selected={profile.sex === 'v'} onPress={() => setProfile({ sex: 'v' })} />
-          </View>
-        </View>
+        <ProfileFields profile={profile} onChange={setProfile} />
         <Txt muted size={14} style={styles.note}>
           Alleen gebruikt voor de formule van de lichaamssamenstelling.
         </Txt>
@@ -296,18 +247,6 @@ const styles = StyleSheet.create({
   lost: { rowGap: space.sm },
   profile: { paddingTop: 14 },
   profileTitle: { height: 26 },
-  sex: {
-    minHeight: 48,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    columnGap: space.md,
-    paddingVertical: space.xs,
-  },
-  sexLabel: { flexShrink: 1 },
-  toggles: { flexDirection: 'row', columnGap: space.sm },
   note: { paddingTop: space.sm, lineHeight: 20 },
   calibration: { paddingTop: space.xl },
   code: { rowGap: space.sm },
