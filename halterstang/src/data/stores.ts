@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type {
   Dish, Exercise, Food, ISODate, LoggedSet, MealEntry, Routine, Settings, SleepNight, WeightEntry, Workout,
 } from '../domain/types';
-import { newId, storageProxy } from './storage';
+import { newId, reportStorageError, storageProxy } from './storage';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
 
 /*
@@ -25,7 +25,20 @@ function setTrack(t: Track, state: Track['state']) {
   globalListeners.forEach((l) => l());
 }
 
-function makeStore<S extends object>(name: string, init: StateCreator<S, [], []>, pick: (s: S) => Partial<S>) {
+/**
+ * Versie van wat er bewaard wordt. Versie 0 is de eerste opzet zonder versienummer en had dezelfde vorm; zustand gooit
+ * bewaarde gegevens weg als de versie afwijkt en er geen `migrate` is, dus die laat versie 0 ongemoeid. Wijzigt de
+ * vorm ooit, verhoog dan het nummer en zet in `migrate` de stap voor de oude versie.
+ */
+const STORAGE_VERSION = 1;
+const keepAsIs = (persisted: unknown) => persisted as object;
+
+function makeStore<S extends object>(
+  name: string,
+  init: StateCreator<S, [], []>,
+  pick: (s: S) => Partial<S>,
+  merge?: (persisted: unknown, current: S) => S,
+) {
   const track: Track = { state: 'pending', waiters: new Set() };
   const gated = {
     getItem: storageProxy.getItem,
@@ -36,10 +49,17 @@ function makeStore<S extends object>(name: string, init: StateCreator<S, [], []>
     persist(init, {
       name,
       storage: createJSONStorage(() => gated),
+      version: STORAGE_VERSION,
+      migrate: keepAsIs,
+      ...(merge ? { merge: (persisted: unknown, current: S) => merge(persisted, current) } : {}),
       partialize: (s) => pick(s) as S,
       onRehydrateStorage: () => {
         setTrack(track, 'pending');
-        return (_state, error) => setTrack(track, error ? 'failed' : 'ready');
+        return (_state, error) => {
+          // Een leesfout van de opslag is al gemeld; bewaarde tekst die geen JSON is komt hier pas boven.
+          if (error) reportStorageError('read', name, error);
+          setTrack(track, error ? 'failed' : 'ready');
+        };
       },
     }),
   );
@@ -67,6 +87,15 @@ export const createSettingsStore = () =>
       update: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
     }),
     (s) => ({ settings: s.settings }),
+    // Een instelling die een latere versie toevoegt staat nog niet in oude gegevens: de standaardwaarde ligt eronder.
+    (persisted, current) => {
+      const saved = (persisted as Partial<SettingsState> | undefined)?.settings;
+      if (!saved) return current;
+      return {
+        ...current,
+        settings: { ...defaultSettings, ...saved, profile: { ...defaultSettings.profile, ...saved.profile } },
+      };
+    },
   );
 
 // Training

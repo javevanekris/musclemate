@@ -74,9 +74,22 @@ export function onStorageError(listener: (e: StorageError) => void): () => void 
   };
 }
 
+// Fouten die al gemeld zijn, zodat dezelfde fout die via de store terugkomt niet nog een keer in de melding belandt.
+const reported = new WeakSet<object>();
+
 function report(op: StorageError['op'], key: string, error: unknown): void {
+  if (typeof error === 'object' && error !== null) reported.add(error);
   if (errorListeners.size === 0) console.warn(`Opslagfout (${op} ${key})`, error);
   errorListeners.forEach((l) => l({ op, key, error }));
+}
+
+/**
+ * Meldt een fout die niet uit de opslag zelf kwam (bewaarde tekst die geen JSON is) op dezelfde plek als een
+ * opslagfout, tenzij hij al gemeld is.
+ */
+export function reportStorageError(op: StorageError['op'], key: string, error: unknown): void {
+  if (typeof error === 'object' && error !== null && reported.has(error)) return;
+  report(op, key, error);
 }
 
 const isPromise = (v: unknown): v is Promise<unknown> => typeof (v as { then?: unknown })?.then === 'function';
