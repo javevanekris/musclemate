@@ -37,9 +37,12 @@ export function Stepper({ label, value, onMinus, onPlus, minusLabel, plusLabel, 
   const [draft, setDraft] = useState<string | null>(null);
   // Klaar op het toetsenbord laat het veld daarna ook nog vervagen: één keer doorgeven.
   const committed = useRef(false);
+  // De tekst bij het begin van het typen: een leeg veld telt als die tekst, niet als de laatste tussenwaarde.
+  const start = useRef(number);
 
   const startEditing = () => {
     committed.current = false;
+    start.current = number;
     setDraft(number);
   };
   // Klaar of verlaten sluit alleen het veld; de tekst is al doorgegeven.
@@ -52,7 +55,7 @@ export function Stepper({ label, value, onMinus, onPlus, minusLabel, plusLabel, 
   // Elke toets gaat meteen door: een decimal-pad of number-pad heeft geen klaar-toets en een tik op een knop laat het veld niet vervagen.
   const change = (text: string) => {
     setDraft(text);
-    onEdit?.(text);
+    onEdit?.(text.trim() === '' ? start.current : text);
   };
 
   // Een stapknop sluit het veld, zodat er geen verouderde getypte tekst naast de nieuwe waarde blijft staan.

@@ -328,6 +328,27 @@ describe('Wegen', () => {
     });
   });
 
+  it('na een handmatige weging bewaart een weegschaal die later opduikt geen tweede gewicht', async () => {
+    let appear: () => void = () => undefined;
+    const cancel = jest.fn();
+    setScale({
+      scan: (onDevice) => {
+        appear = () => onDevice(found);
+        return () => undefined;
+      },
+      measure: () => ({ result: Promise.resolve({ weightKg: 90, impedanceOhm: null }), cancel }),
+    });
+    await open('/gewicht/wegen');
+    await tick(21000);
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), '82,4');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    await act(async () => appear());
+    await act(async () => undefined);
+    expect(useBody.getState().weights).toHaveLength(1);
+    expect(useBody.getState().weights[0]).toMatchObject({ weightKg: 82.4, source: 'handmatig' });
+    expect(screen.queryByText('Weegschaal gevonden')).toBeNull();
+  });
+
   it('met een volledig profiel krijgt de meting vet, water en rustverbruik', async () => {
     useSettings.getState().update({ profile: { heightCm: 180, birthYear: 1990, sex: 'm' } });
     setScale(fakeScale({ weightKg: 82.4, impedanceOhm: 500 }));

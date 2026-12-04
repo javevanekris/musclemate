@@ -142,6 +142,13 @@ export function Diagnose() {
     });
   };
 
+  // Wis ook wat al gezien en wat nog gebundeld is, anders komt een eerder geziene advertentie nooit terug.
+  const clearLog = () => {
+    advertisement.current = recordAdvertisements();
+    pendingLog.current = [];
+    frameLog.clear();
+  };
+
   const share = () => {
     flush();
     Share.share({ message: logText(frameLog.entries()) }).catch(noop);
@@ -225,7 +232,7 @@ export function Diagnose() {
       <Section title="Berichten">
         <View style={styles.actions}>
           <Button title="Deel log" variant="secondary" onPress={share} />
-          <Button title="Wis log" variant="text" onPress={() => frameLog.clear()} />
+          <Button title="Wis log" variant="text" onPress={clearLog} />
         </View>
         {shown.length === 0 ? (
           <Txt muted style={styles.text}>

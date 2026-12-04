@@ -265,6 +265,16 @@ describe('trainingsverloop', () => {
     expect(useTraining.getState().active!.sets[0]).toMatchObject({ weightKg: 72.5, reps: 8 });
   });
 
+  it('een leeggemaakt gewichtsveld laat het gewicht van het begin staan', async () => {
+    useTraining.getState().startWorkout('push-a');
+    await open('/training/sessie');
+    await fireEvent.press(screen.getByLabelText('Gewicht typen'));
+    await fireEvent.changeText(screen.getByLabelText('Gewicht'), '7');
+    await fireEvent.changeText(screen.getByLabelText('Gewicht'), '');
+    await fireEvent.press(screen.getByText('Set klaar'));
+    expect(useTraining.getState().active!.sets[0]).toMatchObject({ weightKg: 70, reps: 8 });
+  });
+
   it('getypte herhalingen tellen mee zonder blur of klaar op het toetsenbord', async () => {
     useTraining.getState().startWorkout('push-a');
     await open('/training/sessie');

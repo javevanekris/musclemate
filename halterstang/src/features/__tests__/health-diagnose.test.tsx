@@ -437,6 +437,21 @@ describe('Diagnose', () => {
       expect(await timers()).toBe(idle);
     });
 
+    it('Wis log vergeet ook wat al gezien was: dezelfde advertentie komt daarna opnieuw in het log', async () => {
+      const bt = await startScan();
+      await act(async () => bt.advertise(ad('AC 27 01')));
+      await flushScan();
+      expect(frameLog.entries()).toHaveLength(1);
+      await act(async () => bt.advertise(ad('AC 27 02')));
+      await fireEvent.press(screen.getByText('Wis log'));
+      expect(frameLog.entries()).toHaveLength(0);
+      await flushScan();
+      expect(frameLog.entries()).toHaveLength(0);
+      await act(async () => bt.advertise(ad('AC 27 01')));
+      await flushScan();
+      expect(frameLog.entries().map((e) => e.hex)).toEqual(['AC 27 01']);
+    });
+
     it('Deel log bevat advertenties die nog wachten', async () => {
       const bt = await startScan();
       const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });

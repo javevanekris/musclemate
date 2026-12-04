@@ -46,7 +46,7 @@ export function Wegen() {
     setError(null);
     saved.current = false;
     const stop = scale.scan((d) => {
-      if (pairedId && d.id !== pairedId) return;
+      if (saved.current || (pairedId && d.id !== pairedId)) return;
       setDevice((current) => current ?? d);
     });
     const timer = setTimeout(() => setTimedOut(true), SCAN_TIMEOUT_MS);
@@ -123,7 +123,12 @@ export function Wegen() {
               : 'Zet de weegschaal aan en probeer het opnieuw, of voer je gewicht zelf in.'}
           </Txt>
           <Button title="Opnieuw zoeken" variant="secondary" onPress={retry} />
-          <ManualWeightForm onSaved={(w) => setDone({ weightKg: w, composed: false, note: null, manual: true })} />
+          <ManualWeightForm onSaved={(w) => {
+              // Een weegschaal die nu nog opduikt mag geen tweede gewicht bewaren: de lopende meting stopt via de opruiming van het effect.
+              saved.current = true;
+              setDevice(null);
+              setDone({ weightKg: w, composed: false, note: null, manual: true });
+            }} />
         </View>
       ) : done?.manual ? null : (
         <View style={styles.block}>

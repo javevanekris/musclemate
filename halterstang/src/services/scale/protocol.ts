@@ -63,12 +63,11 @@ function final(weightKg: number, segments: number[] | null): ScaleFrame {
 }
 
 /*
- * AC 27. Bron: openScale issue en PR 1534 (oliexdev/openScale, TaylorBIAHandler.kt en TaylorBIAHandlerTest.kt),
- * ALPHA Smart Scale PRO 3 en Taylor 5331891. Dienst FFB0, meldingen op FFB2.
+ * AC 27. Bron: openScale issue 1534 (beschrijving), ALPHA Smart Scale PRO 3 en Taylor 5331891. Dienst FFB0, meldingen op FFB2.
  * 20 bytes: AC 27, inhoud op 2..17, type op 18, checksum op 19.
  * Checksum: som van bytes 2 tot en met 18, onderste vijf bits, gelijk aan byte 19 & 0x1F (Taylor zet daar ook 0x20).
  * Gewicht: onderste 18 bits van een big-endian u24, in grammen.
- * - D5 live: gewicht op byte 3 (de opdracht noemde byte 8; de opnames geven op byte 8 bij D5 0,256 kg, de bron en
+ * - D5 live: gewicht op byte 3 (de opnames geven op byte 8 bij D5 0,256 kg, de bron en
  *   de opnames zeggen byte 3). Stabiel als byte 2 bit 7 (0x80) heeft.
  * - D6 eindresultaat: impedantie u16 op byte 4 (0 is geen contact), gewicht op byte 8.
  * - D8 opgeslagen meting: Unix-tijd u32 op byte 3, gewicht op byte 8.

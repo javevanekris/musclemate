@@ -31,4 +31,14 @@ describe('Stepper typen', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText('Gewicht')).toBeNull();
   });
+
+  it('een leeg veld geeft de tekst van het begin door, niet de laatste tussenwaarde', async () => {
+    const onEdit = jest.fn();
+    await setup(onEdit);
+    await fireEvent.press(screen.getByLabelText('Gewicht typen'));
+    await fireEvent.changeText(screen.getByLabelText('Gewicht'), '7');
+    await fireEvent.changeText(screen.getByLabelText('Gewicht'), '');
+    await fireEvent.changeText(screen.getByLabelText('Gewicht'), '  ');
+    expect(onEdit.mock.calls).toEqual([['7'], ['70'], ['70']]);
+  });
 });

@@ -1,3 +1,4 @@
+import { validFat } from '@/domain/bodycomp';
 import { addDays, toISODate } from '@/domain/dates';
 import type { SleepNight, WeightEntry, Workout } from '@/domain/types';
 
@@ -102,7 +103,6 @@ export interface FatSample {
 /** Vet hoort bij een gewicht als het binnen een minuut gemeten is (zelfde weging). */
 export const FAT_MATCH_MS = 60000;
 
-const validFat = (pct: number) => Number.isFinite(pct) && pct >= 3 && pct <= 60;
 const validKg = (kg: number) => Number.isFinite(kg) && kg >= 20 && kg <= 400;
 
 /** Gewichten uit Apple Health, oud naar nieuw, met vetpercentage waar dat bij dezelfde weging hoort. */
