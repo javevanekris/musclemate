@@ -47,6 +47,15 @@ describe('parseOffProduct', () => {
     expect(parseOffProduct(kwark)).toMatchObject({ brand: 'Campina', portionG: 125 });
   });
 
+  it('maakt van een merktag een leesbare merknaam', () => {
+    const brandOf = (brands: unknown) => parseOffProduct({ ...kwark, product: { ...kwark.product, brands } })?.brand;
+    expect(brandOf(['albert-heijn'])).toBe('Albert Heijn');
+    expect(brandOf(['xx:g-woon'])).toBe('G Woon');
+    expect(brandOf(['jumbo'])).toBe('Jumbo');
+    expect(brandOf('AH Squeezer')).toBe('AH Squeezer');
+    expect(brandOf('Campina, Melkunie')).toBe('Campina');
+  });
+
   it('geeft null zonder energy-kcal_100g', () => {
     expect(parseOffProduct({ status: 1, product: { product_name: 'X', code: '1', nutriments: { proteins_100g: 3 } } })).toBeNull();
     expect(parseOffProduct({ status: 1, product: { product_name: 'X', code: '1' } })).toBeNull();

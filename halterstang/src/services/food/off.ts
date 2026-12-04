@@ -5,6 +5,13 @@ import type { Food } from '../../domain/types';
 // Open Food Facts. Er gaat alleen een barcode of zoektekst naar buiten, niets over de gebruiker.
 const BASE = 'https://world.openfoodfacts.org';
 const SEARCH_BASE = 'https://search.openfoodfacts.org';
+
+/** Een merktag als "albert-heijn" wordt "Albert Heijn"; een merknaam met hoofdletters blijft zoals hij is. */
+function readableBrand(text: string): string {
+  if (!/^[a-z0-9-]+$/.test(text)) return text;
+  return text.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
 const FIELDS = 'code,product_name,brands,nutriments,serving_quantity';
 const USER_AGENT = 'Halterstang/0.1 (persoonlijke app)';
 const OFFLINE = 'Geen verbinding met Open Food Facts';
@@ -33,7 +40,7 @@ function productToFood(raw: unknown): Food | null {
   const name = typeof product.product_name === 'string' ? product.product_name.trim() : '';
   const brands = Array.isArray(product.brands) ? product.brands.find((b) => typeof b === 'string') : product.brands;
   // De zoekdienst geeft merktags als "xx:jumbo"; het taalvoorvoegsel hoort er niet bij.
-  const brand = typeof brands === 'string' ? brands.split(',')[0].trim().replace(/^[a-z]{2,3}:/, '') : '';
+  const brand = typeof brands === 'string' ? readableBrand(brands.split(',')[0].trim().replace(/^[a-z]{2,3}:/, '')) : '';
   const serving = num(product.serving_quantity);
 
   return {
