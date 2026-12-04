@@ -2,7 +2,7 @@
 
 Deze gids brengt de app van GitHub naar een iPhone 11 vanaf een Windows-pc, zonder Mac en zonder betaald Apple Developer-account.
 
-Niet getest: de build in GitHub Actions is nog niet gedraaid en de installatie met Impactor is nog niet geprobeerd. Elke stap hieronder is geschreven uit documentatie. Waar iets onzeker is, staat dat erbij. Of Apple Health blijft werken na het signeren met een gratis Apple ID is de grootste open vraag.
+Stand 2026-12-04: de build in GitHub Actions is geslaagd en de app bevat na het ad hoc signeren de HealthKit-entitlement. Niet getest: de installatie met Impactor. Die stappen zijn geschreven uit documentatie. Waar iets onzeker is, staat dat erbij. Of Apple Health blijft werken na het signeren met een gratis Apple ID is de grootste open vraag.
 
 ## Wat je nodig hebt
 
@@ -19,7 +19,7 @@ De code moet eerst op de branch `main` op GitHub staan. De knop Run workflow ver
 1. Ga naar de repository op GitHub en open het tabblad Actions.
 2. Kies links de workflow iOS build.
 3. Staat de code op `main`, klik dan op Run workflow en bevestig. Heeft een push net een build gestart, dan hoef je dat niet te doen.
-4. Open de afgeronde run. Een build duurt waarschijnlijk 20 tot 40 minuten.
+4. Open de afgeronde run. De eerste build duurde bijna 9 minuten.
 5. Scroll onderaan naar Artifacts en download `Halterstang-ipa`. Pak het zip-bestand uit. Daarin zit `Halterstang.ipa`.
 6. In het logboek van de stap Signeren (ad hoc, voor sideloaden) staan de ingesloten entitlements. Staat daar `com.apple.developer.healthkit`, dan zit de Apple Health-rechtenvraag in de app.
 
