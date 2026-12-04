@@ -43,7 +43,7 @@ export function weekDelta(weights: WeightEntry[], now: Date): number | null {
 export type Measurement = { entry: Omit<WeightEntry, 'id'>; composed: boolean; note: string | null };
 
 const PROFILE_NOTE =
-  'Vul je lengte, geboortejaar en geslacht in bij Instellingen voor de lichaamssamenstelling. Alleen het gewicht is opgeslagen.';
+  'Vul je lengte, geboortejaar en geslacht in bij Instellingen > Weegschaal voor de lichaamssamenstelling. Alleen het gewicht is opgeslagen.';
 const UNRELIABLE_NOTE = 'Geen betrouwbare meting van de lichaamssamenstelling. Alleen het gewicht is opgeslagen.';
 const CONTACT_NOTE = 'Geen contact met de handgreep. Alleen het gewicht is opgeslagen.';
 

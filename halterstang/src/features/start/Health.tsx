@@ -13,7 +13,7 @@ import { leaveToSettings, useFirstRun } from './flow';
 import { StartFrame } from './StartFrame';
 
 const READ = ['Stappen', 'Actieve energie', 'Slaap, tijd in bed', 'Gewicht en vetpercentage'];
-const WRITE = ['Trainingen', 'Metingen van je weegschaal'];
+const WRITE = ['Trainingen', 'Gewicht en vetpercentage, ook met de hand ingevoerd'];
 
 const REFUSED: Record<Exclude<HealthAccess, 'granted'>, string> = {
   unavailable: 'Apple Health is op dit toestel niet beschikbaar. Je kunt alles handmatig invoeren.',

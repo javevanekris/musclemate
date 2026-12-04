@@ -5,9 +5,12 @@ import { kg } from '@/domain/format';
  * echte opnames; de tests gebruiken die opnames letterlijk. Een frame dat niet precies klopt (lengte, checksum,
  * type) levert geen gewicht op: het komt alleen ruw in Diagnose. Er wordt geen layout verzonnen.
  *
- * Licenties: openScale is GPL-3.0; daarvan is alleen het gedocumenteerde gedrag gevolgd (offsets, checksum) en is
- * geen code overgenomen. fitdays-lefu-scale en sacoma-lib zijn MIT; de layout van de decoders komt daaruit
- * (Copyright (c) de auteurs van die projecten, zie het rapport van taak 8).
+ * Bronnen en licenties:
+ * - AC 27: openScale issue 1534 (github.com/oliexdev/openScale, GPL-3.0). Alleen de beschrijving in het issue is
+ *   gevolgd (offsets, checksum); er is geen code overgenomen.
+ * - Lefu: Dan Whelan, github.com/dandwhelan/fitdays-lefu-scale (MIT).
+ * - Sacoma: Yunus Gungor, github.com/ynsgnr/sacoma-lib (MIT).
+ * De layout van de Lefu- en Sacoma-decoders komt uit die twee projecten (Copyright (c) hun auteurs).
  */
 
 /** Wat een frame betekent, los van de verbinding. */

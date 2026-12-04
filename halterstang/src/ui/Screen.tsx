@@ -29,6 +29,7 @@ export function Screen({ children, scroll = false, tabBar = false }: ScreenProps
         contentContainerStyle={[styles.grow, frame]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
       >
         {children}
       </ScrollView>

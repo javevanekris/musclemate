@@ -6,8 +6,10 @@ import type { Food } from '../../domain/types';
 const BASE = 'https://world.openfoodfacts.org';
 const SEARCH_BASE = 'https://search.openfoodfacts.org';
 
-/** Een merktag als "albert-heijn" wordt "Albert Heijn"; een merknaam met hoofdletters blijft zoals hij is. */
-// Een tag draagt de oorspronkelijke spelling niet: "coca-cola" verliest dus zijn koppelteken.
+/**
+ * Een merktag als "albert-heijn" wordt "Albert Heijn"; een merknaam met hoofdletters blijft zoals hij is.
+ * Een tag draagt de oorspronkelijke spelling niet: "coca-cola" verliest dus zijn koppelteken.
+ */
 function readableBrand(text: string): string {
   if (!/^[a-z0-9-]+$/.test(text)) return text;
   return text.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');

@@ -151,6 +151,14 @@ describe('met demodata', () => {
     expect(screen.getByText('0,85 × lichaamsgewicht, geschat maximum 89 kg')).toBeTruthy();
   });
 
+  it('Oefening toont de rust van het schema van de lopende training, anders die uit de instellingen', async () => {
+    await open('/training/oefening/bankdrukken');
+    expect(screen.getByText('2:00')).toBeTruthy();
+    useTraining.getState().startWorkout('legs-a');
+    await open('/training/oefening/bankdrukken');
+    expect(screen.getByText('2:30')).toBeTruthy();
+  });
+
   it('SetLoggen begint met de waarden van de vorige sessie, anders het plan', async () => {
     useTraining.getState().startWorkout('push-a');
     await open('/training/sessie');
@@ -175,6 +183,13 @@ describe('Schijven', () => {
     expect(screen.getByText('Dichtstbijzijnde lagere belading')).toBeTruthy();
     expect(screen.getByText('70 kg')).toBeTruthy();
     expect(screen.getByText('1 × 25 kg')).toBeTruthy();
+  });
+
+  it('een doel onder het stanggewicht zegt dat dit de lichtste belading is, niet een lagere', async () => {
+    await open('/training/schijven?kg=10');
+    expect(screen.getByText('Lichtst mogelijke belading')).toBeTruthy();
+    expect(screen.queryByText('Dichtstbijzijnde lagere belading')).toBeNull();
+    expect(screen.getAllByText('20 kg').length).toBeGreaterThan(0);
   });
 
   it('rekent 102,5 kg uit met de schijven uit de instellingen', async () => {

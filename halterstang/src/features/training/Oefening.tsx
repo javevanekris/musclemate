@@ -10,6 +10,7 @@ import type { LoggedSet } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { Barbell, BigNumber, Cond, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth } from '@/ui';
 
+import { restSecFor } from './session';
 import { clock, platesLong, weightText } from './text';
 
 const WEEKS = 12;
@@ -23,6 +24,8 @@ export function Oefening() {
   const workouts = useTraining((s) => s.workouts);
   const weights = useBody((s) => s.weights);
   const settings = useSettings((s) => s.settings);
+  // Tijdens een training geldt de rust van het schema; daarbuiten kent dit scherm geen schema en geldt de instelling.
+  const routine = useTraining((s) => s.routines.find((r) => r.id === s.active?.routineId));
   const width = useContentWidth();
 
   if (!exercise) {
@@ -146,7 +149,7 @@ export function Oefening() {
           />
         )}
         <Row label="Stap omhoog" value={exercise.incrementKg > 0 ? kg(exercise.incrementKg) : 'geen'} muted />
-        <Row label="Rust tussen sets" value={clock(settings.restSec)} muted />
+        <Row label="Rust tussen sets" value={clock(restSecFor(routine, settings.restSec))} muted />
       </View>
     </Screen>
   );

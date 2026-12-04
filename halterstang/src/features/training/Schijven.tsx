@@ -74,7 +74,10 @@ export function Schijven() {
 
       {!plates.exact ? (
         <View style={styles.notice}>
-          <Row label="Dichtstbijzijnde lagere belading" value={kg(plates.totalKg)} />
+          <Row
+            label={plates.totalKg > target ? 'Lichtst mogelijke belading' : 'Dichtstbijzijnde lagere belading'}
+            value={kg(plates.totalKg)}
+          />
         </View>
       ) : null}
 

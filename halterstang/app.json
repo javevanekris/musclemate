@@ -50,7 +50,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Halterstang gebruikt de camera om de barcode van een product te scannen."
+          "cameraPermission": "Halterstang gebruikt de camera om de barcode van een product te scannen.",
+          "microphonePermission": false
         }
       ],
       [
