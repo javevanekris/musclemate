@@ -31,9 +31,21 @@ export function bleKitchenScale(bt: BluetoothService, log: FrameLog = frameLog):
         onDevice({ id: d.id, name: d.name?.trim() || 'Keukenweegschaal' });
       });
     },
-    // onWeight wordt bewust nooit aangeroepen zolang het protocol onbekend is.
+    // onWeight wordt bewust nooit aangeroepen zolang het protocol onbekend is. Fouten gaan in het log, zodat Diagnose
+    // laat zien waarom er niets binnenkomt.
     watch: (deviceId) =>
       bt.listen(deviceId, (event) => {
+        if (event.type === 'error') {
+          log.append({
+            at: new Date(),
+            source: 'keukenweegschaal',
+            device: deviceId,
+            characteristic: event.characteristicUUID ?? '',
+            hex: '',
+            verdict: event.message,
+          });
+          return;
+        }
         if (event.type !== 'notification') return;
         log.append({
           at: event.at,

@@ -91,7 +91,11 @@ export function Diagnose() {
     const record = recordNotifications(frameLog, name);
     stopLink.current = bluetooth.listen(d.id, (event) => {
       if (event.type === 'connected') setLink((l) => l && { ...l, status: 'connected', characteristics: event.characteristics });
-      else if (event.type === 'error') setLink((l) => l && { ...l, status: 'failed', error: event.message });
+      else if (event.type === 'error' && event.characteristicUUID) {
+        // Eén kenmerk faalt; de verbinding blijft en de andere kenmerken kunnen nog melden.
+        setLink((l) => l && { ...l, error: event.message });
+        record(event);
+      } else if (event.type === 'error') setLink((l) => l && { ...l, status: 'failed', error: event.message });
       else if (event.type === 'disconnected') setLink((l) => l && { ...l, status: 'closed' });
       else record(event);
     });
@@ -191,7 +195,7 @@ export function Diagnose() {
               <Txt muted size={13}>
                 {entryHead(e)}
               </Txt>
-              <Txt size={14}>{e.hex}</Txt>
+              {e.hex ? <Txt size={14}>{e.hex}</Txt> : null}
               <Txt muted size={14}>
                 {e.verdict}
               </Txt>

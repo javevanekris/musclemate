@@ -61,4 +61,25 @@ describe('bleKitchenScale', () => {
     stop();
     expect(bt.links[0].stopped).toBe(true);
   });
+
+  it('watch zet een fout van de verbinding in het log, met het kenmerk als dat bekend is', () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 4, 12, 31) });
+    const bt = createFakeBluetooth();
+    const log = createFrameLog();
+    bleKitchenScale(bt.service, log).watch('k1', () => undefined);
+    bt.emit({ type: 'error', message: 'Meldingen van FFB2 mislukt: Encryption is insufficient.', characteristicUUID: 'FFB2' });
+    bt.emit({ type: 'error', message: 'Bluetooth staat uit.' });
+    expect(log.entries()).toEqual([
+      {
+        at: new Date(2026, 11, 4, 12, 31),
+        source: 'keukenweegschaal',
+        device: 'k1',
+        characteristic: 'FFB2',
+        hex: '',
+        verdict: 'Meldingen van FFB2 mislukt: Encryption is insufficient.',
+      },
+      { at: new Date(2026, 11, 4, 12, 31), source: 'keukenweegschaal', device: 'k1', characteristic: '', hex: '', verdict: 'Bluetooth staat uit.' },
+    ]);
+    jest.useRealTimers();
+  });
 });

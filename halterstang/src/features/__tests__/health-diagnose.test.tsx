@@ -312,6 +312,33 @@ describe('Diagnose', () => {
     expect(bt.links[0].stopped).toBe(true);
   });
 
+  it('een fout op één kenmerk staat bij de verbinding en in het log, en de verbinding blijft', async () => {
+    const bt = createFakeBluetooth();
+    setBluetooth(bt.service);
+    await open('/diagnose');
+    await settle();
+    await fireEvent.press(screen.getByText('Zoeken'));
+    await act(async () => bt.advertise({ id: 'd1', name: 'MY_SCALE', rssi: -60, serviceUUIDs: ['FFB0'], manufacturerData: null }));
+    await fireEvent.press(screen.getByText('MY_SCALE'));
+    await act(async () => {
+      bt.emit({ type: 'connected', characteristics: [{ serviceUUID: 'FFB0', uuid: 'FFB2', notifies: true, readable: false, writable: false }] });
+      bt.emit({ type: 'error', message: 'Meldingen van FFB2 mislukt: Encryption is insufficient.', characteristicUUID: 'FFB2' });
+    });
+    expect(screen.getByText('Verbonden met MY_SCALE')).toBeTruthy();
+    expect(screen.getAllByText('Meldingen van FFB2 mislukt: Encryption is insufficient.')).toHaveLength(2);
+    expect(frameLog.entries()).toEqual([
+      {
+        at: NOW,
+        source: 'diagnose',
+        device: 'MY_SCALE',
+        characteristic: 'FFB2',
+        hex: '',
+        verdict: 'Meldingen van FFB2 mislukt: Encryption is insufficient.',
+      },
+    ]);
+    expect(screen.getByText('Verbreken')).toBeTruthy();
+  });
+
   it('meldt het als Bluetooth uit staat', async () => {
     setBluetooth(createFakeBluetooth('off').service);
     await open('/diagnose');

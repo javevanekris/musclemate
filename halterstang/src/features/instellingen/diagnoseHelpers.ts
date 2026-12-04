@@ -69,11 +69,23 @@ export function entryHead(e: LogEntry): string {
 
 /**
  * Zet elke melding van een verbonden apparaat in het log met het oordeel van de decoder. Elk kenmerk krijgt een eigen
- * decoder, zodat berichten over meerdere frames per kenmerk worden samengevoegd.
+ * decoder, zodat berichten over meerdere frames per kenmerk worden samengevoegd. Een fout op één kenmerk komt er ook
+ * in, zodat een gedeeld log laat zien waarom een kenmerk stil bleef.
  */
 export function recordNotifications(log: FrameLog, device: string) {
   const decoders = new Map<string, FrameDecoder>();
   return (event: LinkEvent) => {
+    if (event.type === 'error' && event.characteristicUUID) {
+      log.append({
+        at: new Date(),
+        source: 'diagnose',
+        device,
+        characteristic: event.characteristicUUID,
+        hex: '',
+        verdict: event.message,
+      });
+      return;
+    }
     if (event.type !== 'notification') return;
     const characteristic = shortUUID(event.characteristicUUID);
     let decode = decoders.get(characteristic);

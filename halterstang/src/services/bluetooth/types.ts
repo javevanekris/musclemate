@@ -26,7 +26,8 @@ export interface GattCharacteristic {
 export type LinkEvent =
   | { type: 'connected'; characteristics: GattCharacteristic[] }
   | { type: 'notification'; at: Date; serviceUUID: string; characteristicUUID: string; bytes: Uint8Array }
-  | { type: 'error'; message: string }
+  /** Met characteristicUUID: één kenmerk faalt (bijvoorbeeld meldingen aanzetten) en de verbinding blijft. */
+  | { type: 'error'; message: string; characteristicUUID?: string }
   | { type: 'disconnected' };
 
 /**
@@ -36,11 +37,15 @@ export type LinkEvent =
 export interface BluetoothService {
   readonly supported: boolean;
   state(): Promise<BluetoothState>;
-  /** Zoekt apparaten; elke advertentie komt binnen, ook herhaald. Geeft een functie die het zoeken stopt. */
+  /**
+   * Zoekt apparaten; elke advertentie komt binnen, ook herhaald. Zoekt zodra Bluetooth aan staat, ook als dat pas
+   * later gebeurt. Geeft een functie die het zoeken stopt.
+   */
   scan(onDevice: (device: NearbyDevice) => void): () => void;
   /**
-   * Verbindt, ontdekt diensten en kenmerken (alleen de gegeven diensten, of alles) en abonneert zich op elk kenmerk
-   * dat meldingen stuurt. Geeft een functie die alle abonnementen opzegt en de verbinding verbreekt.
+   * Wacht tot de toestand van Bluetooth bekend is (zonder eigen tijdslimiet), verbindt, ontdekt diensten en kenmerken
+   * (alleen de gegeven diensten, of alles) en abonneert zich op elk kenmerk dat meldingen stuurt. Geeft een functie
+   * die alle abonnementen opzegt en de verbinding verbreekt.
    */
   listen(deviceId: string, onEvent: (event: LinkEvent) => void, serviceUUIDs?: string[]): () => void;
 }
