@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Health } from '@/features/start/Health';
 
 export default function HealthRoute() {
-  return (
-    <Screen>
-      <Header back={{ label: 'Terug', href: '/start/doel' }} />
-      <EmptyState title="Apple Health koppelen" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Health />;
 }

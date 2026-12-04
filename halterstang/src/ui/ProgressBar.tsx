@@ -15,6 +15,7 @@ export function ProgressBar({ value, color = colors.yellow, height = 8 }: Progre
   const percent = Math.round(fraction * 100);
   return (
     <View
+      accessible
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: percent }}
       style={[styles.track, { height }]}

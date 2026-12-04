@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Doel } from '@/features/start/Doel';
 
 export default function DoelRoute() {
-  return (
-    <Screen>
-      <Header />
-      <EmptyState title="Doel kiezen" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Doel />;
 }

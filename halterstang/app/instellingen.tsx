@@ -1,10 +1,5 @@
-import { EmptyState, Header, Screen } from '@/ui';
+import { Instellingen } from '@/features/instellingen/Instellingen';
 
 export default function InstellingenRoute() {
-  return (
-    <Screen>
-      <Header back={{ label: 'Vandaag', href: '/' }} />
-      <EmptyState title="Instellingen" hint="Nog niet gebouwd" />
-    </Screen>
-  );
+  return <Instellingen />;
 }

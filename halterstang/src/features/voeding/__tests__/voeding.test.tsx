@@ -19,6 +19,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   setStorage(memoryStorage());
   clearAllData();
+  useSettings.getState().update({ onboarded: true }); // de poort stuurt anders naar start/doel
   fetchMock = jest.fn();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
 });

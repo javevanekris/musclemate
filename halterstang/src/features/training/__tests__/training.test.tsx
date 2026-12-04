@@ -16,6 +16,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   setStorage(memoryStorage());
   clearAllData();
+  useSettings.getState().update({ onboarded: true }); // de poort stuurt anders naar start/doel
   jest.mocked(Haptics.notificationAsync).mockClear();
 });
 

@@ -1,8 +1,22 @@
 import { router } from 'expo-router';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
+import { clearAllData, memoryStorage, setStorage, useSettings } from '@/data';
+
+beforeEach(() => {
+  setStorage(memoryStorage());
+  clearAllData();
+  // Zonder onboarding stuurt de poort elke route naar start/doel; dit bestand test de routes zelf.
+  useSettings.getState().update({ onboarded: true });
+});
+
 // Gebouwde schermen tonen geen "Nog niet gebouwd" meer; hun eigen tests staan in src/features.
 const built = new Set([
+  '/',
+  '/start/doel',
+  '/start/health',
+  '/start/weegschaal',
+  '/instellingen',
   '/training',
   '/training/schema/push-a',
   '/training/oefeningen',
@@ -52,9 +66,9 @@ const routes: [url: string, title: string][] = [
   ['/gewicht/wegen', 'Wegen'],
   ['/gewicht/lichaam', 'Nog geen meting'],
   ['/progressie/gewicht', 'Nog geen gewicht'],
-  ['/start/doel', 'Doel kiezen'],
-  ['/start/health', 'Apple Health koppelen'],
-  ['/start/weegschaal', 'Weegschaal koppelen'],
+  ['/start/doel', 'Wat wil je bereiken?'],
+  ['/start/health', 'Koppel Apple Health'],
+  ['/start/weegschaal', 'Koppel je weegschaal'],
   ['/instellingen', 'Instellingen'],
   ['/diagnose', 'Diagnose'],
 ];

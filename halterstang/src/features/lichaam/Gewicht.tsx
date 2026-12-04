@@ -131,7 +131,7 @@ export function Gewicht() {
           <>
             <Button title="Nu wegen" href="/gewicht/wegen" />
             <Txt muted size={14} style={styles.caption}>
-              {settings.scale ? 'Weegschaal verbonden via Bluetooth' : 'Geen weegschaal gekoppeld, je kunt je gewicht ook zelf invoeren'}
+              {settings.scale ? 'Weegschaal gekoppeld via Bluetooth' : 'Geen weegschaal gekoppeld, je kunt je gewicht ook zelf invoeren'}
             </Txt>
             <View style={styles.manual}>
               <Button title="Handmatig invoeren" variant="text" onPress={() => setAdding(true)} />

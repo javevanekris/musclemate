@@ -1,0 +1,464 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import {
+  clearAllData, loadDemoData, memoryStorage, setStorage, useBody, useNutrition, useSettings, useSleep, useTraining,
+} from '@/data';
+import { health as realHealth, setHealth, type HealthAccess } from '@/services/health';
+import { setScale } from '@/services/scale';
+import type { ScaleService } from '@/services/scale';
+
+// Donderdag 3 december 2026, 17:00: de dag van de ontwerpen en de demodata.
+const NOW = new Date(2026, 11, 3, 17);
+
+// De eerste test laadt de hele routeboom; met een koude cache duurt dat langer dan 5 s.
+jest.setTimeout(30000);
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW });
+  setStorage(memoryStorage());
+  clearAllData();
+  useSettings.getState().update({ onboarded: true });
+});
+
+afterEach(() => {
+  setScale(null);
+  setHealth(null);
+  jest.useRealTimers();
+});
+
+const open = (url: string) => renderRouter('./app', { initialUrl: url });
+const noNaN = () => expect(JSON.stringify(screen.toJSON())).not.toContain('NaN');
+const settings = () => useSettings.getState().settings;
+const firstRun = () => useSettings.getState().update({ onboarded: false });
+const fakeHealth = (access: HealthAccess) => setHealth({ ...realHealth, requestAccess: () => Promise.resolve(access) });
+const fakeScale = (): ScaleService => ({
+  scan: (onDevice) => {
+    onDevice({ id: 'ev1', name: 'Evolve EV10765' });
+    return () => undefined;
+  },
+  measure: () => Promise.reject(new Error('niet nodig')),
+});
+
+describe('Vandaag met lege stores', () => {
+  beforeEach(() => useTraining.setState({ routines: [], workouts: [], active: null }));
+
+  it('toont een lege staat met een hint, zonder NaN', async () => {
+    await open('/');
+    expect(screen.getByText('Nog geen schema voor vandaag')).toBeTruthy();
+    expect(screen.getByText('Schema maken')).toBeTruthy();
+    expect(screen.getByText('Donderdag 3 december')).toBeTruthy();
+    noNaN();
+  });
+
+  it('toont kcal, slaap en gewicht zonder gegevens', async () => {
+    await open('/');
+    expect(screen.getByText('2.400')).toBeTruthy();
+    expect(screen.getByText('0 van 2.400')).toBeTruthy();
+    expect(screen.getByText('Nog niet gewogen')).toBeTruthy();
+    expect(screen.getByText('Nog geen slaap ingevoerd')).toBeTruthy();
+    noNaN();
+  });
+
+  it('zonder doelen toont het geen NaN', async () => {
+    useSettings.getState().update({ goalWeightKg: null, goalKcal: 0, goalSleepMin: 0 });
+    await open('/');
+    noNaN();
+  });
+});
+
+describe('Vandaag met demodata', () => {
+  beforeEach(() => loadDemoData(NOW));
+
+  it('toont Push A, 760 kcal over en de datum', async () => {
+    await open('/');
+    expect(screen.getByText('Push A')).toBeTruthy();
+    expect(screen.getByText('760')).toBeTruthy();
+    expect(screen.getByText('kcal over')).toBeTruthy();
+    expect(screen.getByText('1.640 van 2.400')).toBeTruthy();
+    expect(screen.getByText('Donderdag 3 december')).toBeTruthy();
+    expect(screen.getByText('4 oefeningen, ongeveer 50 min')).toBeTruthy();
+    expect(screen.getByText('Eerste oefening: bankdrukken met 70 kg')).toBeTruthy();
+    expect(screen.getByText('Start training')).toBeTruthy();
+    noNaN();
+  });
+
+  it('toont slaap en gewicht met de voortgang naar het doel', async () => {
+    await open('/');
+    expect(screen.getByText('7:12')).toBeTruthy();
+    expect(screen.getByText('uur geslapen')).toBeTruthy();
+    expect(screen.getByText('Doel 8 uur')).toBeTruthy();
+    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.getByText('kg vanochtend')).toBeTruthy();
+    expect(screen.getByText('Doel 80,0 kg')).toBeTruthy();
+    const bars = screen.getAllByRole('progressbar').map((b) => b.props.accessibilityValue.now);
+    expect(bars).toEqual([68, 90, 61]);
+  });
+
+  it('boven het doel staat er "kcal erover"', async () => {
+    useSettings.getState().update({ goalKcal: 1500 });
+    await open('/');
+    expect(screen.getByText('140')).toBeTruthy();
+    expect(screen.getByText('kcal erover')).toBeTruthy();
+  });
+
+  it('Start training start het schema en opent de sessie', async () => {
+    await open('/');
+    await fireEvent.press(screen.getByText('Start training'));
+    expect(useTraining.getState().active?.routineId).toBe('push-a');
+    expect(screen).toHavePathname('/training/sessie');
+  });
+
+  it('een lopende training heeft "Ga verder met training"', async () => {
+    useTraining.getState().startWorkout('push-a');
+    await open('/');
+    expect(screen.getByText('Ga verder met training')).toBeTruthy();
+    expect(screen.queryByText('Start training')).toBeNull();
+  });
+
+  it('na een training van vandaag staat er "Vandaag getraind"', async () => {
+    useTraining.getState().startWorkout('push-a');
+    useTraining.getState().logSet({ exerciseId: 'bankdrukken', weightKg: 70, reps: 8 });
+    useTraining.getState().finishWorkout();
+    await open('/');
+    expect(screen.getByText('Vandaag getraind')).toBeTruthy();
+    expect(screen.queryByText('Start training')).toBeNull();
+  });
+
+  it('de kcal-rij opent Voeding', async () => {
+    await open('/');
+    await fireEvent.press(screen.getByText('kcal over'));
+    expect(screen).toHavePathname('/voeding');
+  });
+
+  it('het tandwiel opent Instellingen', async () => {
+    await open('/');
+    await fireEvent.press(screen.getByLabelText('Instellingen'));
+    expect(screen).toHavePathname('/instellingen');
+  });
+
+  it('de slaaprij opent Slaap', async () => {
+    await open('/');
+    await fireEvent.press(screen.getByText('uur geslapen'));
+    expect(screen).toHavePathname('/slaap');
+  });
+
+  it('de gewichtsrij opent Gewicht', async () => {
+    await open('/');
+    await fireEvent.press(screen.getByText('kg vanochtend'));
+    expect(screen).toHavePathname('/gewicht');
+  });
+});
+
+describe('start', () => {
+  beforeEach(() => firstRun());
+
+  it('Doel: een doel kiezen zet het kcal-voorstel en Verder gaat naar Health', async () => {
+    await open('/start/doel');
+    expect(screen.getByText('Stap 2 van 4')).toBeTruthy();
+    expect(screen.getByText('Voorstel: 2.650 kcal en 160 g eiwit per dag.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Spiermassa opbouwen'));
+    expect(settings()).toMatchObject({ goalType: 'opbouwen', goalKcal: 2900 });
+    expect(screen.getByText('Voorstel: 2.900 kcal en 160 g eiwit per dag.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Afvallen en sterker worden'));
+    expect(settings()).toMatchObject({ goalType: 'afvallen', goalKcal: 2400 });
+    await fireEvent.press(screen.getByText('Verder'));
+    expect(screen).toHavePathname('/start/health');
+  });
+
+  it('Doel: Verder past het voorstel toe op het ongewijzigde standaarddoel', async () => {
+    await open('/start/doel');
+    await fireEvent.press(screen.getByText('Verder'));
+    expect(settings()).toMatchObject({ goalType: 'behouden', goalKcal: 2650 });
+  });
+
+  it('Doel: doelgewicht en trainingen per week zijn te typen', async () => {
+    await open('/start/doel');
+    await fireEvent.changeText(screen.getByLabelText('Doelgewicht'), '80,5');
+    await fireEvent(screen.getByLabelText('Doelgewicht'), 'submitEditing');
+    expect(settings().goalWeightKg).toBe(80.5);
+    await fireEvent.changeText(screen.getByLabelText('Trainingen per week'), '3');
+    await fireEvent(screen.getByLabelText('Trainingen per week'), 'submitEditing');
+    expect(settings().workoutsPerWeek).toBe(3);
+  });
+
+  it('Doel: Gewicht nu komt uit de laatste meting', async () => {
+    useBody.getState().addWeight({ at: NOW.toISOString(), weightKg: 82.4, source: 'handmatig' });
+    await open('/start/doel');
+    expect(screen.getByText('82,4 kg')).toBeTruthy();
+  });
+
+  it('Health: Toegang geven met "granted" zet healthEnabled en gaat naar de weegschaal', async () => {
+    fakeHealth('granted');
+    await open('/start/health');
+    expect(screen.getByText('Stap 3 van 4')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Toegang geven'));
+    expect(settings().healthEnabled).toBe(true);
+    expect(screen).toHavePathname('/start/weegschaal');
+  });
+
+  it('Health: "unavailable" toont een gewone regel en laat je verder gaan', async () => {
+    fakeHealth('unavailable');
+    await open('/start/health');
+    await fireEvent.press(screen.getByText('Toegang geven'));
+    expect(settings().healthEnabled).toBe(false);
+    expect(
+      screen.getByText('Apple Health is op dit toestel niet beschikbaar. Je kunt alles handmatig invoeren.'),
+    ).toBeTruthy();
+    expect(screen).toHavePathname('/start/health');
+    await fireEvent.press(screen.getByText('Verder'));
+    expect(screen).toHavePathname('/start/weegschaal');
+  });
+
+  it('Health: "denied" laat healthEnabled uit en toont een regel', async () => {
+    fakeHealth('denied');
+    await open('/start/health');
+    await fireEvent.press(screen.getByText('Toegang geven'));
+    expect(settings().healthEnabled).toBe(false);
+    expect(screen.getByText(/Geen toegang gekregen/)).toBeTruthy();
+    expect(screen.getByText('Verder')).toBeTruthy();
+  });
+
+  it('Health: met de terugval (zonder HealthKit) is Apple Health niet beschikbaar', async () => {
+    await open('/start/health');
+    await fireEvent.press(screen.getByText('Toegang geven'));
+    await act(async () => undefined);
+    expect(screen.getByText(/niet beschikbaar/)).toBeTruthy();
+  });
+
+  it('Health: Nu overslaan gaat door zonder Health aan te zetten', async () => {
+    await open('/start/health');
+    await fireEvent.press(screen.getByText('Nu overslaan'));
+    expect(settings().healthEnabled).toBe(false);
+    expect(screen).toHavePathname('/start/weegschaal');
+  });
+
+  it('Weegschaal: een gevonden apparaat is te koppelen', async () => {
+    setScale(fakeScale());
+    await open('/start/weegschaal');
+    expect(screen.getByText('Stap 4 van 4')).toBeTruthy();
+    expect(screen.getByText('Evolve EV10765')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Koppelen'));
+    expect(settings().scale).toEqual({ id: 'ev1', name: 'Evolve EV10765' });
+    expect(screen.getByText('Gekoppeld')).toBeTruthy();
+  });
+
+  it('Weegschaal: zonder apparaat verschijnt na een tijd "Geen weegschaal gevonden"', async () => {
+    await open('/start/weegschaal');
+    expect(screen.getByText('Weegschaal zoeken...')).toBeTruthy();
+    await act(() => jest.advanceTimersByTime(21000));
+    expect(screen.getByText('Geen weegschaal gevonden')).toBeTruthy();
+    expect(screen.getByText('Opnieuw zoeken')).toBeTruthy();
+  });
+
+  it('Weegschaal: lengte, geboortejaar en geslacht komen in het profiel', async () => {
+    await open('/start/weegschaal');
+    await fireEvent.changeText(screen.getByLabelText('Lengte'), '180');
+    await fireEvent(screen.getByLabelText('Lengte'), 'submitEditing');
+    await fireEvent.changeText(screen.getByLabelText('Geboortejaar'), '1990');
+    await fireEvent(screen.getByLabelText('Geboortejaar'), 'submitEditing');
+    await fireEvent.press(screen.getByText('Man'));
+    expect(settings().profile).toEqual({ heightCm: 180, birthYear: 1990, sex: 'm' });
+    await fireEvent.press(screen.getByText('Vrouw'));
+    expect(settings().profile.sex).toBe('v');
+    expect(screen.getByText(/alleen .*lichaamssamenstelling/i)).toBeTruthy();
+  });
+
+  it('Weegschaal: een geboortejaar dat geen vier cijfers is wordt geweigerd', async () => {
+    await open('/start/weegschaal');
+    await fireEvent.changeText(screen.getByLabelText('Geboortejaar'), '90');
+    await fireEvent(screen.getByLabelText('Geboortejaar'), 'submitEditing');
+    expect(settings().profile.birthYear).toBeNull();
+    expect(screen.getByText('Vul een jaar van vier cijfers in, bijvoorbeeld 1990')).toBeTruthy();
+  });
+
+  it('Later koppelen zet onboarded en opent Vandaag', async () => {
+    await open('/start/weegschaal');
+    expect(settings().onboarded).toBe(false);
+    await fireEvent.press(screen.getByText('Later koppelen'));
+    expect(settings().onboarded).toBe(true);
+    expect(screen).toHavePathname('/');
+  });
+
+  it('Klaar zet onboarded en opent Vandaag', async () => {
+    await open('/start/weegschaal');
+    await fireEvent.press(screen.getByText('Klaar'));
+    expect(settings().onboarded).toBe(true);
+    expect(screen).toHavePathname('/');
+  });
+
+  it('de hele eerste keer: van Doel naar Vandaag', async () => {
+    fakeHealth('granted');
+    await open('/start/doel');
+    await fireEvent.press(screen.getByText('Verder'));
+    await fireEvent.press(screen.getByText('Toegang geven'));
+    await fireEvent.press(screen.getByText('Later koppelen'));
+    expect(screen).toHavePathname('/');
+    expect(settings().onboarded).toBe(true);
+  });
+});
+
+describe('start vanuit Instellingen (al onboarded)', () => {
+  it('Health: Nu overslaan en Toegang geven keren terug naar Instellingen', async () => {
+    fakeHealth('granted');
+    await open('/instellingen');
+    await fireEvent.press(screen.getByText('Apple Health'));
+    expect(screen).toHavePathname('/start/health');
+    expect(screen.queryByText(/Stap \d van 4/)).toBeNull();
+    await fireEvent.press(screen.getByText('Toegang geven'));
+    expect(settings().healthEnabled).toBe(true);
+    expect(screen).toHavePathname('/instellingen');
+    expect(settings().onboarded).toBe(true);
+  });
+
+  it('Weegschaal: Klaar keert terug naar Instellingen en laat het schema met rust', async () => {
+    await open('/instellingen');
+    await fireEvent.press(screen.getByText('Weegschaal'));
+    expect(screen).toHavePathname('/start/weegschaal');
+    await fireEvent.press(screen.getByText('Klaar'));
+    expect(screen).toHavePathname('/instellingen');
+  });
+
+  it('Health: Terug gaat naar Instellingen, niet naar Doel', async () => {
+    await open('/instellingen');
+    await fireEvent.press(screen.getByText('Apple Health'));
+    await fireEvent.press(screen.getByText('Terug'));
+    expect(screen).toHavePathname('/instellingen');
+  });
+});
+
+describe('Instellingen', () => {
+  it('rendert met lege stores, zonder NaN', async () => {
+    await open('/instellingen');
+    expect(screen.getByText('Instellingen')).toBeTruthy();
+    expect(screen.getByText('Voorbeelddata laden')).toBeTruthy();
+    expect(screen.getByText('Alles wissen')).toBeTruthy();
+    expect(screen.queryByText(/CSV/)).toBeNull();
+    noNaN();
+  });
+
+  it('rendert met demodata, zonder NaN', async () => {
+    loadDemoData(NOW);
+    await open('/instellingen');
+    expect(screen.getByDisplayValue('2.400')).toBeTruthy();
+    expect(screen.getByDisplayValue('80,0')).toBeTruthy();
+    expect(screen.getByDisplayValue('8')).toBeTruthy();
+    noNaN();
+  });
+
+  it('een kcal-doel van 2.500 wordt 2500', async () => {
+    await open('/instellingen');
+    await fireEvent.changeText(screen.getByLabelText('Calorieën'), '2.500');
+    await fireEvent(screen.getByLabelText('Calorieën'), 'submitEditing');
+    expect(settings().goalKcal).toBe(2500);
+    expect(screen.getByDisplayValue('2.500')).toBeTruthy();
+  });
+
+  it('een kcal-doel met punt of zonder punt werkt, onzin wordt teruggezet', async () => {
+    await open('/instellingen');
+    await fireEvent.changeText(screen.getByLabelText('Calorieën'), '2300');
+    await fireEvent(screen.getByLabelText('Calorieën'), 'blur');
+    expect(settings().goalKcal).toBe(2300);
+    await fireEvent.changeText(screen.getByLabelText('Calorieën'), 'veel');
+    await fireEvent(screen.getByLabelText('Calorieën'), 'blur');
+    expect(settings().goalKcal).toBe(2300);
+    expect(screen.getByText('Vul een heel getal in')).toBeTruthy();
+  });
+
+  it('eiwit, gewicht (komma of punt), slaap en training zijn te typen', async () => {
+    await open('/instellingen');
+    const type = async (label: string, text: string) => {
+      await fireEvent.changeText(screen.getByLabelText(label), text);
+      await fireEvent(screen.getByLabelText(label), 'submitEditing');
+    };
+    await type('Eiwit', '170');
+    await type('Gewicht', '79,5');
+    await type('Slaap', '7,5');
+    await type('Stang', '15');
+    await type('Rust tussen sets', '2:30');
+    expect(settings()).toMatchObject({
+      goalProteinG: 170, goalWeightKg: 79.5, goalSleepMin: 450, barKg: 15, restSec: 150,
+    });
+    await type('Gewicht', '80.5');
+    expect(settings().goalWeightKg).toBe(80.5);
+    await type('Gewicht', '');
+    expect(settings().goalWeightKg).toBeNull();
+  });
+
+  it('schijven zijn aan en uit te zetten', async () => {
+    await open('/instellingen');
+    expect(settings().platesKg).toEqual([25, 20, 15, 10, 5, 2.5, 1.25]);
+    await fireEvent.press(screen.getByLabelText('Schijf 1,25 kg'));
+    expect(settings().platesKg).toEqual([25, 20, 15, 10, 5, 2.5]);
+    expect(screen.getByLabelText('Schijf 1,25 kg').props.accessibilityState.selected).toBe(false);
+    await fireEvent.press(screen.getByLabelText('Schijf 1,25 kg'));
+    expect(settings().platesKg).toEqual([25, 20, 15, 10, 5, 2.5, 1.25]);
+    await fireEvent.press(screen.getByLabelText('Schijf 25 kg'));
+    expect(settings().platesKg).toEqual([20, 15, 10, 5, 2.5, 1.25]);
+  });
+
+  it('de laatste schijf blijft aan', async () => {
+    useSettings.getState().update({ platesKg: [5] });
+    await open('/instellingen');
+    await fireEvent.press(screen.getByLabelText('Schijf 5 kg'));
+    expect(settings().platesKg).toEqual([5]);
+  });
+
+  it('rijen naar Apple Health, Weegschaal en Diagnose', async () => {
+    useSettings.getState().update({ healthEnabled: true, scale: { id: 'ev1', name: 'Evolve EV10765' } });
+    await open('/instellingen');
+    expect(screen.getByText('Aan')).toBeTruthy();
+    expect(screen.getByText('Evolve EV10765, gekoppeld')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Diagnose'));
+    expect(screen).toHavePathname('/diagnose');
+  });
+
+  it('Voorbeelddata laden vult de stores', async () => {
+    await open('/instellingen');
+    await fireEvent.press(screen.getByText('Voorbeelddata laden'));
+    expect(useTraining.getState().workouts.length).toBeGreaterThan(0);
+    expect(useNutrition.getState().entries.length).toBeGreaterThan(0);
+    expect(useSleep.getState().nights).toHaveLength(28);
+    expect(screen.getByText('Voorbeelddata geladen')).toBeTruthy();
+  });
+
+  it('Voorbeelddata laden vraagt bevestiging als er al eigen gegevens zijn', async () => {
+    useBody.getState().addWeight({ at: NOW.toISOString(), weightKg: 70, source: 'handmatig' });
+    await open('/instellingen');
+    await fireEvent.press(screen.getByText('Voorbeelddata laden'));
+    expect(useBody.getState().weights).toHaveLength(1);
+    expect(screen.getByText(/vervangt je eigen gegevens/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Ja, laden'));
+    expect(useBody.getState().weights.length).toBeGreaterThan(1);
+  });
+
+  it('Alles wissen vraagt bevestiging en Annuleren wist niets', async () => {
+    loadDemoData(NOW);
+    await open('/instellingen');
+    await fireEvent.press(screen.getByText('Alles wissen'));
+    expect(screen.getByText(/kan niet ongedaan worden gemaakt/)).toBeTruthy();
+    expect(useTraining.getState().workouts.length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByText('Annuleren'));
+    expect(useTraining.getState().workouts.length).toBeGreaterThan(0);
+    expect(screen.queryByText(/kan niet ongedaan worden gemaakt/)).toBeNull();
+  });
+
+  it('Alles wissen na bevestiging wist alles en keert terug naar de eerste keer', async () => {
+    loadDemoData(NOW);
+    await open('/instellingen');
+    await fireEvent.press(screen.getByText('Alles wissen'));
+    await fireEvent.press(screen.getByText('Ja, alles wissen'));
+    expect(useTraining.getState().workouts).toEqual([]);
+    expect(useBody.getState().weights).toEqual([]);
+    expect(settings().onboarded).toBe(false);
+    expect(screen).toHavePathname('/start/doel');
+  });
+});
+
+describe('Gewicht', () => {
+  it('zegt "gekoppeld" als de weegschaal alleen gekoppeld is', async () => {
+    useSettings.getState().update({ scale: { id: 'ev1', name: 'Evolve EV10765' } });
+    await open('/gewicht');
+    expect(screen.getByText('Weegschaal gekoppeld via Bluetooth')).toBeTruthy();
+    expect(screen.queryByText(/verbonden/)).toBeNull();
+  });
+});
