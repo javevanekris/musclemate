@@ -17,7 +17,9 @@ halterstang/
   src/domain/              pure rekenlogica en types, geen React, geen native
   src/data/                opslag, stores, startdata, voorbeelddata
   src/services/            Apple Health, weegschaal, voedingsdatabase achter interfaces
+  src/platform/            doelwit van de build (`isArtifact`, artifact-teksten) en het klembord van de browser
   src/features/<naam>/     schermen per onderdeel
+  scripts/                 build-artifact.mjs (artifact bouwen) en serve-artifact.mjs (proefomgeving op poort 8090)
 ```
 
 Afhankelijkheden lopen één kant op: `features` gebruikt `ui`, `data`, `services`, `domain`. `data` en `services` gebruiken `domain`. `domain` gebruikt niets. Native modules worden alleen geïmporteerd in bestanden die op `.ios.ts` eindigen; het gewone `.ts`-bestand ernaast is de terugval voor web en tests. Universele Expo-modules met een webversie (`expo-haptics`, `expo-keep-awake`) mogen direct geïmporteerd worden; de `.ios.ts`-regel geldt voor modules die alleen native bestaan (Bluetooth, HealthKit, camera).
@@ -133,7 +135,15 @@ Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Tra
 | Typecontrole | `npx tsc --noEmit` |
 | Tests | `npx jest` |
 | Bekijken in de browser | `npx expo start --web` |
-| Statische webversie | `npx expo export --platform web` (`web.output` is `single`, zodat `dist/` als losse app met `index.html` werkt en ook als Claude-artifact kan dienen; `dist/` staat in `.gitignore`) |
+| Statische webversie | `npx expo export --platform web` (`web.output` is `single`, zodat `dist/` als losse app met `index.html` werkt; `dist/` staat in `.gitignore`) |
+| Claude-artifact | `npm run build:artifact` schrijft één zelfstandig `artifact/index.html` (export in `dist-artifact/`; beide in `.gitignore`) |
+| Artifact proberen | `node halterstang/scripts/serve-artifact.mjs` vanuit de repo, of `halterstang-artifact` in `.claude/launch.json`: `/` toont het in een frame met sandbox en strenge CSP, `/hostile` via srcdoc zonder eigen origin |
 | Bouwen naar een IPA | de workflow `.github/workflows/ios.yml`, zie [SIDELOAD.md](SIDELOAD.md) |
+
+### Artifact-editie
+
+`EXPO_PUBLIC_HS_TARGET=artifact` zet de artifact-modus aan. Alleen `src/platform/target.ts` leest de vlag (`isArtifact()`, `artifactText(key)`); de teksten staan achter de vlag, zodat een gewone build ze bij het bouwen weglaat. In de modus gaat de eerste start van Doel direct naar Vandaag, verbergt Instellingen de koppelingen, toont Wegen meteen het formulier, zeggen zoeken en scannen dat de productdatabase er niet is, valt de keukenweegschaal weg en kopieert Diagnose het log naar het klembord in plaats van te delen. Gegevens staan in `localStorage` van de browser; lukt dat niet, dan werkt de app in het geheugen met de opslagmelding.
+
+`build-artifact.mjs` zet alle chunks inline en laat een opstartscript eerst draaien: dat zet `__loadBundleAsync` vast op een loader die niets ophaalt (de chunks staan al in de pagina), zet het adres op `/` en vangt een geweigerde `pushState`/`replaceState` op door het zonder adres opnieuw te proberen. De letters staan als data-URI in `<style id="expo-generated-fonts">`, zodat `useFonts` meteen klaar is. In tests zet `withArtifactTarget()` uit `src/platform/testing.ts` de vlag per test aan en ruimt hem op.
 
 Tests: `@testing-library/react-native` 14 rendert asynchroon, dus `await render(...)`. Jest draait als iOS; `jest.resolver.js` kiest voor eigen bestanden het gewone bestand naast een `.ios.ts(x)`-bestand, zodat native modules in tests niet geladen worden.
