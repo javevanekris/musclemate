@@ -1,4 +1,4 @@
-import { hm, kg, nl, parseDecimal, signed } from '../format';
+import { decimal, hm, kg, nl, parseDecimal, signed } from '../format';
 
 describe('format', () => {
   it('nl', () => {
@@ -28,5 +28,18 @@ describe('format', () => {
     expect(parseDecimal(' 70 ')).toBe(70);
     expect(parseDecimal('abc')).toBeNull();
     expect(parseDecimal('')).toBeNull();
+  });
+
+  it('decimal schrijft negatieve getallen met het minteken', () => {
+    expect(decimal(-1.5)).toBe('−1,5');
+    expect(decimal(-3.7, 1)).toBe('−3,7');
+    expect(decimal(82.4, 1)).toBe('82,4');
+    expect(decimal(80, 1)).toBe('80,0');
+    expect(kg(-2.5)).toBe('−2,5 kg');
+  });
+
+  it('parseDecimal leest het minteken terug', () => {
+    expect(parseDecimal('−1,5')).toBe(-1.5);
+    expect(parseDecimal(decimal(-3.7, 1))).toBe(-3.7);
   });
 });

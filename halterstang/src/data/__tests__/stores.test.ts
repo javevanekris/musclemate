@@ -131,6 +131,15 @@ describe('demo data', () => {
     expect(useTraining.getState().workouts.length).toBeGreaterThanOrEqual(30);
   });
 
+  it('de wekelijkse voorbeeldgewichten hebben een vetpercentage, zodat de verandering een getal wordt', () => {
+    loadDemoData(now);
+    const weekly = useBody.getState().weights.filter((w) => w.at < new Date(2026, 10, 30).toISOString());
+    expect(weekly.length).toBeGreaterThanOrEqual(10);
+    for (const w of weekly) expect(w.fatPct).toBeGreaterThan(15);
+    const fats = useBody.getState().weights.filter((w) => w.fatPct !== undefined).sort((a, b) => a.at.localeCompare(b.at));
+    expect(fats[0].fatPct!).toBeGreaterThan(fats[fats.length - 1].fatPct!);
+  });
+
   it('clearAllData maakt alles leeg en zet de standaardinstellingen terug', () => {
     loadDemoData(now);
     clearAllData();

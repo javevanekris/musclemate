@@ -41,9 +41,10 @@ function demoMeals(now: Date): MealEntry[] {
 function demoWeights(now: Date): WeightEntry[] {
   const monday = startOfWeek(now);
   const weekly = [86.1, 85.8, 85.5, 85.2, 84.9, 84.6, 84.3, 84.0, 83.6, 83.2, 82.9];
+  const weeklyFat = [21.4, 21.2, 21.0, 20.7, 20.4, 20.1, 19.9, 19.6, 19.4, 19.2, 19.0];
   const list: WeightEntry[] = weekly.map((kg, i) => {
     const d = addDays(monday, -7 * (weekly.length - i));
-    return { id: `demo-w-${toISODate(d)}`, at: at(d, 7, 10).toISOString(), weightKg: kg, source: 'weegschaal' };
+    return { id: `demo-w-${toISODate(d)}`, at: at(d, 7, 10).toISOString(), weightKg: kg, fatPct: weeklyFat[i], source: 'weegschaal' };
   });
   const days = (now.getDay() + 6) % 7 + 1; // maandag t/m vandaag
   for (let i = 0; i < days; i++) {

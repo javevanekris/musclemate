@@ -4,7 +4,7 @@ const MINUS = '\u2212';
 /** 1.25 → "1,25"; zonder decimals blijft het getal zoals het is, met decimals een vast aantal cijfers (80 → "80,0"). Geen duizendtalscheiding. */
 export function decimal(value: number, decimals?: number): string {
   const text = decimals === undefined ? String(value) : value.toFixed(decimals);
-  return text.replace('.', ',');
+  return text.replace('.', ',').replace('-', MINUS);
 }
 
 /** nl(1640) → "1.640", nl(82.4, 1) → "82,4". */
@@ -39,7 +39,7 @@ export function signed(value: number, decimals = 0): string {
 
 /** Leest "82,4" of "82.4"; ongeldige of lege invoer geeft null. */
 export function parseDecimal(text: string): number | null {
-  const t = text.trim().replace(',', '.');
+  const t = text.trim().replace(',', '.').replace(MINUS, '-');
   if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
