@@ -23,7 +23,7 @@ De code moet eerst op de branch `main` op GitHub staan. De knop Run workflow ver
 5. Scroll onderaan naar Artifacts en download `Halterstang-ipa`. Pak het zip-bestand uit. Daarin zit `Halterstang.ipa`.
 6. In het logboek van de stap Signeren (ad hoc, voor sideloaden) staan de ingesloten entitlements. Staat daar `com.apple.developer.healthkit`, dan zit de Apple Health-rechtenvraag in de app.
 
-Mislukt de run, dan staat bij de run ook het artifact `xcodebuild-log`.
+Mislukt de run, dan staat bij de run ook het artifact `xcodebuild-log`. Een run die faalt in de teststap kan opnieuw starten met Re-run jobs.
 
 ## Installeren met Impactor
 
@@ -47,16 +47,18 @@ Met een gratis Apple ID verloopt de installatie na 7 dagen. De app start dan nie
 
 ## Wat je eerst controleert in de app
 
-Open het scherm Diagnose en loop dit na:
+Open direct na het installeren het scherm Diagnose (Instellingen, Diagnose), met beide weegschalen aan, en deel het log met Deel log voordat je de weegschermen van Wegen en Voeding beoordeelt. Sta Bluetooth toe als iOS erom vraagt. Is Bluetooth geweigerd, dan zegt Wegen alleen Geen weegschaal gevonden. Zet het dan aan onder Instellingen, Privacy en beveiliging, Bluetooth.
+
+Loop dit na:
 
 1. Apple Health: kijk wat de status zegt. Tik op Toegang geven en geef toestemming. Daarna moet Diagnose Ja tonen.
 2. Zoeken: zoek naar de weegschaal Evolve EV10765. Zoek daarna naar de keukenweegschaal KN2432LB.
 3. Tik op elk apparaat in de lijst. Ga op de weegschaal staan of leg iets op de keukenweegschaal. Kijk of er berichten binnenkomen.
-4. Deel het log met Deel log en stuur het naar de bouwer. Onbekende berichten zijn de invoer voor de volgende versie van de decoder.
+4. Deel het log met Deel log en stuur het naar de bouwer. Weegschalen die hun gewicht in de advertentie zetten staan in het log als regels met advertentie. Onbekende berichten zijn de invoer voor de volgende versie van de decoder.
 
-## Meldt Apple Health dat het niet beschikbaar is
+## Apple Health zegt Geen toegang gekregen
 
-Dan heeft het sideload-programma de HealthKit-entitlement waarschijnlijk niet meegenomen. Je kunt dan alles met handmatige invoer blijven doen. Alleen de import en export met Apple Health ontbreken. Controleer eerst in het logboek van de build of de entitlement aanwezig was. Stond hij er wel in, dan ligt het aan het signeren op de iPhone en is dat een reden om later het betaalde account te nemen.
+Op het Health-scherm van de app staat dan Geen toegang gekregen, ook als je niets hebt geweigerd. Waarschijnlijk heeft het sideload-programma de HealthKit-entitlement niet meegenomen, waardoor het toegangsverzoek faalt. Staat er Apple Health is op dit toestel niet beschikbaar, dan ondersteunt het toestel Health niet. Je kunt dan alles met handmatige invoer blijven doen. Alleen de import en export met Apple Health ontbreken. Controleer eerst in het logboek van de build of de entitlement aanwezig was. Stond hij er wel in, dan ligt het aan het signeren op de iPhone en is dat een reden om later het betaalde account te nemen.
 
 ## Met een betaald Apple Developer-account
 

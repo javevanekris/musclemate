@@ -60,7 +60,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Poort, tests
-        run: npx jest --ci
+        run: npx jest --ci --runInBand
 
       - name: Native iOS-project genereren
         run: npx expo prebuild --platform ios --clean --no-install
