@@ -1,0 +1,68 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import { NumberRow } from '../NumberRow';
+
+const ERROR = 'Vul een heel getal in';
+
+function setup(onCommit: (text: string) => boolean) {
+  return render(<NumberRow label="Calorieën" unit="kcal" value="2.400" error={ERROR} onCommit={onCommit} />);
+}
+
+describe('NumberRow typen', () => {
+  it('bewaart een geldige waarde terwijl je typt, zonder blur of klaar', async () => {
+    const onCommit = jest.fn(() => true);
+    await setup(onCommit);
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, '2600');
+    expect(onCommit).toHaveBeenCalledWith('2600');
+    // Het veld blijft de getypte tekst tonen.
+    expect(screen.getByLabelText('Calorieën').props.value).toBe('2600');
+  });
+
+  it('bewaart niets en toont niets bij een ongeldige waarde tijdens het typen', async () => {
+    const onCommit = jest.fn((text: string) => text !== '3x');
+    await setup(onCommit);
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, '3x');
+    expect(screen.queryByText(ERROR)).toBeNull();
+    // De aanroeper bewaart bij false niets (onCommit meldt false): de enige geslaagde aanroep zou een bewaring zijn.
+    expect(onCommit.mock.results.every((r) => r.value === false)).toBe(true);
+  });
+
+  it('toont de foutmelding pas bij blur', async () => {
+    await setup((text) => text !== '3x');
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, '3x');
+    expect(screen.queryByText(ERROR)).toBeNull();
+    await fireEvent(input, 'blur');
+    expect(screen.getByText(ERROR)).toBeTruthy();
+    expect(screen.getByLabelText('Calorieën').props.value).toBe('2.400');
+  });
+
+  it('verwerkt een geldige waarde niet nog een keer bij blur', async () => {
+    const onCommit = jest.fn(() => true);
+    await setup(onCommit);
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, '2600');
+    await fireEvent(input, 'blur');
+    await fireEvent(input, 'submitEditing');
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(ERROR)).toBeNull();
+  });
+
+  it('wist de foutmelding zodra de tekst weer geldig is', async () => {
+    await setup((text) => text === '2600');
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, 'x');
+    await fireEvent(input, 'blur');
+    expect(screen.getByText(ERROR)).toBeTruthy();
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, '2600');
+    expect(screen.queryByText(ERROR)).toBeNull();
+  });
+});

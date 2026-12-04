@@ -241,6 +241,24 @@ describe('trainingsverloop', () => {
     expect(useTraining.getState().active!.sets[0]).toMatchObject({ weightKg: 72.5, reps: 10 });
   });
 
+  it('getypt gewicht telt mee zonder blur of klaar op het toetsenbord', async () => {
+    useTraining.getState().startWorkout('push-a');
+    await open('/training/sessie');
+    await fireEvent.press(screen.getByLabelText('Gewicht typen'));
+    await fireEvent.changeText(screen.getByLabelText('Gewicht'), '72,5');
+    await fireEvent.press(screen.getByText('Set klaar'));
+    expect(useTraining.getState().active!.sets[0]).toMatchObject({ weightKg: 72.5, reps: 8 });
+  });
+
+  it('getypte herhalingen tellen mee zonder blur of klaar op het toetsenbord', async () => {
+    useTraining.getState().startWorkout('push-a');
+    await open('/training/sessie');
+    await fireEvent.press(screen.getByLabelText('Herhalingen typen'));
+    await fireEvent.changeText(screen.getByLabelText('Herhalingen'), '10');
+    await fireEvent.press(screen.getByText('Set klaar'));
+    expect(useTraining.getState().active!.sets[0]).toMatchObject({ weightKg: 70, reps: 10 });
+  });
+
   it('ongeldige invoer laat het gewicht ongemoeid', async () => {
     useTraining.getState().startWorkout('push-a');
     await open('/training/sessie');

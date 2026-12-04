@@ -18,8 +18,8 @@ export type StepperProps = {
   minusLabel: string;
   plusLabel: string;
   /**
-   * Maakt het getal typbaar: een tik opent een invoerveld en bij klaar of verlaten komt de getypte tekst
-   * ongewijzigd binnen. Lezen (komma of punt) en controleren doet de aanroeper, bijvoorbeeld met parseDecimal.
+   * Maakt het getal typbaar: een tik opent een invoerveld en elke getypte tekst komt ongewijzigd binnen,
+   * ook onvolledige of ongeldige ("72,", "abc"). Lezen (komma of punt) en controleren doet de aanroeper, bijvoorbeeld met parseDecimal.
    */
   onEdit?: (text: string) => void;
   /** Toetsenbord bij typen: decimal (met komma) of numeric. */
@@ -42,11 +42,24 @@ export function Stepper({ label, value, onMinus, onPlus, minusLabel, plusLabel, 
     committed.current = false;
     setDraft(number);
   };
+  // Klaar of verlaten sluit alleen het veld; de tekst is al doorgegeven.
   const commit = () => {
     if (draft === null || committed.current) return;
     committed.current = true;
     setDraft(null);
-    onEdit?.(draft);
+  };
+
+  // Elke toets gaat meteen door: een decimal-pad of number-pad heeft geen klaar-toets en een tik op een knop laat het veld niet vervagen.
+  const change = (text: string) => {
+    setDraft(text);
+    onEdit?.(text);
+  };
+
+  // Een stapknop sluit het veld, zodat er geen verouderde getypte tekst naast de nieuwe waarde blijft staan.
+  const step = (action: () => void) => {
+    committed.current = true;
+    setDraft(null);
+    action();
   };
 
   let shown = <BigNumber value={number} unit={unit} size={size} />;
@@ -54,7 +67,7 @@ export function Stepper({ label, value, onMinus, onPlus, minusLabel, plusLabel, 
     shown = (
       <TextInput
         value={draft}
-        onChangeText={setDraft}
+        onChangeText={change}
         onSubmitEditing={commit}
         onBlur={commit}
         autoFocus
@@ -80,8 +93,8 @@ export function Stepper({ label, value, onMinus, onPlus, minusLabel, plusLabel, 
       </Txt>
       {shown}
       <View style={styles.buttons}>
-        <StepButton text={minusLabel} a11y={`${label} ${minusLabel}`} onPress={onMinus} />
-        <StepButton text={plusLabel} a11y={`${label} ${plusLabel}`} onPress={onPlus} />
+        <StepButton text={minusLabel} a11y={`${label} ${minusLabel}`} onPress={() => step(onMinus)} />
+        <StepButton text={plusLabel} a11y={`${label} ${plusLabel}`} onPress={() => step(onPlus)} />
       </View>
     </View>
   );
