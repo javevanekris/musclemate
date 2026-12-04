@@ -19,19 +19,19 @@ export const CLOCK_ERROR = 'Vul de tijden in als uu:mm, bijvoorbeeld 23:38';
 export const LENGTH_ERROR = 'Die nacht duurt langer dan 16 uur of is nul minuten';
 
 /**
- * Een nacht uit twee getypte tijden. Opstaan is vandaag; naar bed is gisteren als die tijd later op de klok staat
- * dan opstaan (23:38 en 06:50), anders vandaag (01:00 en 07:00).
+ * Een nacht uit twee getypte tijden. Opstaan is op `wakeDay`; naar bed is de dag ervoor als die tijd later op de klok
+ * staat dan opstaan (23:38 en 06:50), anders dezelfde dag (01:00 en 07:00).
  */
 export function nightFromTimes(
   bed: string,
   wake: string,
-  now: Date,
+  wakeDay: Date,
 ): { ok: true; night: SleepNight } | { ok: false; error: string } {
   const bedMin = parseClock(bed);
   const wakeMin = parseClock(wake);
   if (bedMin === null || wakeMin === null) return { ok: false, error: CLOCK_ERROR };
   const at = (dayOffset: number, minutes: number) =>
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, Math.floor(minutes / 60), minutes % 60);
+    new Date(wakeDay.getFullYear(), wakeDay.getMonth(), wakeDay.getDate() + dayOffset, Math.floor(minutes / 60), minutes % 60);
   const wakeAt = at(0, wakeMin);
   const bedAt = at(bedMin > wakeMin ? -1 : 0, bedMin);
   const minutes = sleepMinutes(bedAt.toISOString(), wakeAt.toISOString());

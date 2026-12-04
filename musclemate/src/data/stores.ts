@@ -124,6 +124,12 @@ export interface TrainingState {
   /** Sluit de actieve training af en geeft die terug (null als er geen was). */
   finishWorkout: (note?: string) => Workout | null;
   cancelWorkout: () => void;
+  /** Haalt de laatst gelogde set uit de lopende training. */
+  undoSet: () => void;
+  /** Verwijdert een afgeronde training met al haar sets. */
+  removeWorkout: (id: string) => void;
+  /** Verwijdert één set (op plek `index`) uit een afgeronde training. */
+  removeSet: (workoutId: string, index: number) => void;
   saveRoutine: (r: Routine) => void;
   deleteRoutine: (id: string) => void;
   addExercise: (e: Exercise) => void;
@@ -172,6 +178,12 @@ export const createTrainingStore = () =>
         return done;
       },
       cancelWorkout: () => set({ active: null }),
+      undoSet: () => set((st) => (st.active && st.active.sets.length ? { active: { ...st.active, sets: st.active.sets.slice(0, -1) } } : st)),
+      removeWorkout: (id) => set((st) => ({ workouts: st.workouts.filter((w) => w.id !== id) })),
+      removeSet: (workoutId, index) =>
+        set((st) => ({
+          workouts: st.workouts.map((w) => (w.id === workoutId ? { ...w, sets: w.sets.filter((_, i) => i !== index) } : w)),
+        })),
       saveRoutine: (r) => set((st) => ({ routines: upsertBy(st.routines, r, (x) => x.id) })),
       deleteRoutine: (id) => set((st) => ({ routines: st.routines.filter((r) => r.id !== id) })),
       addExercise: (e) => set((st) => ({ exercises: upsertBy(st.exercises, e, (x) => x.id) })),
@@ -207,6 +219,8 @@ export interface NutritionState {
   removeEntry: (id: string) => void;
   saveFood: (f: Food) => void;
   saveDish: (d: Dish) => void;
+  /** Verwijdert het gerecht. Wat je er al van at of inplande blijft staan: dat is een eigen regel met eigen waarden. */
+  deleteDish: (id: string) => void;
   saveSupplement: (s: Supplement) => void;
   /** Verwijdert het supplement en haalt het uit elke dag van het logboek. */
   deleteSupplement: (id: string) => void;
@@ -243,6 +257,7 @@ export const createNutritionStore = () =>
       removeEntry: (id) => set((st) => ({ entries: st.entries.filter((e) => e.id !== id) })),
       saveFood: (f) => set((st) => ({ foods: upsertBy(st.foods, f, (x) => x.id) })),
       saveDish: (d) => set((st) => ({ dishes: upsertBy(st.dishes, d, (x) => x.id) })),
+      deleteDish: (id) => set((st) => ({ dishes: st.dishes.filter((d) => d.id !== id) })),
       saveSupplement: (s) => set((st) => ({ supplements: upsertBy(st.supplements, s, (x) => x.id) })),
       deleteSupplement: (id) =>
         set((st) => ({

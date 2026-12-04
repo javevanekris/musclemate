@@ -27,6 +27,7 @@ export function SetLoggen() {
   const workouts = useTraining((s) => s.workouts);
   const exercises = useTraining((s) => s.exercises);
   const logSet = useTraining((s) => s.logSet);
+  const undoSet = useTraining((s) => s.undoSet);
   const settings = useSettings((s) => s.settings);
   const weights = useBody((s) => s.weights);
 
@@ -49,6 +50,11 @@ export function SetLoggen() {
           }
           action={{ title: 'Training afronden', onPress: () => router.push('/training/klaar') }}
         />
+        {active.sets.length ? (
+          <View style={styles.footer}>
+            <Button title="Laatste set ongedaan maken" variant="text" onPress={undoSet} />
+          </View>
+        ) : null}
       </Screen>
     );
   }
@@ -98,6 +104,7 @@ export function SetLoggen() {
       {/* Altijd een uitweg, ook voor een per ongeluk gestarte training: Klaar bewaart of gooit weg. */}
       <View style={styles.fill} />
       <View style={styles.footer}>
+        {active.sets.length ? <Button title="Laatste set ongedaan maken" variant="text" onPress={undoSet} /> : null}
         <Button
           title={active.sets.length ? 'Training nu afronden' : 'Training stoppen'}
           variant="text"

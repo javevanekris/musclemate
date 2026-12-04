@@ -7,9 +7,11 @@ import { addDays, monthNl, shortDateNl, startOfWeek, toISODate, weekdayNl } from
 import { nl } from '@/domain/format';
 import { volumeKg } from '@/domain/strength';
 import { colors, space } from '@/theme/tokens';
-import { Cond, EmptyState, Header, Screen, Tap, Txt, useFreshNow } from '@/ui';
+import type { Exercise, Workout } from '@/domain/types';
+import { Button, Cond, EmptyState, Header, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
-import { capitalize, joinNl } from './text';
+import { nameOf } from './hooks';
+import { capitalize, cardioBlockText, joinNl, weightText } from './text';
 
 const HEADS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 const RECENT = 10;
@@ -17,6 +19,11 @@ const RECENT = 10;
 /** B-Historie: kalender van een maand met de trainingsdagen, en de recente trainingen. */
 export function Historie() {
   const workouts = useTraining((s) => s.workouts);
+  const exercises = useTraining((s) => s.exercises);
+  const removeWorkout = useTraining((s) => s.removeWorkout);
+  const removeSet = useTraining((s) => s.removeSet);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   // 0 is deze maand, −1 de vorige.
   const [offset, setOffset] = useState(0);
 
@@ -99,17 +106,41 @@ export function Historie() {
               const start = new Date(w.startedAt);
               const minutes = w.finishedAt ? Math.round((Date.parse(w.finishedAt) - start.getTime()) / 60000) : null;
               return (
-                <View key={w.id} style={styles.row}>
-                  <Txt muted size={15} style={styles.dateCol}>
-                    {weekdayNl(start)} {shortDateNl(start)}
-                  </Txt>
-                  <Txt numberOfLines={1} style={styles.name}>
-                    {w.name}
-                  </Txt>
-                  <Txt muted size={15}>
-                    {minutes !== null ? `${minutes} min, ` : ''}
-                    {nl(volumeKg(w.sets))} kg
-                  </Txt>
+                <View key={w.id} style={styles.entry}>
+                  <Tap
+                    onPress={() => {
+                      setOpenId(openId === w.id ? null : w.id);
+                      setConfirmId(null);
+                    }}
+                    accessibilityLabel={`${w.name}, ${weekdayNl(start)} ${shortDateNl(start)}`}
+                    accessibilityState={{ expanded: openId === w.id }}
+                    style={styles.row}
+                  >
+                    <Txt muted size={15} style={styles.dateCol}>
+                      {weekdayNl(start)} {shortDateNl(start)}
+                    </Txt>
+                    <Txt numberOfLines={1} style={styles.name}>
+                      {w.name}
+                    </Txt>
+                    <Txt muted size={15}>
+                      {minutes !== null ? `${minutes} min, ` : ''}
+                      {nl(volumeKg(w.sets))} kg
+                    </Txt>
+                  </Tap>
+                  {openId === w.id ? (
+                    <Detail
+                      workout={w}
+                      exercises={exercises}
+                      confirming={confirmId === w.id}
+                      onConfirm={(on) => setConfirmId(on ? w.id : null)}
+                      onRemoveSet={(index) => removeSet(w.id, index)}
+                      onRemove={() => {
+                        removeWorkout(w.id);
+                        setOpenId(null);
+                        setConfirmId(null);
+                      }}
+                    />
+                  ) : null}
                 </View>
               );
             })}
@@ -119,6 +150,62 @@ export function Historie() {
         )}
       </View>
     </Screen>
+  );
+}
+
+/** De sets van één training, elk te verwijderen, en de training zelf met een bevestiging. */
+function Detail({
+  workout,
+  exercises,
+  confirming,
+  onConfirm,
+  onRemoveSet,
+  onRemove,
+}: {
+  workout: Workout;
+  exercises: Exercise[];
+  confirming: boolean;
+  onConfirm: (on: boolean) => void;
+  onRemoveSet: (index: number) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <View style={styles.detail}>
+      {workout.sets.length === 0 ? (
+        <Txt muted size={15} style={styles.noSets}>
+          Geen sets in deze training
+        </Txt>
+      ) : null}
+      {workout.sets.map((s, i) => {
+        const name = nameOf(exercises, s.exerciseId);
+        const what = s.cardio ? cardioBlockText(s.cardio) : `${weightText(s.weightKg)} × ${s.reps}`;
+        return (
+          <View key={`${s.doneAt}-${i}`} style={styles.setRow}>
+            <Txt size={15} numberOfLines={1} style={styles.name}>
+              {name}
+            </Txt>
+            <Txt muted size={15}>
+              {what}
+            </Txt>
+            <Tap onPress={() => onRemoveSet(i)} accessibilityLabel={`${name}, ${what} verwijderen`} style={styles.setRemove}>
+              <Txt size={15} weight={500} style={styles.underline}>
+                Verwijder
+              </Txt>
+            </Tap>
+          </View>
+        );
+      })}
+      {confirming ? (
+        <View style={styles.actions}>
+          <Button title="Ja, verwijder training" variant="text" onPress={onRemove} />
+          <Button title="Annuleren" variant="text" onPress={() => onConfirm(false)} />
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          <Button title="Training verwijderen" variant="text" onPress={() => onConfirm(true)} />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -160,10 +247,15 @@ const styles = StyleSheet.create({
   darkText: { color: colors.dark },
   list: { paddingTop: space.lg },
   heading: { marginBottom: 6 },
+  entry: { borderTopWidth: 1, borderTopColor: colors.line },
+  detail: { paddingBottom: space.sm },
+  noSets: { paddingVertical: space.sm },
+  setRow: { minHeight: space.touch, flexDirection: 'row', alignItems: 'center', columnGap: space.md },
+  setRemove: { minHeight: space.touch, justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, alignItems: 'center' },
   row: {
     minHeight: 52,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
     flexDirection: 'row',
     alignItems: 'center',
     columnGap: space.sm,

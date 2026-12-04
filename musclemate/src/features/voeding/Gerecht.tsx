@@ -43,6 +43,8 @@ export function Gerecht() {
 
 function Editor({ existing }: { existing: Dish | undefined }) {
   const saveDish = useNutrition((s) => s.saveDish);
+  const deleteDish = useNutrition((s) => s.deleteDish);
+  const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(existing?.name ?? '');
   const [favorite, setFavorite] = useState(existing?.favorite ?? false);
   const [ingredients, setIngredients] = useState<Ingredient[]>(existing?.ingredients ?? []);
@@ -60,12 +62,16 @@ function Editor({ existing }: { existing: Dish | undefined }) {
     setEditing(null);
   };
 
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/voeding/toevoegen');
+  };
+
   const save = () => {
     if (!canSave) return;
     once(() => {
       saveDish({ id: existing?.id ?? newId(), name: name.trim(), favorite, ingredients });
-      if (router.canGoBack()) router.back();
-      else router.replace('/voeding/toevoegen');
+      leave();
     });
   };
 
@@ -149,6 +155,30 @@ function Editor({ existing }: { existing: Dish | undefined }) {
 
         <View style={styles.spacer} />
         <Button title="Opslaan" disabled={!canSave} onPress={save} />
+        {existing ? (
+          confirming ? (
+            <View style={styles.confirm}>
+              <Txt muted size={15}>
+                Wat je al van dit gerecht at of inplande blijft staan.
+              </Txt>
+              <View style={styles.confirmActions}>
+                <Button
+                  title="Ja, verwijder gerecht"
+                  variant="text"
+                  onPress={() =>
+                    once(() => {
+                      deleteDish(existing.id);
+                      leave();
+                    })
+                  }
+                />
+                <Button title="Annuleren" variant="text" onPress={() => setConfirming(false)} />
+              </View>
+            </View>
+          ) : (
+            <Button title="Gerecht verwijderen" variant="text" align="center" onPress={() => setConfirming(true)} />
+          )
+        ) : null}
       </Screen>
     </KeyboardView>
   );
@@ -248,6 +278,8 @@ const styles = StyleSheet.create({
   add: { minHeight: space.touch, borderTopWidth: 1, borderTopColor: colors.line, justifyContent: 'center' },
   underline: { textDecorationLine: 'underline' },
   spacer: { flex: 1, minHeight: space.lg },
+  confirm: { paddingTop: space.md, rowGap: space.xs },
+  confirmActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, alignItems: 'center' },
   picker: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.md },
   search: {
     height: 52,
