@@ -10,7 +10,8 @@ import { colors, radius, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, ProgressBar, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { entriesOn } from './day';
-import { amountText, macroLine } from './food';
+import { amountText } from './food';
+import { NutrientTable } from './NutrientTable';
 import { plannedOn } from './plan';
 import { SupplementChecklist } from './SupplementChecklist';
 
@@ -182,9 +183,8 @@ function Entry({ entry, open, onToggle, onRemove }: { entry: MealEntry; open: bo
       </Tap>
       {open ? (
         <View style={styles.detail}>
-          <Txt muted size={14}>
-            {`${amountText(entry.grams, entry.unit)}, ${macroLine(entry)}`}
-          </Txt>
+          <Txt muted size={14}>{amountText(entry.grams, entry.unit)}</Txt>
+          <NutrientTable macros={entry} />
           <Button title="Verwijderen" variant="text" onPress={onRemove} />
         </View>
       ) : null}
@@ -214,6 +214,6 @@ const styles = StyleSheet.create({
   entryRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center' },
   time: { width: 56 },
   name: { flex: 1, minWidth: 0 },
-  detail: { paddingBottom: space.sm, alignItems: 'flex-start' },
+  detail: { paddingBottom: space.sm, alignItems: 'flex-start', rowGap: space.xs },
   spacer: { flex: 1, minHeight: space.lg },
 });

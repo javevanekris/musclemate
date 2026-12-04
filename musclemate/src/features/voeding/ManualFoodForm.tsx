@@ -5,7 +5,7 @@ import { newId, useNutrition } from '@/data';
 import { parseDecimal } from '@/domain/format';
 import type { AmountUnit, Food, ISODate } from '@/domain/types';
 import { colors, fonts, radius, space } from '@/theme/tokens';
-import { Button, Txt, useOnce } from '@/ui';
+import { Button, Tap, Txt, useOnce } from '@/ui';
 
 import { foodEntry, MAX_GRAMS, MIN_GRAMS, plannedFood } from './food';
 import { UnitChips } from './UnitChips';
@@ -17,6 +17,11 @@ function per100(text: string): number | null {
   if (text.trim() === '') return 0;
   const n = parseDecimal(text);
   return n !== null && n >= 0 && n <= MAX_PER_100 ? n : null;
+}
+
+/** Een extra waarde per 100 g of ml: leeg is onbekend; ongeldig of buiten 0 tot 1000 geeft null. */
+function optionalPer100(text: string): number | undefined | null {
+  return text.trim() === '' ? undefined : per100(text);
 }
 
 /**
@@ -44,6 +49,11 @@ export function ManualFoodForm({
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
   const [fat, setFat] = useState('');
+  const [more, setMore] = useState(false);
+  const [sugar, setSugar] = useState('');
+  const [satFat, setSatFat] = useState('');
+  const [fiber, setFiber] = useState('');
+  const [salt, setSalt] = useState('');
   const [grams, setGrams] = useState('100');
   const [error, setError] = useState<string | null>(null);
   const once = useOnce();
@@ -64,6 +74,10 @@ export function ManualFoodForm({
     if (name.trim() === '') return setError('Vul een naam in');
     if (kcal100 === null) return setError(`Vul de kcal per 100 ${unit} in`);
     if (p === null || c === null || f === null) return setError(`Vul de eiwitten, koolhydraten en vet in als getal per 100 ${unit}`);
+    const extra = { sugar100: optionalPer100(sugar), satFat100: optionalPer100(satFat), fiber100: optionalPer100(fiber), salt100: optionalPer100(salt) };
+    if (Object.values(extra).includes(null)) {
+      return setError(`Vul suikers, verzadigd vet, vezels en zout in als getal per 100 ${unit}, of laat ze leeg`);
+    }
     if (g === null || g < MIN_GRAMS || g > MAX_GRAMS) {
       return setError(unit === 'ml' ? 'Vul een hoeveelheid in milliliter in' : 'Vul een gewicht in gram in');
     }
@@ -76,6 +90,8 @@ export function ManualFoodForm({
       protein100: p,
       carbs100: c,
       fat100: f,
+      // Alleen wat is ingevuld: een lege waarde blijft onbekend.
+      ...Object.fromEntries(Object.entries(extra).filter(([, v]) => typeof v === 'number')),
       portionG: amount,
       ...(unit === 'ml' ? { unit } : {}),
       ...(barcode ? { barcode } : {}),
@@ -102,6 +118,18 @@ export function ManualFoodForm({
       <Field label={`Eiwit per 100 ${unit}`} value={protein} onChange={edit(setProtein)} placeholder="0" />
       <Field label={`Koolhydraten per 100 ${unit}`} value={carbs} onChange={edit(setCarbs)} placeholder="0" />
       <Field label={`Vet per 100 ${unit}`} value={fat} onChange={edit(setFat)} placeholder="0" />
+      {more ? (
+        <>
+          <Field label={`Waarvan suikers per 100 ${unit}`} value={sugar} onChange={edit(setSugar)} placeholder="Onbekend" />
+          <Field label={`Waarvan verzadigd vet per 100 ${unit}`} value={satFat} onChange={edit(setSatFat)} placeholder="Onbekend" />
+          <Field label={`Vezels per 100 ${unit}`} value={fiber} onChange={edit(setFiber)} placeholder="Onbekend" />
+          <Field label={`Zout per 100 ${unit}`} value={salt} onChange={edit(setSalt)} placeholder="Onbekend" />
+        </>
+      ) : (
+        <Tap onPress={() => setMore(true)} style={styles.more}>
+          <Txt style={styles.underline}>Meer voedingswaarden</Txt>
+        </Tap>
+      )}
       <Field label={unit === 'ml' ? 'Hoeveelheid in milliliter' : 'Gewicht in gram'} value={grams} onChange={edit(setGrams)} />
       {error ? (
         <Txt style={styles.error} accessibilityRole="alert">
@@ -160,4 +188,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
   },
   error: { color: colors.yellow },
+  more: { minHeight: space.touch, alignSelf: 'flex-start', justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
 });

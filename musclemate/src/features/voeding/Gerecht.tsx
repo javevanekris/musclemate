@@ -13,6 +13,8 @@ import { BigNumber, Button, Cond, EmptyState, Header, Row, Screen, Tap, Txt, use
 import { amountText, matches, recentFoods } from './food';
 import { FoodRow } from './FoodRow';
 import { KeyboardView } from './KeyboardView';
+import { compactMacros, spokenMacros } from './nutrients';
+import { NutrientTable } from './NutrientTable';
 import { PortionControl } from './PortionControl';
 import { useOffSearch } from './useOffSearch';
 
@@ -81,9 +83,7 @@ function Editor({ existing }: { existing: Dish | undefined }) {
         />
         <View style={styles.total}>
           <BigNumber value={nl(totals.kcal)} unit="kcal per portie" size={100} />
-          <Txt muted size={16} style={styles.macros}>
-            {`Eiwit ${nl(Math.round(totals.protein))} g, koolhydraten ${nl(Math.round(totals.carbs))} g, vet ${nl(Math.round(totals.fat))} g`}
-          </Txt>
+          <NutrientTable macros={totals} />
         </View>
 
         <View style={styles.section}>
@@ -100,7 +100,9 @@ function Editor({ existing }: { existing: Dish | undefined }) {
               <View style={styles.ingredientRow}>
                 <View style={styles.ingredientText}>
                   <Txt numberOfLines={1}>{item.food.name}</Txt>
-                  <Txt muted size={14}>{`${nl(macrosFor(item.food, item.grams).kcal)} kcal`}</Txt>
+                  <Txt muted size={14} numberOfLines={1} accessibilityLabel={spokenMacros(macrosFor(item.food, item.grams))}>
+                    {compactMacros(macrosFor(item.food, item.grams))}
+                  </Txt>
                 </View>
                 <Tap
                   onPress={() => setEditing(editing === i ? null : i)}
@@ -226,8 +228,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.cond[700],
     fontSize: 52,
   },
-  total: { paddingTop: space.sm, rowGap: 4 },
-  macros: { lineHeight: 22 },
+  total: { paddingTop: space.sm, rowGap: space.sm },
   section: { paddingTop: 18 },
   heading: { marginBottom: space.sm },
   empty: { paddingVertical: space.sm },

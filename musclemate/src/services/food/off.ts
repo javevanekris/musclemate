@@ -44,6 +44,11 @@ function productToFood(raw: unknown): Food | null {
   if (kcal === null || kcal < 0) return null;
 
   const macro = (key: string) => Math.max(0, round1(num(nutriments?.[key]) ?? 0));
+  // Een extra waarde die ontbreekt blijft onbekend: nul zou zeggen dat het product haar niet bevat.
+  const detail = (field: string, key: string) => {
+    const n = num(nutriments?.[key]);
+    return n !== null && n >= 0 ? { [field]: Math.round(n * 100) / 100 } : {};
+  };
   const code = typeof product.code === 'string' || typeof product.code === 'number' ? String(product.code).trim() : '';
   const name = typeof product.product_name === 'string' ? product.product_name.trim() : '';
   const brands = Array.isArray(product.brands) ? product.brands.find((b) => typeof b === 'string') : product.brands;
@@ -59,6 +64,10 @@ function productToFood(raw: unknown): Food | null {
     protein100: macro('proteins_100g'),
     carbs100: macro('carbohydrates_100g'),
     fat100: macro('fat_100g'),
+    ...detail('sugar100', 'sugars_100g'),
+    ...detail('satFat100', 'saturated-fat_100g'),
+    ...detail('fiber100', 'fiber_100g'),
+    ...detail('salt100', 'salt_100g'),
     portionG: serving !== null && serving > 0 ? serving : 100,
     // Bij dranken geeft Open Food Facts de portie in milliliter en de waarden per 100 ml.
     ...(isVolume(product.serving_quantity_unit) || isVolume(product.product_quantity_unit) ? { unit: 'ml' as const } : {}),

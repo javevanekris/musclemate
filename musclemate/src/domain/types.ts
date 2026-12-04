@@ -9,10 +9,16 @@ export interface Routine { id: ID; name: string; weekday: 1|2|3|4|5|6|7|null; re
 /** planKg: het gewicht dat het schema voor deze set vroeg, om later te zien of het schema sindsdien is aangepast. */
 export interface LoggedSet { exerciseId: ID; weightKg: number; reps: number; doneAt: ISODateTime; planKg?: number }
 export interface Workout { id: ID; routineId: ID | null; name: string; startedAt: ISODateTime; finishedAt: ISODateTime | null; sets: LoggedSet[]; note?: string }
-export interface Macros { kcal: number; protein: number; carbs: number; fat: number }
+/** Extra voedingswaarden in gram: suikers, verzadigd vet, vezels en zout. */
+export type DetailKey = 'sugar' | 'satFat' | 'fiber' | 'salt';
+/**
+ * Een extra waarde die ontbreekt is onbekend, niet nul. `incomplete` noemt de waarden die niet van elk onderdeel
+ * bekend zijn: de som is dan een ondergrens.
+ */
+export interface Macros { kcal: number; protein: number; carbs: number; fat: number; sugar?: number; satFat?: number; fiber?: number; salt?: number; incomplete?: DetailKey[] }
 /** Eenheid van een hoeveelheid eten. Zonder eenheid is het gram. Bij 'ml' gelden de waarden per 100 ml en staat in `grams` en `portionG` het aantal milliliter. */
 export type AmountUnit = 'g' | 'ml';
-export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; unit?: AmountUnit; barcode?: string; source: 'eigen' | 'openfoodfacts' }
+export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; sugar100?: number; satFat100?: number; fiber100?: number; salt100?: number; portionG: number; unit?: AmountUnit; barcode?: string; source: 'eigen' | 'openfoodfacts' }
 export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; unit?: AmountUnit; foodId?: ID; dishId?: ID } // time 'HH:mm'
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
 /** Een maaltijd die voor een dag is ingepland: dezelfde vorm als MealEntry, zonder tijd. */

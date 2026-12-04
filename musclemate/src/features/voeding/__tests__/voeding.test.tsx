@@ -476,9 +476,31 @@ describe('Gerecht', () => {
     useNutrition.setState({ dishes: [bowl] });
     await open('/voeding/gerecht/bowl');
     expect(screen.getByText('296')).toBeTruthy();
-    expect(screen.getByText('Eiwit 31 g, koolhydraten 33 g, vet 4 g')).toBeTruthy();
+    expect(screen.getByLabelText('Eiwit 31,2 gram, 43 procent van de calorieën')).toBeTruthy();
+    expect(screen.getByLabelText('Koolhydraten 33,0 gram, 46 procent van de calorieën')).toBeTruthy();
+    expect(screen.getByLabelText('Vet 3,6 gram, 11 procent van de calorieën')).toBeTruthy();
+    expect(screen.getByText('Niet bekend: suikers, verzadigd vet, vezels, zout')).toBeTruthy();
     expect(screen.getByText('Kwark mager')).toBeTruthy();
+    expect(screen.getByText('148 kcal · E 26 g · K 9 g · V 1 g')).toBeTruthy();
+    expect(screen.getByText('148 kcal · E 5 g · K 24 g · V 3 g')).toBeTruthy();
     expect(screen.getByText('Aan')).toBeTruthy();
+  });
+
+  it('een gerecht met uitgebreide waarden toont suikers, verzadigd vet, vezels en zout', async () => {
+    const kwarkPlus: Food = { ...kwark, sugar100: 3.6, satFat100: 0.2, fiber100: 0, salt100: 0.12 };
+    const havermoutPlus: Food = { ...havermout, sugar100: 1, satFat100: 1.3, fiber100: 10 };
+    useNutrition.setState({
+      dishes: [{ ...bowl, ingredients: [{ food: kwarkPlus, grams: 250 }, { food: havermoutPlus, grams: 40 }] }],
+    });
+    await open('/voeding/gerecht/bowl');
+    expect(screen.getByLabelText('Waarvan suikers 9,4 gram')).toBeTruthy();
+    expect(screen.getByLabelText('Waarvan verzadigd 1,0 gram')).toBeTruthy();
+    expect(screen.getByLabelText('Vezels 4,0 gram')).toBeTruthy();
+    // De havermout kent hier geen zout, dus het totaal is een ondergrens.
+    expect(screen.getByLabelText('Zout minstens 0,3 gram')).toBeTruthy();
+    expect(screen.getByText('minstens 0,3 g')).toBeTruthy();
+    expect(screen.queryByText(/Niet bekend/)).toBeNull();
+    noNaN();
   });
 
   it('Opslaan kan niet zonder naam of ingrediënten', async () => {
@@ -566,6 +588,53 @@ describe('gevonden bugs', () => {
     await fireEvent.press(screen.getByLabelText('Kwark mager toevoegen'));
     await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
     await fireEvent.press(screen.getByText('Kwark mager'));
-    expect(screen.getByText('82,5 g, 49 kcal, 9 g eiwit')).toBeTruthy();
+    expect(screen.getByText('82,5 g')).toBeTruthy();
+    expect(screen.getByLabelText('Eiwit 8,6 gram, 71 procent van de calorieën')).toBeTruthy();
+  });
+});
+
+describe('uitgebreide voedingswaarden', () => {
+  it('een portie in het logboek toont de extra waarden van het product', async () => {
+    useNutrition.setState({ foods: [{ ...kwark, sugar100: 3.6, satFat100: 0.2 }] });
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByLabelText('Kwark mager toevoegen'));
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(useNutrition.getState().entries[0]).toMatchObject({ sugar: 9, satFat: 0.5 });
+    await fireEvent.press(screen.getByText('Kwark mager'));
+    expect(screen.getByLabelText('Waarvan suikers 9,0 gram')).toBeTruthy();
+    expect(screen.getByLabelText('Waarvan verzadigd 0,5 gram')).toBeTruthy();
+    expect(screen.getByText('Niet bekend: vezels, zout')).toBeTruthy();
+  });
+
+  it('handmatig invoeren bewaart alleen de extra waarden die zijn ingevuld', async () => {
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    expect(screen.queryByLabelText('Vezels per 100 g')).toBeNull();
+    await fireEvent.press(screen.getByText('Meer voedingswaarden'));
+    await fireEvent.changeText(screen.getByLabelText('Naam'), 'Pindakaas');
+    await fireEvent.changeText(screen.getByLabelText('Kcal per 100 g'), '600');
+    await fireEvent.changeText(screen.getByLabelText('Waarvan suikers per 100 g'), '4,5');
+    await fireEvent.changeText(screen.getByLabelText('Zout per 100 g'), '0');
+    await fireEvent.changeText(screen.getByLabelText('Gewicht in gram'), '20');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    const food = useNutrition.getState().foods[0];
+    expect(food).toMatchObject({ name: 'Pindakaas', sugar100: 4.5, salt100: 0 });
+    expect(food).not.toHaveProperty('satFat100');
+    expect(food).not.toHaveProperty('fiber100');
+    expect(useNutrition.getState().entries[0]).toMatchObject({ sugar: 0.9, salt: 0 });
+    expect(useNutrition.getState().entries[0]).not.toHaveProperty('fiber');
+  });
+
+  it('een extra waarde die geen getal is geeft een melding en bewaart niets', async () => {
+    await open('/voeding/toevoegen');
+    await fireEvent.press(screen.getByText('Handmatig invoeren'));
+    await fireEvent.press(screen.getByText('Meer voedingswaarden'));
+    await fireEvent.changeText(screen.getByLabelText('Naam'), 'Pindakaas');
+    await fireEvent.changeText(screen.getByLabelText('Kcal per 100 g'), '600');
+    await fireEvent.changeText(screen.getByLabelText('Vezels per 100 g'), 'veel');
+    await fireEvent.press(screen.getByText('Toevoegen aan vandaag'));
+    expect(screen.getByText('Vul suikers, verzadigd vet, vezels en zout in als getal per 100 g, of laat ze leeg')).toBeTruthy();
+    expect(useNutrition.getState().foods).toHaveLength(0);
+    expect(useNutrition.getState().entries).toHaveLength(0);
   });
 });

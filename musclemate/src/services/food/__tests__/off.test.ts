@@ -20,6 +20,29 @@ beforeEach(() => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
 });
 
+describe('parseOffProduct: uitgebreide voedingswaarden', () => {
+  const withNutriments = (extra: Record<string, unknown>) =>
+    parseOffProduct({ ...kwark, product: { ...kwark.product, nutriments: { ...kwark.product.nutriments, ...extra } } });
+  const DETAILS = ['sugar100', 'satFat100', 'fiber100', 'salt100'];
+
+  it('neemt suikers, verzadigd vet, vezels en zout over als Open Food Facts ze geeft', () => {
+    const food = withNutriments({ sugars_100g: 3.55, 'saturated-fat_100g': '0,2', fiber_100g: 0, salt_100g: 0.127 });
+    expect(food).toMatchObject({ sugar100: 3.55, satFat100: 0.2, fiber100: 0, salt100: 0.13 });
+  });
+
+  it('laat een waarde die ontbreekt onbekend in plaats van er nul van te maken', () => {
+    const food = withNutriments({ sugars_100g: 3.6 });
+    expect(food).toMatchObject({ sugar100: 3.6 });
+    for (const key of DETAILS.slice(1)) expect(food).not.toHaveProperty(key);
+  });
+
+  it('slaat een lege of negatieve waarde over', () => {
+    const food = withNutriments({ sugars_100g: '', 'saturated-fat_100g': -1, fiber_100g: 'veel', salt_100g: null });
+    expect(food).not.toBeNull();
+    for (const key of DETAILS) expect(food).not.toHaveProperty(key);
+  });
+});
+
 describe('parseOffProduct', () => {
   it('slaat een product met een lege kcal-waarde over in plaats van er 0 kcal van te maken', () => {
     const withKcal = (kcal: unknown) => parseOffProduct({ ...kwark, product: { ...kwark.product, nutriments: { 'energy-kcal_100g': kcal } } });
