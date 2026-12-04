@@ -72,6 +72,36 @@ describe('training store', () => {
   });
 });
 
+describe('training store na een update', () => {
+  it('een oefening die een latere versie toevoegt komt bij de bewaarde lijst', () => {
+    const storage = memoryStorage();
+    const own = { id: 'eigen-1', name: 'Eigen oefening', muscle: 'borst', equipment: 'machine', incrementKg: 2.5, custom: true };
+    storage.setItem('hs.training', JSON.stringify({ state: { exercises: [own], routines: [], workouts: [], active: null }, version: 1 }));
+    setStorage(storage);
+    const state = createTrainingStore().getState();
+    const ids = state.exercises.map((e) => e.id);
+    expect(ids[0]).toBe('eigen-1');
+    expect(ids).toContain('cardio-loopband');
+    expect(ids).toContain('bankdrukken');
+    expect(ids.filter((id) => id === 'eigen-1')).toHaveLength(1);
+    // Wat de oude versie niet bewaarde begint leeg.
+    expect(state.routines).toEqual([]);
+    expect(state.cardio).toEqual([]);
+    expect(state.rides).toEqual([]);
+  });
+
+  it('bewaart vaste ritten en verwijdert ze weer', () => {
+    const store = createTrainingStore();
+    store.getState().saveRide({ id: 'r1', name: 'Naar pa', kind: 'fietsen', intensity: 'gemiddeld', minutes: 60, counts: true });
+    store.getState().saveRide({ id: 'r1', name: 'Naar pa', kind: 'fietsen', intensity: 'gemiddeld', minutes: 50, counts: true });
+    expect(createTrainingStore().getState().rides).toEqual([
+      { id: 'r1', name: 'Naar pa', kind: 'fietsen', intensity: 'gemiddeld', minutes: 50, counts: true },
+    ]);
+    store.getState().deleteRide('r1');
+    expect(store.getState().rides).toEqual([]);
+  });
+});
+
 describe('seed', () => {
   it('Push A heeft de verwachte oefeningen', () => {
     const push = seedRoutines.find((r) => r.id === 'push-a')!;

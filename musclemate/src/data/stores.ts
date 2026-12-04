@@ -5,8 +5,8 @@ import { timeHM, toISODate } from '../domain/dates';
 import { workoutEnd } from '../domain/strength';
 import { plausibleWeight } from '../domain/weight';
 import type {
-  CardioSession, Dish, Exercise, Food, ID, ISODate, LoggedSet, MealEntry, PlannedMeal, Routine, Settings, SleepNight, Supplement, WeightEntry,
-  Workout,
+  CardioSession, Dish, Exercise, Food, ID, ISODate, LoggedSet, MealEntry, PlannedMeal, Ride, Routine, Settings, SleepNight, Supplement,
+  WeightEntry, Workout,
 } from '../domain/types';
 import { newId, reportStorageError, storageProxy } from './storage';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
@@ -110,8 +110,10 @@ export interface TrainingState {
   /** Afgeronde trainingen, oudste eerst. */
   workouts: Workout[];
   active: Workout | null;
-  /** Cardiosessies, oudste eerst. */
+  /** Cardio buiten een training (ritten), oudste eerst. Cardio binnen een training staat als set in de training. */
   cardio: CardioSession[];
+  /** Vaste ritten die met één tik te loggen zijn. */
+  rides: Ride[];
   /**
    * Start een training; zonder routine (null) wordt het een vrije training. Loopt er al een, dan blijft die
    * staan en komt die terug: gelogde sets gaan nooit verloren.
@@ -127,18 +129,20 @@ export interface TrainingState {
   addExercise: (e: Exercise) => void;
   addCardio: (c: Omit<CardioSession, 'id'> & { id?: string }) => void;
   removeCardio: (id: string) => void;
+  saveRide: (r: Ride) => void;
+  deleteRide: (id: string) => void;
 }
 
 export const createTrainingStore = () =>
   makeStore<TrainingState>(
     'hs.training',
-    // Oude bewaarde gegevens missen cardio: de standaard samenvoeging van zustand houdt dan de lege lijst.
     (set, get) => ({
       exercises: seedExercises,
       routines: seedRoutines,
       workouts: [],
       active: null,
       cardio: [],
+      rides: [],
       startWorkout: (routineId) => {
         const running = get().active;
         if (running) return running;
@@ -174,8 +178,19 @@ export const createTrainingStore = () =>
       addCardio: (c) =>
         set((st) => ({ cardio: [...st.cardio, { ...c, id: c.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)) })),
       removeCardio: (id) => set((st) => ({ cardio: st.cardio.filter((c) => c.id !== id) })),
+      saveRide: (r) => set((st) => ({ rides: upsertBy(st.rides, r, (x) => x.id) })),
+      deleteRide: (id) => set((st) => ({ rides: st.rides.filter((r) => r.id !== id) })),
     }),
-    (s) => ({ exercises: s.exercises, routines: s.routines, workouts: s.workouts, active: s.active, cardio: s.cardio }),
+    (s) => ({ exercises: s.exercises, routines: s.routines, workouts: s.workouts, active: s.active, cardio: s.cardio, rides: s.rides }),
+    // Oude bewaarde gegevens missen cardio en ritten: daar blijft de lege lijst. De bewaarde oefeningen vervangen de
+    // ingebouwde lijst, dus een oefening die een latere versie toevoegt (zoals de groep Cardio) komt er hier bij.
+    (persisted, current) => {
+      const saved = persisted as Partial<TrainingState> | undefined;
+      if (!saved) return current;
+      const exercises = saved.exercises ?? current.exercises;
+      const known = new Set(exercises.map((e) => e.id));
+      return { ...current, ...saved, exercises: [...exercises, ...seedExercises.filter((e) => !known.has(e.id))] };
+    },
   );
 
 // Voeding

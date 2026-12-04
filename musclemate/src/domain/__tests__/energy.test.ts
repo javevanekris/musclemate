@@ -49,6 +49,14 @@ describe('workoutMinutes', () => {
     expect(workoutMinutes(list)).toBe(60);
   });
 
+  it('trekt cardio binnen de training van de duur af', () => {
+    const withCardio: Workout = {
+      ...workout('2026-12-01T18:00:00.000Z', 80),
+      sets: [{ exerciseId: 'cardio-fiets', weightKg: 0, reps: 0, doneAt: '2026-12-01T19:20:00.000Z', cardio: { kind: 'fietsen', intensity: 'gemiddeld', minutes: 20, kcal: 200 } }],
+    };
+    expect(workoutMinutes([withCardio])).toBe(60);
+  });
+
   it('kijkt alleen naar de laatste vijf', () => {
     const old = workout('2026-11-01T18:00:00.000Z', 200);
     const recent = [2, 3, 4, 5, 6].map((d) => workout(`2026-12-0${d}T18:00:00.000Z`, 40));

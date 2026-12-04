@@ -113,6 +113,33 @@ describe('Calculator', () => {
     expect(screen.getByText('+50 kcal')).toBeTruthy();
   });
 
+  it('telt cardio uit een training bij cardio en haalt die minuten van de krachttraining af', async () => {
+    weigh({ fatPct: 20 });
+    useTraining.setState({
+      workouts: [
+        {
+          id: 'w', routineId: null, name: 'Borst en schouders',
+          startedAt: new Date(2026, 11, 2, 18).toISOString(), finishedAt: new Date(2026, 11, 2, 19, 20).toISOString(),
+          sets: [
+            { exerciseId: 'bankdrukken', weightKg: 70, reps: 8, doneAt: new Date(2026, 11, 2, 18, 5).toISOString() },
+            {
+              exerciseId: 'cardio-fiets', weightKg: 0, reps: 0, doneAt: new Date(2026, 11, 2, 19, 20).toISOString(),
+              cardio: { kind: 'fietsen', intensity: 'gemiddeld', minutes: 20, kcal: 200 },
+            },
+          ],
+        },
+      ],
+    });
+    await open('/voeding/calculator');
+    expect(screen.getByText('Cardio uit je logboek')).toBeTruthy();
+    expect(screen.getByText('20 min')).toBeTruthy();
+    // 80 minuten training waarvan 20 cardio.
+    expect(screen.getByText('Krachttraining, 4 keer 60 min')).toBeTruthy();
+    // 200 kcal waarvan 5,8 / 6,8 boven rust, over een week.
+    expect(screen.getByText('+24 kcal')).toBeTruthy();
+    expect(screen.getByText('Ritten die je logt staan al bij cardio. Tel ze hier niet nog een keer mee.')).toBeTruthy();
+  });
+
   it('vraagt zonder vetpercentage om lengte, geboortejaar en geslacht', async () => {
     weigh();
     await open('/voeding/calculator');

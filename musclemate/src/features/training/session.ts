@@ -1,4 +1,5 @@
-import type { ID, LoggedSet, Routine, RoutineItem, Workout } from '@/domain/types';
+import { DEFAULT_CARDIO_MIN } from '@/domain/cardio';
+import type { ID, Intensity, LoggedSet, Routine, RoutineItem, Workout } from '@/domain/types';
 
 /**
  * Rust tussen sets: die van het schema van de training, anders die uit de instellingen. Een ontbrekende of
@@ -21,6 +22,8 @@ export type PlannedSet = {
   setsTotal: number;
   reps: number;
   weightKg: number;
+  /** Alleen bij cardio: de geplande minuten. */
+  minutes?: number;
 };
 
 /**
@@ -60,6 +63,7 @@ export function nextPlannedSet(items: RoutineItem[], logged: LoggedSet[]): Plann
     setsTotal: item.sets,
     reps: item.reps,
     weightKg: item.weightKg,
+    ...(item.minutes !== undefined ? { minutes: item.minutes } : {}),
   };
 }
 
@@ -86,4 +90,10 @@ export function startValues(planned: PlannedSet, previous: LoggedSet[]): { weigh
   const same = previous[planned.exerciseSet - 1];
   const planChanged = same?.planKg !== undefined && same.planKg !== planned.weightKg;
   return same && !planChanged ? { weightKg: same.weightKg, reps: same.reps } : { weightKg: planned.weightKg, reps: planned.reps };
+}
+
+/** Beginwaarden voor een cardioblok: de minuten van het schema en de intensiteit van de vorige keer. */
+export function cardioStart(planned: PlannedSet, previous: LoggedSet[]): { minutes: number; intensity: Intensity } {
+  const last = previous.find((s) => s.cardio)?.cardio;
+  return { minutes: planned.minutes ?? DEFAULT_CARDIO_MIN, intensity: last?.intensity ?? 'gemiddeld' };
 }

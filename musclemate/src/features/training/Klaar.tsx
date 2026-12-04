@@ -4,6 +4,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { useTraining } from '@/data';
 import { monthNl, timeHM, weekdayLongNl } from '@/domain/dates';
+import { isCardioItem } from '@/domain/cardio';
 import { nl } from '@/domain/format';
 import { advice, volumeKg, workoutEnd } from '@/domain/strength';
 import type { ID } from '@/domain/types';
@@ -50,13 +51,15 @@ export function Klaar() {
   const advices = (routine?.items ?? [])
     .map((item, i) => {
       const done = byItem[i];
-      if (done.length === 0) return null;
+      if (done.length === 0 || isCardioItem(item)) return null;
       const increment = exercises.find((e) => e.id === item.exerciseId)?.incrementKg ?? 0;
       return adviceText(nameOf(exercises, item.exerciseId), item, advice(item, done, increment));
     })
     .filter((t): t is string => t !== null);
 
   const hasSets = active.sets.length > 0;
+  // Een cardioblok is geen set.
+  const strengthSets = active.sets.filter((s) => !s.cardio).length;
   const save = () => {
     const text = note?.trim();
     const done = finishWorkout(text ? text : undefined);
@@ -84,7 +87,7 @@ export function Klaar() {
       <View style={styles.stats}>
         <Stat value={String(minutes)} label={minutes === 1 ? 'minuut' : 'minuten'} />
         <Stat value={nl(volumeKg(active.sets))} label="kg volume" />
-        <Stat value={String(active.sets.length)} label="sets" />
+        <Stat value={String(strengthSets)} label={strengthSets === 1 ? 'set' : 'sets'} />
       </View>
 
       {records.length ? (

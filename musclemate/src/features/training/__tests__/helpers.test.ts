@@ -2,10 +2,10 @@ import { seedRoutines } from '@/data';
 import type { LoggedSet, Routine, RoutineItem, Workout } from '@/domain/types';
 
 import { newRecords, recordText } from '../newRecords';
-import { itemsDone, nextPlannedSet, previousSessionSets, restSecFor, setsByItem, startValues } from '../session';
+import { cardioStart, itemsDone, nextPlannedSet, previousSessionSets, restSecFor, setsByItem, startValues } from '../session';
 import {
-  adviceText, clock, estimateMinutes, exerciseCount, platesLong, platesShort, routineDay, setsSummary, stopwatch,
-  weightText,
+  adviceText, clock, estimateMinutes, exerciseCount, itemText, platesLong, platesShort, routineDay, routineSummary, setsSummary,
+  stopwatch, weightText,
 } from '../text';
 import { featuredRoutine, nextRoutine, trainedToday, weekStrip, workoutsThisWeek } from '../week';
 
@@ -142,6 +142,33 @@ describe('teksten', () => {
     const push = seedRoutines.find((r) => r.id === 'push-a')!;
     expect(estimateMinutes(push, 120)).toBe(50);
     expect(estimateMinutes({ ...push, items: [] }, 120)).toBe(0);
+  });
+
+  it('cardio in een schema: een regel met minuten, zonder sets', () => {
+    const push = seedRoutines.find((r) => r.id === 'push-a')!;
+    const cardio: RoutineItem = { exerciseId: 'cardio-loopband', sets: 1, reps: 0, weightKg: 0, minutes: 15 };
+    const withCardio = { ...push, items: [...push.items, cardio] };
+    expect(itemText(cardio)).toBe('15 min');
+    expect(itemText(push.items[0])).toBe('4 × 8, 70 kg');
+    expect(estimateMinutes(withCardio, 120)).toBe(65);
+    expect(routineSummary(push, 120)).toBe('Ongeveer 50 minuten, 13 sets');
+    expect(routineSummary(withCardio, 120)).toBe('Ongeveer 65 minuten, 13 sets en 15 min cardio');
+    expect(routineSummary({ ...push, items: [cardio] }, 120)).toBe('Ongeveer 15 minuten, 15 min cardio');
+  });
+
+  it('een cardioblok is na de krachtsets de volgende stap en telt als één onderdeel', () => {
+    const cardio: RoutineItem = { exerciseId: 'cardio-loopband', sets: 1, reps: 0, weightKg: 0, minutes: 30 };
+    const items: RoutineItem[] = [{ exerciseId: 'b', sets: 1, reps: 8, weightKg: 70 }, cardio];
+    const next = nextPlannedSet(items, [set('b', 70, 8)]);
+    expect(next).toMatchObject({ exerciseId: 'cardio-loopband', itemIndex: 1, setNumber: 1, setsTotal: 1, minutes: 30 });
+    expect(nextPlannedSet(items, [])?.minutes).toBeUndefined();
+    const block: LoggedSet = { ...set('cardio-loopband', 0, 0), cardio: { kind: 'wandelen', intensity: 'zwaar', minutes: 25, kcal: 160 } };
+    expect(nextPlannedSet(items, [set('b', 70, 8), block])).toBeNull();
+    expect(itemsDone(items, [set('b', 70, 8), block])).toBe(2);
+    expect(setsSummary([block])).toBe('25 min, 160 kcal');
+    // De minuten komen van het schema, de intensiteit van de vorige keer.
+    expect(cardioStart(next!, [block])).toEqual({ minutes: 30, intensity: 'zwaar' });
+    expect(cardioStart(next!, [])).toEqual({ minutes: 30, intensity: 'gemiddeld' });
   });
 
   it('exerciseCount en routineDay', () => {

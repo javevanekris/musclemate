@@ -6,7 +6,7 @@ import { addDays, isoWeek, shortDateNl, startOfWeek } from '@/domain/dates';
 import { decimal, kg, nl } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
 import { bestSet, epley1RM } from '@/domain/strength';
-import type { LoggedSet } from '@/domain/types';
+import type { Exercise, LoggedSet, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { Barbell, BigNumber, Cond, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
 
@@ -41,6 +41,8 @@ export function Oefening() {
       </Screen>
     );
   }
+
+  if (exercise.muscle === 'cardio') return <CardioDetail exercise={exercise} workouts={workouts} />;
 
   // Nieuwste eerst.
   const sessions: Session[] = workouts
@@ -150,6 +152,51 @@ export function Oefening() {
         )}
         <Row label="Stap omhoog" value={exercise.incrementKg > 0 ? kg(exercise.incrementKg) : 'geen'} muted />
         <Row label="Rust tussen sets" value={clock(restSecFor(routine, settings.restSec))} muted />
+      </View>
+    </Screen>
+  );
+}
+
+const CARDIO_SHOWN = 8;
+
+/** Een cardio-oefening heeft geen gewicht of maximum: de langste duur en de laatste keren. */
+function CardioDetail({ exercise, workouts }: { exercise: Exercise; workouts: Workout[] }) {
+  // Nieuwste eerst.
+  const blocks = workouts
+    .flatMap((w) => w.sets.flatMap((s) => (s.exerciseId === exercise.id && s.cardio ? [{ at: s.doneAt, block: s.cardio }] : [])))
+    .reverse();
+  return (
+    <Screen scroll>
+      <Header back={{ label: 'Training', href: '/training' }} />
+      <View style={styles.head}>
+        <Cond size={56} accessibilityRole="header">
+          {exercise.name}
+        </Cond>
+        {blocks.length ? (
+          <BigNumber value={String(Math.max(...blocks.map((b) => b.block.minutes)))} unit="min, langste keer" size={120} />
+        ) : null}
+      </View>
+      <View style={styles.list}>
+        {blocks.length ? (
+          <>
+            <Txt muted size={15} accessibilityRole="header" style={styles.heading}>
+              Vorige keren
+            </Txt>
+            {blocks.slice(0, CARDIO_SHOWN).map((b) => (
+              <View key={b.at} style={styles.session}>
+                <Txt muted style={styles.dateCol}>
+                  {shortDateNl(new Date(b.at))}
+                </Txt>
+                <Txt style={styles.kgCol} numberOfLines={1}>
+                  {`${b.block.minutes} min`}
+                </Txt>
+                <Txt style={styles.repsCol}>{`${nl(b.block.kcal)} kcal`}</Txt>
+              </View>
+            ))}
+          </>
+        ) : (
+          <EmptyState title="Nog geen sessies" hint="Na je eerste training met deze cardio zie je hier hoe lang je bezig was." />
+        )}
       </View>
     </Screen>
   );

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { newId, useSettings, useTraining } from '@/data';
+import { DEFAULT_CARDIO_MIN } from '@/domain/cardio';
 import { bestSet } from '@/domain/strength';
 import type { Equipment, Exercise, Muscle } from '@/domain/types';
 import { colors, fonts, space } from '@/theme/tokens';
@@ -19,6 +20,7 @@ const MUSCLES: { key: Muscle; label: string }[] = [
   { key: 'schouders', label: 'Schouders' },
   { key: 'armen', label: 'Armen' },
   { key: 'core', label: 'Core' },
+  { key: 'cardio', label: 'Cardio' },
 ];
 
 const EQUIPMENT: { key: Equipment; label: string; incrementKg: number }[] = [
@@ -54,6 +56,13 @@ export function OefeningKiezen() {
 
   const addToRoutine = (exercise: Exercise) => {
     if (!routine) return;
+    if (exercise.muscle === 'cardio') {
+      // Cardio is één blok met een duur, zonder sets of gewicht.
+      const item = { exerciseId: exercise.id, sets: 1, reps: 0, weightKg: 0, minutes: DEFAULT_CARDIO_MIN };
+      saveRoutine({ ...routine, items: [...routine.items, item] });
+      back();
+      return;
+    }
     const last = bestSet(previousSessionSets(workouts, exercise.id));
     const weightKg = last?.weightKg ?? (exercise.equipment === 'barbell' ? barKg : 0);
     saveRoutine({ ...routine, items: [...routine.items, { exerciseId: exercise.id, sets: 3, reps: last?.reps ?? 10, weightKg }] });
@@ -61,6 +70,10 @@ export function OefeningKiezen() {
   };
 
   const lastText = (exercise: Exercise) => {
+    if (exercise.muscle === 'cardio') {
+      const block = previousSessionSets(workouts, exercise.id).find((s) => s.cardio)?.cardio;
+      return block ? `laatst ${block.minutes} min` : 'nog niet gedaan';
+    }
     const last = bestSet(previousSessionSets(workouts, exercise.id));
     if (!last) return 'nog niet gedaan';
     return last.weightKg === 0 ? `laatst ${last.reps} herhalingen` : `laatst ${weightText(last.weightKg)} × ${last.reps}`;
@@ -191,23 +204,29 @@ function NewExercise({
         style={styles.nameInput}
       />
       <MuscleRow selected={muscle} onSelect={setMuscle} />
-      <View style={styles.wrap}>
-        {EQUIPMENT.map((e) => (
-          <Toggle key={e.key} label={e.label} selected={equipment === e.key} onPress={() => setEquipment(e.key)} />
-        ))}
-      </View>
+      {muscle !== 'cardio' ? (
+        <View style={styles.wrap}>
+          {EQUIPMENT.map((e) => (
+            <Toggle key={e.key} label={e.label} selected={equipment === e.key} onPress={() => setEquipment(e.key)} />
+          ))}
+        </View>
+      ) : null}
       <Button
         title="Oefening opslaan"
         disabled={!trimmed}
         onPress={() =>
-          onSave({
-            id: `eigen-${newId()}`,
-            name: trimmed,
-            muscle,
-            equipment,
-            incrementKg: EQUIPMENT.find((e) => e.key === equipment)!.incrementKg,
-            custom: true,
-          })
+          onSave(
+            muscle === 'cardio'
+              ? { id: `eigen-${newId()}`, name: trimmed, muscle, equipment: 'machine', incrementKg: 0, custom: true, cardioKind: 'anders' }
+              : {
+                  id: `eigen-${newId()}`,
+                  name: trimmed,
+                  muscle,
+                  equipment,
+                  incrementKg: EQUIPMENT.find((e) => e.key === equipment)!.incrementKg,
+                  custom: true,
+                },
+          )
         }
       />
       <View style={styles.center}>

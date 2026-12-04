@@ -101,7 +101,9 @@ export function Rust() {
           <>
             <Cond size={40}>{nextExercise?.name ?? next.exerciseId}</Cond>
             <Txt>
-              Set {next.setNumber} van {next.setsTotal}, {weightText(nextValues.weightKg)} × {nextValues.reps}
+              {next.minutes !== undefined
+                ? `${next.minutes} min cardio`
+                : `Set ${next.setNumber} van ${next.setsTotal}, ${weightText(nextValues.weightKg)} × ${nextValues.reps}`}
             </Txt>
             {nextExercise?.equipment === 'barbell' ? (
               <NextBarbell weight={nextValues.weightKg} barKg={settings.barKg} platesKg={settings.platesKg} width={width} />

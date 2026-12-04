@@ -1,4 +1,4 @@
-import type { Equipment, Exercise, Muscle, Routine, Settings } from '../domain/types';
+import type { CardioKind, Equipment, Exercise, Muscle, Routine, Settings } from '../domain/types';
 
 export const defaultSettings: Settings = {
   onboarded: false,
@@ -14,6 +14,7 @@ export const defaultSettings: Settings = {
   activity: 'zittend',
   goalRateKg: 0.5,
   cardioMinPerWeek: 0,
+  cardioGoalMin: 120,
   barKg: 20,
   platesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   restSec: 120,
@@ -25,6 +26,10 @@ export const defaultSettings: Settings = {
 
 const ex = (id: string, name: string, muscle: Muscle, equipment: Equipment, incrementKg: number): Exercise => ({
   id, name, muscle, equipment, incrementKg,
+});
+
+const cardio = (id: string, name: string, cardioKind: CardioKind): Exercise => ({
+  id, name, muscle: 'cardio', equipment: 'machine', incrementKg: 0, cardioKind,
 });
 
 export const seedExercises: Exercise[] = [
@@ -62,6 +67,13 @@ export const seedExercises: Exercise[] = [
   ex('plank', 'Plank', 'core', 'lichaamsgewicht', 0),
   ex('beenheffen', 'Beenheffen', 'core', 'lichaamsgewicht', 0),
   ex('kabel-crunch', 'Kabel crunch', 'core', 'machine', 2.5),
+  cardio('cardio-loopband', 'Loopband', 'wandelen'),
+  cardio('cardio-hardlopen', 'Hardlopen', 'hardlopen'),
+  cardio('cardio-fiets', 'Fiets', 'fietsen'),
+  cardio('cardio-roeier', 'Roeier', 'roeien'),
+  cardio('cardio-crosstrainer', 'Crosstrainer', 'crosstrainer'),
+  cardio('cardio-stairmaster', 'Stairmaster', 'traplopen'),
+  cardio('cardio-zwemmen', 'Zwemmen', 'zwemmen'),
 ];
 
 const item = (exerciseId: string, sets: number, reps: number, weightKg: number) => ({ exerciseId, sets, reps, weightKg });

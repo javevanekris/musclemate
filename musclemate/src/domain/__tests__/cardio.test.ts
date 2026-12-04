@@ -1,5 +1,7 @@
-import { cardioAverage, cardioKcal, cardioLabel, cardioWeek, genericCardioPerDay, metFor, netShare } from '../cardio';
-import type { CardioSession } from '../types';
+import {
+  cardioAverage, cardioEntries, cardioKcal, cardioLabel, cardioMinutes, cardioWeek, genericCardioPerDay, isCardioItem, metFor, netShare,
+} from '../cardio';
+import type { CardioSession, Workout } from '../types';
 
 // Donderdag 3 december 2026, 17:00.
 const NOW = new Date(2026, 11, 3, 17);
@@ -33,11 +35,47 @@ describe('netShare', () => {
 });
 
 describe('cardioWeek', () => {
-  it('telt de sessies van maandag tot en met zondag', () => {
+  it('telt de week van maandag tot en met zondag en houdt korte ritten los van het weekdoel', () => {
     // Zondag 29 november valt in de week ervoor.
-    const sessions = [run(at(4)), run(at(3), 45, 500), run(at(0, 8))];
-    expect(cardioWeek(sessions, NOW)).toEqual({ count: 2, minutes: 75, kcal: 892 });
-    expect(cardioWeek([], NOW)).toEqual({ count: 0, minutes: 0, kcal: 0 });
+    const sessions = [run(at(4)), run(at(3), 45, 500), { ...run(at(0, 8)), counts: false }];
+    expect(cardioWeek(cardioEntries([], sessions), NOW)).toEqual({ minutes: 45, otherMinutes: 30, kcal: 892 });
+    expect(cardioWeek([], NOW)).toEqual({ minutes: 0, otherMinutes: 0, kcal: 0 });
+  });
+});
+
+describe('cardio in een training', () => {
+  const workout: Workout = {
+    id: 'w',
+    routineId: null,
+    name: 'Borst en schouders',
+    startedAt: at(1, 18),
+    finishedAt: at(1, 19),
+    sets: [
+      { exerciseId: 'bankdrukken', weightKg: 70, reps: 8, doneAt: at(1, 18) },
+      { exerciseId: 'cardio-loopband', weightKg: 0, reps: 0, doneAt: at(1, 19), cardio: { kind: 'wandelen', intensity: 'zwaar', minutes: 15, kcal: 100 } },
+    ],
+  };
+
+  it('staat met de losse ritten op één rij, op volgorde van tijd', () => {
+    const entries = cardioEntries([workout], [run(at(2)), { ...run(at(0)), counts: false }]);
+    expect(entries.map((e) => [e.minutes, e.counts])).toEqual([[30, true], [15, true], [30, false]]);
+  });
+
+  it('telt mee in de week en in het gemiddelde van de calculator', () => {
+    const entries = cardioEntries([workout], []);
+    expect(cardioWeek(entries, NOW)).toEqual({ minutes: 15, otherMinutes: 0, kcal: 100 });
+    // 100 kcal waarvan 4 / 5 boven rust, over een week.
+    expect(cardioAverage(entries, NOW)).toEqual({ minutesPerWeek: 15, netKcalPerDay: 11 });
+  });
+
+  it('cardioMinutes telt alleen de cardioblokken', () => {
+    expect(cardioMinutes(workout.sets)).toBe(15);
+    expect(cardioMinutes([])).toBe(0);
+  });
+
+  it('een schemaregel met minuten is cardio', () => {
+    expect(isCardioItem({ exerciseId: 'cardio-loopband', sets: 1, reps: 0, weightKg: 0, minutes: 15 })).toBe(true);
+    expect(isCardioItem({ exerciseId: 'bankdrukken', sets: 4, reps: 8, weightKg: 70 })).toBe(false);
   });
 });
 

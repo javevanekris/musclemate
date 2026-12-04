@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { newId, useSettings, useTraining } from '@/data';
-import { cardioWeek } from '@/domain/cardio';
+import { cardioEntries, cardioWeek } from '@/domain/cardio';
 import { isoWeek, sinceNl } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { volumeKg } from '@/domain/strength';
@@ -11,9 +11,9 @@ import type { Routine, RoutineItem, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Row, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
-import { cardioWeekShort } from './cardioText';
+import { cardioGoalText } from './cardioText';
 import { nameOf } from './hooks';
-import { estimateMinutes, exerciseCount, routineDay, weightText } from './text';
+import { estimateMinutes, exerciseCount, itemText, routineDay } from './text';
 import { restSecFor } from './session';
 import { featuredRoutine, nextRoutine, trainedToday, weekStrip, workoutsThisWeek, type WeekDay } from './week';
 
@@ -35,6 +35,8 @@ export function Overzicht() {
   const days = weekStrip(now, workouts, routines);
   const featured = featuredRoutine(routines, now, active?.routineId);
   const today = active ? null : trainedToday(now, workouts);
+  // Cardio uit de lopende training telt al mee.
+  const week = cardioWeek(cardioEntries(active ? [...workouts, active] : workouts, cardio), now);
 
   const start = (routine: Routine) => {
     startWorkout(routine.id);
@@ -116,7 +118,7 @@ export function Overzicht() {
       )}
 
       <View style={styles.cardio}>
-        <Row label="Cardio" value={cardioWeekShort(cardioWeek(cardio, now))} href="/training/cardio" />
+        <Row label="Cardio deze week" value={cardioGoalText(week, settings.cardioGoalMin)} href="/training/cardio" />
       </View>
     </Screen>
   );
@@ -192,7 +194,7 @@ function Card({
             {exerciseName(item.exerciseId)}
           </Txt>
           <Txt muted size={16}>
-            {item.sets} × {item.reps}, {weightText(item.weightKg)}
+            {itemText(item)}
           </Txt>
         </Tap>
       ))}

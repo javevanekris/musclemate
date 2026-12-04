@@ -1,3 +1,4 @@
+import { cardioMinutes } from './cardio';
 import type { ActivityLevel, GoalType, Profile, Workout } from './types';
 
 /*
@@ -49,12 +50,15 @@ export function restingKcal(input: { weightKg: number; fatPct?: number; profile:
   return { kcal: Math.round(10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'm' ? 5 : -161)), formula: 'mifflin' };
 }
 
-/** Gemiddelde duur in minuten van de laatste vijf afgeronde trainingen, of de standaard als er geen zijn. */
+/**
+ * Gemiddelde duur in minuten van de laatste vijf afgeronde trainingen, of de standaard als er geen zijn. Cardio binnen
+ * een training gaat eraf: die minuten telt de calculator bij cardio.
+ */
 export function workoutMinutes(workouts: Workout[]): number {
   const durations = workouts
     .filter((w) => w.finishedAt !== null)
     .slice(-5)
-    .map((w) => (new Date(w.finishedAt as string).getTime() - new Date(w.startedAt).getTime()) / 60000)
+    .map((w) => (new Date(w.finishedAt as string).getTime() - new Date(w.startedAt).getTime()) / 60000 - cardioMinutes(w.sets))
     .filter((m) => m >= 10 && m <= 240);
   if (durations.length === 0) return DEFAULT_WORKOUT_MIN;
   return Math.round(durations.reduce((a, m) => a + m, 0) / durations.length);

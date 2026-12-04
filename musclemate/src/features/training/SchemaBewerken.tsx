@@ -4,21 +4,26 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useSettings, useTraining } from '@/data';
+import { DEFAULT_CARDIO_MIN, isCardioItem } from '@/domain/cardio';
 import { decimal, parseDecimal } from '@/domain/format';
 import type { Exercise, Routine, RoutineItem } from '@/domain/types';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Header, Row, Screen, Stepper, Tap, Toggle, Txt } from '@/ui';
 
 import { restSecFor } from './session';
-import { clock, estimateMinutes, routineDay } from './text';
+import { clock, routineDay, routineSummary } from './text';
 
-type Field = 'sets' | 'reps' | 'weightKg';
+type Field = 'sets' | 'reps' | 'weightKg' | 'minutes';
 type Editing = { index: number; field: Field } | null;
 
 const DAY_LABELS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 const REST_STEP = 15;
 const REST_MIN = 15;
 const REST_MAX = 600;
+const CARDIO_STEP = 5;
+const CARDIO_MAX = 240;
+const STRENGTH_FIELDS: Field[] = ['sets', 'reps', 'weightKg'];
+const CARDIO_FIELDS: Field[] = ['minutes'];
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
@@ -69,7 +74,6 @@ export function SchemaBewerken() {
     save({ items: routine.items.filter((_, i) => i !== index) });
   };
 
-  const sets = routine.items.reduce((sum, item) => sum + item.sets, 0);
   const restSec = restSecFor(routine, settingsRestSec);
   const setRest = (sec: number) => save({ restSec: Math.min(REST_MAX, Math.max(REST_MIN, sec)) });
 
@@ -96,9 +100,7 @@ export function SchemaBewerken() {
         style={styles.name}
       />
       <Txt muted size={16} style={styles.sub}>
-        {routine.items.length
-          ? `Ongeveer ${estimateMinutes(routine, restSec)} minuten, ${sets} ${sets === 1 ? 'set' : 'sets'}`
-          : 'Nog geen oefeningen'}
+        {routine.items.length ? routineSummary(routine, restSec) : 'Nog geen oefeningen'}
       </Txt>
 
       <View style={styles.days} accessibilityRole="radiogroup" accessibilityLabel="Trainingsdag">
@@ -185,15 +187,17 @@ export function SchemaBewerken() {
   );
 }
 
-const FIELD_LABEL: Record<Field, string> = { sets: 'Sets', reps: 'Herhalingen', weightKg: 'Gewicht' };
+const FIELD_LABEL: Record<Field, string> = { sets: 'Sets', reps: 'Herhalingen', weightKg: 'Gewicht', minutes: 'Minuten' };
 
 function fieldText(field: Field, item: RoutineItem): string {
+  if (field === 'minutes') return `${item.minutes ?? DEFAULT_CARDIO_MIN} min`;
   if (field === 'sets') return `${item.sets} ${item.sets === 1 ? 'set' : 'sets'}`;
   if (field === 'reps') return `${item.reps} herh.`;
   return item.weightKg === 0 ? 'eigen gewicht' : `${decimal(item.weightKg)} kg`;
 }
 
 function fieldSpoken(field: Field, item: RoutineItem): string {
+  if (field === 'minutes') return `${item.minutes ?? DEFAULT_CARDIO_MIN} minuten`;
   if (field === 'reps') return `${item.reps} herhalingen`;
   return fieldText(field, item);
 }
@@ -218,7 +222,27 @@ function ItemEditor({
   const name = exercise?.name ?? item.exerciseId;
   const step = exercise?.incrementKg || 2.5;
 
+  const minutes = item.minutes ?? DEFAULT_CARDIO_MIN;
+
   const stepper = (() => {
+    if (editing === 'minutes') {
+      return (
+        <Stepper
+          label="Minuten"
+          value={`${minutes} min`}
+          minusLabel={`−${CARDIO_STEP}`}
+          plusLabel={`+${CARDIO_STEP}`}
+          onMinus={() => onChange({ minutes: Math.max(CARDIO_STEP, minutes - CARDIO_STEP) })}
+          onPlus={() => onChange({ minutes: Math.min(CARDIO_MAX, minutes + CARDIO_STEP) })}
+          onEdit={(t) => {
+            const n = parseDecimal(t);
+            if (n !== null && n >= 1 && n <= CARDIO_MAX) onChange({ minutes: Math.round(n) });
+          }}
+          inputMode="numeric"
+          size={64}
+        />
+      );
+    }
     if (editing === 'sets') {
       return (
         <Stepper
@@ -292,7 +316,7 @@ function ItemEditor({
         </View>
       </View>
       <View style={styles.fields}>
-        {(['sets', 'reps', 'weightKg'] as const).map((field) => (
+        {(isCardioItem(item) ? CARDIO_FIELDS : STRENGTH_FIELDS).map((field) => (
           <Tap
             key={field}
             onPress={() => onSelect(field)}

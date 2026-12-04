@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useBody, useSettings, useTraining } from '@/data';
-import { cardioAverage, genericCardioPerDay } from '@/domain/cardio';
+import { cardioAverage, cardioEntries, genericCardioPerDay } from '@/domain/cardio';
 import { shortDateNl } from '@/domain/dates';
 import { ACTIVITY, energyPlan, PROTEIN_PER_KG, RATES, rateFor, restingKcal, workoutMinutes, type EnergyPlan } from '@/domain/energy';
 import { bodyKg, kg, nl, signed } from '@/domain/format';
@@ -51,7 +51,8 @@ export function Calculator() {
   const latest = latestEntry(weights);
   const fatPct = recentFatPct(weights, now);
   const resting = latest ? restingKcal({ weightKg: latest.weightKg, fatPct, profile: settings.profile, now }) : null;
-  const logged = cardioAverage(sessions, now);
+  // Cardio binnen trainingen en losse ritten samen.
+  const logged = cardioAverage(cardioEntries(workouts, sessions), now);
   const workoutMin = workoutMinutes(workouts);
   const rate = rateFor(settings.goalType, settings.goalRateKg);
   const plan: EnergyPlan | null =
@@ -125,6 +126,11 @@ export function Calculator() {
             <Txt muted size={14} style={styles.hint}>
               {activity.hint}
             </Txt>
+            {logged ? (
+              <Txt muted size={14} style={styles.hint}>
+                Ritten die je logt staan al bij cardio. Tel ze hier niet nog een keer mee.
+              </Txt>
+            ) : null}
           </View>
 
           <View style={styles.section}>

@@ -1,5 +1,6 @@
-import { decimal, kg } from '@/domain/format';
-import type { LoggedSet, Routine, RoutineItem } from '@/domain/types';
+import { isCardioItem } from '@/domain/cardio';
+import { decimal, kg, nl } from '@/domain/format';
+import type { CardioBlock, LoggedSet, Routine, RoutineItem } from '@/domain/types';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -58,8 +59,22 @@ export function joinNl(parts: string[]): string {
   return `${parts.slice(0, -1).join(', ')} en ${parts[parts.length - 1]}`;
 }
 
-/** Sets van één oefening, gegroepeerd op gewicht: "70 kg: 8, 8, 7" of "55 kg: 8; 70 kg: 8, 7". */
+/** Een cardioblok: "20 min, 180 kcal". */
+export function cardioBlockText(block: CardioBlock): string {
+  return `${nl(block.minutes)} min, ${nl(block.kcal)} kcal`;
+}
+
+/** Een schemaregel: "3 × 10, 40 kg", of bij cardio "15 min". */
+export function itemText(item: RoutineItem): string {
+  return item.minutes !== undefined ? `${item.minutes} min` : `${item.sets} × ${item.reps}, ${weightText(item.weightKg)}`;
+}
+
+/**
+ * Sets van één oefening, gegroepeerd op gewicht: "70 kg: 8, 8, 7" of "55 kg: 8; 70 kg: 8, 7". Cardio: "20 min, 180 kcal".
+ */
 export function setsSummary(sets: LoggedSet[]): string {
+  const cardio = sets.flatMap((s) => (s.cardio ? [cardioBlockText(s.cardio)] : []));
+  if (cardio.length > 0) return cardio.join('; ');
   const groups: { weightKg: number; reps: number[] }[] = [];
   for (const s of sets) {
     const last = groups[groups.length - 1];
@@ -72,11 +87,24 @@ export function setsSummary(sets: LoggedSet[]): string {
 // Een set duurt met klaarzetten ongeveer 110 seconden, plus de rust erna.
 const SET_SECONDS = 110;
 
-/** Geschatte duur van een schema in minuten, afgerond op vijf. */
+const strengthSets = (routine: Routine) => routine.items.reduce((sum, item) => sum + (isCardioItem(item) ? 0 : item.sets), 0);
+const plannedCardio = (routine: Routine) => routine.items.reduce((sum, item) => sum + (item.minutes ?? 0), 0);
+
+/** Geschatte duur van een schema in minuten, afgerond op vijf: de sets met hun rust, plus de cardio. */
 export function estimateMinutes(routine: Routine, restSec: number): number {
-  const sets = routine.items.reduce((sum, item) => sum + item.sets, 0);
-  const minutes = (sets * (SET_SECONDS + restSec)) / 60;
+  const minutes = (strengthSets(routine) * (SET_SECONDS + restSec)) / 60 + plannedCardio(routine);
   return Math.round(minutes / 5) * 5;
+}
+
+/** "Ongeveer 60 minuten, 13 sets", met cardio "Ongeveer 75 minuten, 13 sets en 15 min cardio". */
+export function routineSummary(routine: Routine, restSec: number): string {
+  const sets = strengthSets(routine);
+  const cardio = plannedCardio(routine);
+  const parts = [
+    ...(sets > 0 || cardio === 0 ? [`${sets} ${sets === 1 ? 'set' : 'sets'}`] : []),
+    ...(cardio > 0 ? [`${cardio} min cardio`] : []),
+  ];
+  return `Ongeveer ${estimateMinutes(routine, restSec)} minuten, ${parts.join(' en ')}`;
 }
 
 export function exerciseCount(n: number): string {

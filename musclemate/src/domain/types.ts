@@ -1,13 +1,16 @@
 export type ID = string;
 export type ISODate = string;      // 'YYYY-MM-DD', lokale tijd
 export type ISODateTime = string;  // Date.toISOString()
-export type Muscle = 'borst' | 'rug' | 'benen' | 'schouders' | 'armen' | 'core';
+/** 'cardio' is geen spiergroep, wel een groep in de oefeningenlijst: zo staat cardio als onderdeel in een schema. */
+export type Muscle = 'borst' | 'rug' | 'benen' | 'schouders' | 'armen' | 'core' | 'cardio';
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'lichaamsgewicht';
-export interface Exercise { id: ID; name: string; muscle: Muscle; equipment: Equipment; incrementKg: number; custom?: boolean }
-export interface RoutineItem { exerciseId: ID; sets: number; reps: number; weightKg: number }
+export interface Exercise { id: ID; name: string; muscle: Muscle; equipment: Equipment; incrementKg: number; custom?: boolean; cardioKind?: CardioKind }
+/** Een cardio-onderdeel heeft `minutes` en verder één set zonder herhalingen of gewicht. */
+export interface RoutineItem { exerciseId: ID; sets: number; reps: number; weightKg: number; minutes?: number }
 export interface Routine { id: ID; name: string; weekday: 1|2|3|4|5|6|7|null; restSec: number; items: RoutineItem[] } // 1 = maandag
 /** planKg: het gewicht dat het schema voor deze set vroeg, om later te zien of het schema sindsdien is aangepast. */
-export interface LoggedSet { exerciseId: ID; weightKg: number; reps: number; doneAt: ISODateTime; planKg?: number }
+/** Met `cardio` is de set een cardioblok: gewicht en herhalingen zijn dan 0 en tellen nergens mee. */
+export interface LoggedSet { exerciseId: ID; weightKg: number; reps: number; doneAt: ISODateTime; planKg?: number; cardio?: CardioBlock }
 export interface Workout { id: ID; routineId: ID | null; name: string; startedAt: ISODateTime; finishedAt: ISODateTime | null; sets: LoggedSet[]; note?: string }
 /** Extra voedingswaarden in gram: suikers, verzadigd vet, vezels en zout. */
 export type DetailKey = 'sugar' | 'satFat' | 'fiber' | 'salt';
@@ -32,8 +35,12 @@ export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODate
 export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
 export type CardioKind = 'wandelen' | 'hardlopen' | 'fietsen' | 'roeien' | 'crosstrainer' | 'zwemmen' | 'traplopen' | 'anders';
 export type Intensity = 'rustig' | 'gemiddeld' | 'zwaar';
-/** Een cardiosessie. `kcal` is het verbruik tijdens de sessie: de schatting van toen, of wat je zelf invulde. */
-export interface CardioSession { id: ID; at: ISODateTime; kind: CardioKind; intensity: Intensity; minutes: number; distanceKm?: number; kcal: number }
+/** Een stuk cardio. `kcal` is het verbruik tijdens het blok: de schatting van toen, of wat je zelf invulde. */
+export interface CardioBlock { kind: CardioKind; intensity: Intensity; minutes: number; distanceKm?: number; kcal: number }
+/** Cardio buiten een training, zoals een fietsrit. `counts: false` is een korte rit die los staat van het weekdoel. */
+export interface CardioSession extends CardioBlock { id: ID; at: ISODateTime; name?: string; counts?: boolean }
+/** Een vaste rit die je met één tik logt. */
+export interface Ride { id: ID; name: string; kind: CardioKind; intensity: Intensity; minutes: number; counts: boolean }
 /** Hoe actief het dagelijks leven is, zonder sport. */
 export type ActivityLevel = 'zittend' | 'licht' | 'actief' | 'zwaar';
 /** Een rapport van de app van de fabrikant als ankerpunt voor de berekening, zie domain/calibration.ts. */
@@ -45,6 +52,8 @@ export interface Settings {
   goalWeightKg: number | null; goalSleepMin: number; bedtimeGoal: string; workoutsPerWeek: number;
   /** Voor de kcal-calculator: dagelijks leven, tempo in kg per week (zonder teken) en cardio per week als er geen logboek is. */
   activity: ActivityLevel; goalRateKg: number; cardioMinPerWeek: number;
+  /** Weekdoel voor cardio in minuten; korte ritten tellen daar niet in mee. */
+  cardioGoalMin: number;
   barKg: number; platesKg: number[]; restSec: number;
   healthEnabled: boolean; scale: { id: string; name: string } | null; profile: Profile; scaleReference: ScaleReference | null;
 }

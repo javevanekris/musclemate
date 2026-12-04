@@ -30,6 +30,11 @@ describe('strength', () => {
     expect(r.bank).toEqual(s(70, 8));
     expect(r.rug).toEqual(s(60, 8, 'rug'));
   });
+  it('recordsByExercise slaat cardio over', () => {
+    const block = { exerciseId: 'cardio-fiets', weightKg: 0, reps: 0, doneAt: '2026-12-03T18:30:00.000Z', cardio: { kind: 'fietsen' as const, intensity: 'gemiddeld' as const, minutes: 20, kcal: 200 } };
+    const workout: Workout = { id: 'w', routineId: null, name: 'x', startedAt: '', finishedAt: null, sets: [s(70, 8), block] };
+    expect(Object.keys(recordsByExercise([workout]))).toEqual(['bank']);
+  });
   it('recordsByExercise houdt bij een gelijk geschat maximum de vroegste set', () => {
     const w = (sets: ReturnType<typeof s>[]): Workout => ({ id: 'w', routineId: null, name: 'x', startedAt: '', finishedAt: null, sets });
     const early = { ...s(70, 8), doneAt: '2026-11-26T18:00:00.000Z' };

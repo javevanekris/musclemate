@@ -46,6 +46,7 @@ export function bestSet(sets: LoggedSet[]): LoggedSet | null {
 }
 
 /** Omhoog zodra minstens item.sets sets op item.weightKg of zwaarder alle item.reps haalden. */
+/** Voor krachtoefeningen; een cardio-onderdeel krijgt geen advies. */
 export function advice(
   item: RoutineItem,
   done: LoggedSet[],
@@ -62,6 +63,8 @@ export function recordsByExercise(workouts: Workout[]): Record<ID, LoggedSet> {
   const records: Record<ID, LoggedSet> = {};
   for (const w of workouts) {
     for (const s of w.sets) {
+      // Cardio kent geen beste set.
+      if (s.cardio) continue;
       const current = records[s.exerciseId];
       if (!current) {
         records[s.exerciseId] = s;

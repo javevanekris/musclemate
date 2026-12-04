@@ -2,19 +2,25 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useSettings, useTraining } from '@/data';
-import { decimal, kg, parseDecimal } from '@/domain/format';
+import { useBody, useSettings, useTraining } from '@/data';
+import { cardioKcal, FALLBACK_WEIGHT_KG, INTENSITIES } from '@/domain/cardio';
+import { decimal, kg, nl, parseDecimal } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
-import type { Exercise, LoggedSet, Settings } from '@/domain/types';
+import type { CardioBlock, Exercise, Intensity, LoggedSet, Settings } from '@/domain/types';
+import { latestEntry } from '@/domain/weight';
 import { colors, radius, space } from '@/theme/tokens';
-import { Barbell, Button, Cond, EmptyState, Screen, Segments, Stepper, Tap, Txt, useContentWidth } from '@/ui';
+import { Barbell, Button, Chip, Cond, EmptyState, Field, Screen, Segments, Stepper, Tap, Txt, useContentWidth } from '@/ui';
 
 import { NoWorkout } from './NoWorkout';
-import { nextPlannedSet, previousSessionSets, restSecFor, setsByItem, startValues, type PlannedSet } from './session';
+import { cardioStart, nextPlannedSet, previousSessionSets, restSecFor, setsByItem, startValues, type PlannedSet } from './session';
 import { clock, platesShort, weightText } from './text';
 import { WorkoutHeader } from './WorkoutHeader';
 
-/** B-Training: de volgende geplande set loggen. */
+const CARDIO_STEP = 5;
+const MAX_CARDIO_MIN = 600;
+const MAX_KM = 500;
+
+/** B-Training: de volgende geplande set loggen, of het cardioblok van het schema. */
 export function SetLoggen() {
   const active = useTraining((s) => s.active);
   const routines = useTraining((s) => s.routines);
@@ -22,6 +28,7 @@ export function SetLoggen() {
   const exercises = useTraining((s) => s.exercises);
   const logSet = useTraining((s) => s.logSet);
   const settings = useSettings((s) => s.settings);
+  const weights = useBody((s) => s.weights);
 
   if (!active) return <NoWorkout />;
 
@@ -48,6 +55,8 @@ export function SetLoggen() {
 
   const isLast = next.itemIndex === items.length - 1 && next.setNumber === next.setsTotal;
   const done = setsByItem(items, active.sets)[next.itemIndex];
+  const exercise = exercises.find((e) => e.id === next.exerciseId);
+  const previous = previousSessionSets(workouts, next.exerciseId);
 
   return (
     <Screen scroll>
@@ -56,20 +65,36 @@ export function SetLoggen() {
         <Segments total={items.length} done={next.itemIndex + 1} label={`Oefening ${next.itemIndex + 1} van ${items.length}`} />
       </View>
       {/* Nieuwe sleutel per set: de stappers beginnen dan opnieuw bij de beginwaarden. */}
-      <SetForm
-        key={`${active.id}-${active.sets.length}`}
-        next={next}
-        exercise={exercises.find((e) => e.id === next.exerciseId)}
-        start={startValues(next, previousSessionSets(workouts, next.exerciseId))}
-        settings={settings}
-        restSec={restSecFor(routine, settings.restSec)}
-        isLast={isLast}
-        done={done}
-        onDone={(weightKg, reps) => {
-          logSet({ exerciseId: next.exerciseId, weightKg, reps, planKg: next.weightKg });
-          router.push(isLast ? '/training/klaar' : '/training/rust');
-        }}
-      />
+      {next.minutes !== undefined ? (
+        <CardioForm
+          key={`${active.id}-${active.sets.length}`}
+          next={next}
+          exercise={exercise}
+          start={cardioStart(next, previous)}
+          weightKg={latestEntry(weights)?.weightKg ?? FALLBACK_WEIGHT_KG}
+          isLast={isLast}
+          onDone={(cardio) => {
+            logSet({ exerciseId: next.exerciseId, weightKg: 0, reps: 0, cardio });
+            // Na cardio is er geen rust: het volgende onderdeel staat meteen klaar.
+            if (isLast) router.push('/training/klaar');
+          }}
+        />
+      ) : (
+        <SetForm
+          key={`${active.id}-${active.sets.length}`}
+          next={next}
+          exercise={exercise}
+          start={startValues(next, previous)}
+          settings={settings}
+          restSec={restSecFor(routine, settings.restSec)}
+          isLast={isLast}
+          done={done}
+          onDone={(weightKg, reps) => {
+            logSet({ exerciseId: next.exerciseId, weightKg, reps, planKg: next.weightKg });
+            router.push(isLast ? '/training/klaar' : '/training/rust');
+          }}
+        />
+      )}
       {/* Altijd een uitweg, ook voor een per ongeluk gestarte training: Klaar bewaart of gooit weg. */}
       <View style={styles.fill} />
       <View style={styles.footer}>
@@ -196,6 +221,99 @@ function SetForm({
   );
 }
 
+/** Een cardioblok uit het schema: minuten en intensiteit, de afstand mag erbij. De kcal schat de app uit het gewicht. */
+function CardioForm({
+  next,
+  exercise,
+  start,
+  weightKg,
+  isLast,
+  onDone,
+}: {
+  next: PlannedSet;
+  exercise: Exercise | undefined;
+  start: { minutes: number; intensity: Intensity };
+  weightKg: number;
+  isLast: boolean;
+  onDone: (cardio: CardioBlock) => void;
+}) {
+  const [minutes, setMinutes] = useState(start.minutes);
+  const [intensity, setIntensity] = useState<Intensity>(start.intensity);
+  const [distance, setDistance] = useState('');
+  const [error, setError] = useState(false);
+  const kind = exercise?.cardioKind ?? 'anders';
+  const kcal = cardioKcal(kind, intensity, minutes, weightKg);
+
+  const typeMinutes = (text: string) => {
+    const n = parseDecimal(text);
+    if (n !== null && n >= 1 && n <= MAX_CARDIO_MIN) setMinutes(Math.round(n));
+  };
+  const finish = () => {
+    const km = distance.trim() === '' ? undefined : parseDecimal(distance);
+    if (km === null || (km !== undefined && (km <= 0 || km > MAX_KM))) return setError(true);
+    onDone({ kind, intensity, minutes, ...(km !== undefined ? { distanceKm: km } : {}), kcal });
+  };
+
+  return (
+    <>
+      <View style={styles.title}>
+        <Cond size={48} accessibilityRole="header">
+          {exercise?.name ?? next.exerciseId}
+        </Cond>
+        <Txt muted size={18}>
+          {`Cardio, ${next.minutes} min gepland`}
+        </Txt>
+      </View>
+
+      <View style={styles.cardioStepper}>
+        <Stepper
+          label="Minuten"
+          value={`${minutes} min`}
+          minusLabel={`−${CARDIO_STEP}`}
+          plusLabel={`+${CARDIO_STEP}`}
+          onMinus={() => setMinutes((m) => Math.max(1, m - CARDIO_STEP))}
+          onPlus={() => setMinutes((m) => Math.min(MAX_CARDIO_MIN, m + CARDIO_STEP))}
+          onEdit={typeMinutes}
+          inputMode="numeric"
+        />
+      </View>
+
+      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Intensiteit">
+        {INTENSITIES.map((i) => (
+          <Chip key={i.intensity} label={i.label} selected={i.intensity === intensity} onPress={() => setIntensity(i.intensity)} />
+        ))}
+      </View>
+
+      <View style={styles.distance}>
+        <Field
+          label="Afstand in km (mag leeg)"
+          value={distance}
+          onChange={(text) => {
+            setError(false);
+            setDistance(text);
+          }}
+        />
+        {error ? (
+          <Txt size={15} style={styles.error} accessibilityRole="alert">
+            Vul de afstand in kilometers in, of laat het veld leeg
+          </Txt>
+        ) : null}
+      </View>
+
+      <View style={styles.action}>
+        <Tap onPress={finish} style={styles.doneButton}>
+          <Cond size={30} style={styles.doneLabel}>
+            Cardio klaar
+          </Cond>
+        </Tap>
+        <Txt muted size={16} style={styles.center}>
+          {`Ongeveer ${nl(kcal)} kcal. ${isLast ? 'Daarna ben je klaar' : 'Daarna het volgende onderdeel'}`}
+        </Txt>
+      </View>
+    </>
+  );
+}
+
 function BarbellInfo({ weight, settings, width }: { weight: number; settings: Settings; width: number }) {
   const plates = platesPerSide(weight, settings.barKg, settings.platesKg);
   const text =
@@ -228,6 +346,10 @@ const styles = StyleSheet.create({
   underline: { textDecorationLine: 'underline' },
   steppers: { paddingTop: 20, flexDirection: 'row', columnGap: space.lg },
   half: { flex: 1, minWidth: 0 },
+  cardioStepper: { paddingTop: 20 },
+  chips: { paddingTop: space.lg, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  distance: { paddingTop: space.lg, rowGap: space.sm },
+  error: { color: colors.yellow },
   action: { paddingTop: 20, rowGap: 10 },
   doneButton: {
     height: 68,
