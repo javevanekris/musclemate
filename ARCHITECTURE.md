@@ -8,10 +8,12 @@ Expo-app (React Native, TypeScript, expo-router) in `halterstang/`. Eén gebruik
 design/                    27 ontwerpschermen (visuele specificatie)
 docs/superpowers/          spec en bouwplan
 .github/workflows/ios.yml  cloud-build naar ongesigneerde IPA
+SIDELOAD.md                installatiegids: IPA downloaden en op de iPhone zetten
 halterstang/
+  jest.resolver.js         tests kiezen het gewone bestand naast een `.ios.ts(x)`-bestand
   app/                     routes (dun: importeren een scherm uit src/features)
   src/theme/tokens.ts      kleuren, lettertypes, maten
-  src/ui/                  bouwstenen zonder kennis van data
+  src/ui/                  bouwstenen zonder kennis van data (ook `TabStack`, `Field`, `useContentWidth`)
   src/domain/              pure rekenlogica en types, geen React, geen native
   src/data/                opslag, stores, startdata, voorbeelddata
   src/services/            Apple Health, weegschaal, voedingsdatabase achter interfaces
@@ -69,15 +71,16 @@ export interface Settings {
 - `storage.ts`: `KeyValueStorage { getItem; setItem; removeItem }`, `memoryStorage()`, `deviceStorage` (AsyncStorage).
 - Stores (zustand met persist): `useSettings` (`settings`, `update(patch)`), `useTraining` (`exercises`, `routines`, `workouts`, `active`, `startWorkout(routineId): Workout` (geeft een lopende training terug in plaats van hem te vervangen), `logSet(set)`, `finishWorkout(note?)`, `cancelWorkout()`, `saveRoutine(r)`, `deleteRoutine(id)`, `addExercise(e)`), `useNutrition` (`entries`, `foods`, `dishes`, `addEntry(e)`, `removeEntry(id)`, `saveFood(f)`, `saveDish(d)`), `useBody` (`weights`, `addWeight(e)`, `removeWeight(id)`), `useSleep` (`nights`, `upsertNight(n)`).
 - `seed.ts`: `defaultSettings`, `seedExercises`, `seedRoutines`.
-- `demo.ts`: `loadDemoData(now: Date)` vult alle stores met de voorbeelddata uit de ontwerpen, `clearAllData()` wist alles.
+- `demo.ts`: `loadDemoData(now: Date)` vult alle stores met de voorbeelddata uit de ontwerpen en zet `onboarded` aan, zodat de app niet terugspringt naar de startschermen. De wekelijkse voorbeeldgewichten hebben een `fatPct`, zodat Progressie een verandering in vetpercentage toont. `clearAllData()` zet de app terug naar de staat van een verse installatie: standaardinstellingen (dus `onboarded` uit en de startschermen weer eerst), de standaardoefeningen en standaardschema's, en lege lijsten voor trainingen, maaltijden, gerechten, gewichten en nachten.
+- `Gate` (`features/start/Gate.tsx`) is de poort in de hoofdlayout: wacht op het laden van de opslag, stuurt een nieuwe gebruiker naar de startschermen en toont een melding als opslaan mislukt.
 
 ## Diensten (`src/services/`)
 
 - `bluetooth/`: dunne laag over Bluetooth LE, alleen luisteren. `BluetoothService { supported; state(); scan(onDevice: (NearbyDevice) => void): () => void; listen(deviceId, onEvent: (LinkEvent) => void, serviceUUIDs?): () => void }`. `LinkEvent` is `connected` (met de kenmerken), `notification` (bytes als `Uint8Array`), `error` (met `characteristicUUID` als één kenmerk faalt en de verbinding blijft) of `disconnected`. `index.ts` is de terugval (`supported: false`). `adapter.ts` bevat de iPhone-laag zonder native import: `createBleAdapter(manager)` met de geteste beslissingen `scanStep` (zoeken start bij elke PoweredOn, het toestandsabonnement blijft de hele scan staan), `linkGate` (wachten bij Unknown en Resetting, meteen een Nederlandse fout bij PoweredOff, Unauthorized en Unsupported) en `monitorErrorText` (alleen annuleren en verbreken genegeerd). `index.ios.ts` geeft er alleen de BleManager van react-native-ble-plx aan. Verder `bytes.ts` (hex, base64), `uuid.ts` (`FFB0` en de lange vorm gelijk), `log.ts` (`frameLog`: elk bericht met tijd, bron, apparaat, kenmerk, hex en oordeel, alleen in het geheugen; `logText` voor Delen) en `testing.ts` (`createFakeBluetooth` voor tests).
 - `health/`: `HealthService { available(); requestAccess(): 'granted' | 'denied' | 'unavailable'; steps(date); activeKcal(date); sleep(from, to); weights(from, to); saveWorkout(w); saveWeight(e); status(): HealthStatus }`. `mapping.ts` (puur) vertaalt HealthKit-samples naar `SleepNight` en `WeightEntry` en terug; `sync.ts` (puur) beslist wat er wordt overgenomen (`nightsToImport`, `weightsToImport`) en leest met `readHealth`. `index.ts` is de terugval (niet beschikbaar), `index.ios.ts` gebruikt @kingstinct/react-native-healthkit en leest pas als iOS zegt dat toestemming vragen niet meer nodig is.
-- `scale/`: `protocol.ts` (puur): `decodeFrame(bytes): Decoded`, `parseFrame(bytes): ScaleFrame | null`, `createFrameDecoder()` (voegt Sacoma-berichten over meerdere frames samen) en `frameVerdict(decoded)` voor het log. Families: AC 27 (openScale 1534), Lefu (fitdays-lefu-scale) en Sacoma (sacoma-lib), elk met de bron bij de decoder. `ScaleFrame = live | final { impedanceOhm, impedancesOhm? } | stored`. `session.ts` (puur): regels per weging (stabiel, herhaald resultaat negeren, 8 elektrodes naar één impedantie). `ble.ts`: `bleScale(bluetooth)`. `ScaleService { scan(onDevice): () => void; measure(deviceId, onFrame: (ScaleReading) => void): { result: Promise<{ weightKg; impedanceOhm: number | null }>; cancel(): void } }`; Wegen roept `cancel` aan bij weggaan en bij Opnieuw zoeken. `index.ts` is de terugval, `index.ios.ts` gebruikt Bluetooth.
+- `scale/`: `protocol.ts` (puur): `decodeFrame(bytes): Decoded`, `parseFrame(bytes): ScaleFrame | null`, `createFrameDecoder()` (voegt Sacoma-berichten over meerdere frames samen) en `frameVerdict(decoded)` voor het log. Families: AC 27 (openScale 1534), Lefu (fitdays-lefu-scale) en Sacoma (sacoma-lib), elk met de bron bij de decoder. `ScaleFrame = live | final { impedanceOhm, impedancesOhm? } | stored`. `session.ts` (puur): regels per weging (stabiel, herhaald resultaat negeren, 8 elektrodes naar één impedantie). `ble.ts`: `bleScale(bluetooth)`. `ScaleService { scan(onDevice): () => void; measure(deviceId, onFrame: (ScaleReading) => void): { result: Promise<{ weightKg; impedanceOhm: number | null }>; cancel(): void } }`; Wegen roept `cancel` aan bij weggaan en bij Opnieuw zoeken. `index.ts` is de terugval, `index.ios.ts` gebruikt Bluetooth. `types.ts` bevat de interface, `injectable.ts` laat tests een eigen dienst inzetten.
 - `kitchenScale/`: `KitchenScaleService { scan(onDevice): () => void; watch(deviceId, onWeight: (grams: number, stable: boolean) => void): () => void }` voor de keukenweegschaal KN2432LB. `index.ts` is de terugval (vindt niets), `index.ios.ts` (`ble.ts`) zoekt apparaten met de dienst FFB0 die geen bekende personenweegschaal zijn, verbindt en zet elke melding ruw in het log. Het protocol is nog niet bekend, dus er komen geen grammen; grammen intypen kan altijd.
-- `food/off.ts`: `parseOffProduct(json): Food | null`, `lookupBarcode(code): Promise<Food | null>`, `searchFoods(query): Promise<Food[]>`.
+- `food/off.ts`: `parseOffProduct(json): Food | null`, `lookupBarcode(code): Promise<Food | null>`, `searchFoods(query): Promise<Food[]>`. Een merk komt zonder taalvoorvoegsel binnen en een merktag als `albert-heijn` wordt `Albert Heijn`.
 
 ### Apple Health in de app
 
@@ -101,10 +104,10 @@ export interface Settings {
 | `training/oefening/[id]` | B-Oefening | `training/Oefening` |
 | `(tabs)/training/historie` | B-Historie | `training/Historie` |
 | `(tabs)/training/records` | B-Records | `training/Records` |
-| `training/schijven` | B-Schijven | `training/Schijven` |
+| `training/schijven` | B-Schijven | `training/Schijven` (`?kg=` zet het doelgewicht) |
 | `voeding/toevoegen` | B-Eten | `voeding/Toevoegen` |
 | `voeding/scan` | B-Scan | `voeding/Scan` |
-| `voeding/gerecht/[id]` | B-Maaltijd | `voeding/Gerecht` |
+| `voeding/gerecht/[id]` | B-Maaltijd | `voeding/Gerecht` (`nieuw` als id maakt een nieuw gerecht) |
 | `(tabs)/voeding/week` | B-VoedingWeek | `voeding/Week` |
 | `(tabs)/slaap/trend` | B-SlaapTrend | `slaap/Trend` |
 | `gewicht/wegen` | B-Wegen | `lichaam/Wegen` |
@@ -115,7 +118,7 @@ export interface Settings {
 | `dev/ui` | geen | galerij van alle bouwstenen, alleen in ontwikkeling |
 | `diagnose` | geen | `instellingen/Diagnose` (Apple Health-status, Bluetooth-apparaten, log van elk bericht met oordeel, Deel log) |
 
-Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Training, Voeding, Slaap en Progressie zijn mappen met een eigen `_layout.tsx` (Stack zonder kop) zodat hun vervolgscherm de menubalk houdt en de tab actief blijft. Schermen zonder menubalk (set loggen, rust, eten toevoegen, wegen, start, instellingen) staan buiten `(tabs)` in de hoofdstack. Maak nooit een map `src/app` aan: expo-router ziet die als routemap.
+Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Training, Voeding, Slaap en Progressie zijn mappen met een eigen `_layout.tsx` zodat hun vervolgscherm de menubalk houdt en de tab actief blijft. De vier bestanden zijn gelijk en geven `TabStack` uit `src/ui` (Stack zonder kop) door, met `anchor: 'index'` zodat het overzicht onder een vervolgscherm ligt. Schermen zonder menubalk (set loggen, rust, eten toevoegen, wegen, start, instellingen) staan buiten `(tabs)` in de hoofdstack. Maak nooit een map `src/app` aan: expo-router ziet die als routemap.
 
 ## Stijl (`src/theme/tokens.ts`)
 
@@ -128,6 +131,7 @@ Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Tra
 | Typecontrole | `npx tsc --noEmit` |
 | Tests | `npx jest` |
 | Bekijken in de browser | `npx expo start --web` |
-| Statische webversie | `npx expo export --platform web` (`web.output` is `single`, zodat de uitvoer ook als Claude-artifact kan dienen) |
+| Statische webversie | `npx expo export --platform web` (`web.output` is `single`, zodat `dist/` als losse app met `index.html` werkt en ook als Claude-artifact kan dienen; `dist/` staat in `.gitignore`) |
+| Bouwen naar een IPA | de workflow `.github/workflows/ios.yml`, zie [SIDELOAD.md](SIDELOAD.md) |
 
-Tests: `@testing-library/react-native` 14 rendert asynchroon, dus `await render(...)`.
+Tests: `@testing-library/react-native` 14 rendert asynchroon, dus `await render(...)`. Jest draait als iOS; `jest.resolver.js` kiest voor eigen bestanden het gewone bestand naast een `.ios.ts(x)`-bestand, zodat native modules in tests niet geladen worden.
