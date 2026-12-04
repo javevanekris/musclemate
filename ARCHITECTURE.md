@@ -64,12 +64,13 @@ export interface Settings {
 | `nutrition.ts` | `macrosFor(food, grams): Macros`, `sumMacros(list): Macros`, `dishTotals(dish): Macros` |
 | `sleep.ts` | `sleepMinutes(bedAt, wakeAt)`, `averageMinutes(nights)` |
 | `weight.ts` | `weeklyAverages(entries)`, `ratePerWeek(entries, now, weeks): number \| null`, `forecast(currentKg, goalKg, rateKgPerWeek, from): Date \| null`, `deltaKg(entries, now, days): number \| null` |
-| `bodycomp.ts` | `estimateComposition({ weightKg, impedanceOhm, heightCm, age, sex }): { fatPct; ffmKg; waterPct; bmrKcal } \| null` |
+| `bodycomp.ts` | `estimateComposition({ weightKg, impedanceOhm, heightCm, age, sex }): { fatPct; ffmKg; waterPct; bmrKcal } \| null`, `validFat(fatPct)` (3 tot 60 telt als meting, ook voor een met de hand ingevoerd vetpercentage) |
 
 ## Data (`src/data/`)
 
 - `storage.ts`: `KeyValueStorage { getItem; setItem; removeItem }`, `memoryStorage()`, `deviceStorage` (AsyncStorage).
 - Stores (zustand met persist): `useSettings` (`settings`, `update(patch)`), `useTraining` (`exercises`, `routines`, `workouts`, `active`, `startWorkout(routineId): Workout` (geeft een lopende training terug in plaats van hem te vervangen), `logSet(set)`, `finishWorkout(note?)`, `cancelWorkout()`, `saveRoutine(r)`, `deleteRoutine(id)`, `addExercise(e)`), `useNutrition` (`entries`, `foods`, `dishes`, `addEntry(e)`, `removeEntry(id)`, `saveFood(f)`, `saveDish(d)`), `useBody` (`weights`, `addWeight(e)`, `removeWeight(id)`), `useSleep` (`nights`, `upsertNight(n)`).
+- Alle stores bewaren met `version: 1` en een `migrate` die versie 0 (de eerste opzet zonder versienummer, dezelfde vorm) ongemoeid laat; zonder migratie gooit zustand bewaarde gegevens weg bij een andere versie. `useSettings` heeft een `merge` die `defaultSettings` onder de bewaarde `settings` legt, zodat een later toegevoegde instelling zijn standaardwaarde krijgt. Bewaarde tekst die geen JSON is komt via `onStorageError` bij dezelfde melding terecht als een leesfout.
 - `seed.ts`: `defaultSettings`, `seedExercises`, `seedRoutines`.
 - `demo.ts`: `loadDemoData(now: Date)` vult alle stores met de voorbeelddata uit de ontwerpen en zet `onboarded` aan, zodat de app niet terugspringt naar de startschermen. De wekelijkse voorbeeldgewichten hebben een `fatPct`, zodat Progressie een verandering in vetpercentage toont. `clearAllData()` zet de app terug naar de staat van een verse installatie: standaardinstellingen (dus `onboarded` uit en de startschermen weer eerst), de standaardoefeningen en standaardschema's, en lege lijsten voor trainingen, maaltijden, gerechten, gewichten en nachten.
 - `Gate` (`features/start/Gate.tsx`) is de poort in de hoofdlayout: wacht op het laden van de opslag, stuurt een nieuwe gebruiker naar de startschermen en toont een melding als opslaan mislukt.
@@ -106,7 +107,7 @@ export interface Settings {
 | `(tabs)/training/records` | B-Records | `training/Records` |
 | `training/schijven` | B-Schijven | `training/Schijven` (`?kg=` zet het doelgewicht) |
 | `voeding/toevoegen` | B-Eten | `voeding/Toevoegen` |
-| `voeding/scan` | B-Scan | `voeding/Scan` |
+| `voeding/scan` | B-Scan | `voeding/Scan` (zoekt eerst in de eigen producten op barcode, daarna bij Open Food Facts) |
 | `voeding/gerecht/[id]` | B-Maaltijd | `voeding/Gerecht` (`nieuw` als id maakt een nieuw gerecht) |
 | `(tabs)/voeding/week` | B-VoedingWeek | `voeding/Week` |
 | `(tabs)/slaap/trend` | B-SlaapTrend | `slaap/Trend` |
@@ -116,7 +117,7 @@ export interface Settings {
 | `start/doel`, `start/health`, `start/weegschaal` | B-Start, B-Health, B-Koppelen | `start/Doel`, `start/Health`, `start/Weegschaal` |
 | `instellingen` | B-Instellingen | `instellingen/Instellingen` |
 | `dev/ui` | geen | galerij van alle bouwstenen, alleen in ontwikkeling |
-| `diagnose` | geen | `instellingen/Diagnose` (Apple Health-status, Bluetooth-apparaten, log van elk bericht met oordeel, Deel log) |
+| `diagnose` | geen | `instellingen/Diagnose` (Apple Health-status, Bluetooth-apparaten, log van elk bericht met oordeel en van elke nieuwe advertentie met fabrikantgegevens, Deel log; scanresultaten komen gebundeld om de 500 ms op het scherm) |
 
 Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Training, Voeding, Slaap en Progressie zijn mappen met een eigen `_layout.tsx` zodat hun vervolgscherm de menubalk houdt en de tab actief blijft. De vier bestanden zijn gelijk en geven `TabStack` uit `src/ui` (Stack zonder kop) door, met `anchor: 'index'` zodat het overzicht onder een vervolgscherm ligt. Schermen zonder menubalk (set loggen, rust, eten toevoegen, wegen, start, instellingen) staan buiten `(tabs)` in de hoofdstack. Maak nooit een map `src/app` aan: expo-router ziet die als routemap.
 
