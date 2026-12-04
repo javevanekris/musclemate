@@ -9,6 +9,10 @@ dist/
 web-build/
 expo-env.d.ts
 
+# Artifact-editie (npm run build:artifact)
+/dist-artifact/
+/artifact/
+
 # Native
 .kotlin/
 *.orig.*
