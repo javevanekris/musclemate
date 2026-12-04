@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.text },
   secondary: { backgroundColor: colors.raised },
   primaryLabel: { color: colors.dark, letterSpacing: 0.3 },
-  text: { minHeight: space.touch, alignSelf: 'flex-start', justifyContent: 'center' },
+  text: { minHeight: space.touch, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: space.md },
   underline: { textDecorationLine: 'underline' },
   disabled: { opacity: 0.4 },
 });

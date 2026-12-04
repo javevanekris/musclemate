@@ -70,7 +70,7 @@ function Editor({ existing }: { existing: Dish | undefined }) {
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="Naam van het gerecht"
+          placeholder="Naam gerecht"
           placeholderTextColor={colors.muted}
           accessibilityLabel="Naam van het gerecht"
           style={styles.name}
