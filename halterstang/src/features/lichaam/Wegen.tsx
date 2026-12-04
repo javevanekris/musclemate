@@ -18,7 +18,7 @@ import { ScaleFigure } from './ScaleFigure';
 export const SCAN_TIMEOUT_MS = 20000;
 
 type Live = { weightKg: number; stable: boolean };
-type Done = { weightKg: number; composed: boolean; note: string | null };
+type Done = { weightKg: number; composed: boolean; note: string | null; manual?: boolean };
 
 /**
  * B-Wegen: zoekt de weegschaal, toont het gewicht live en bewaart het eindresultaat. Met impedantie en een compleet
@@ -123,9 +123,9 @@ export function Wegen() {
               : 'Zet de weegschaal aan en probeer het opnieuw, of voer je gewicht zelf in.'}
           </Txt>
           <Button title="Opnieuw zoeken" variant="secondary" onPress={retry} />
-          <ManualWeightForm onSaved={(w) => setDone({ weightKg: w, composed: false, note: null })} />
+          <ManualWeightForm onSaved={(w) => setDone({ weightKg: w, composed: false, note: null, manual: true })} />
         </View>
-      ) : (
+      ) : done?.manual ? null : (
         <View style={styles.block}>
           {!device && !done ? (
             <Txt muted size={15}>

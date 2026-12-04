@@ -283,6 +283,14 @@ describe('Wegen', () => {
     await fireEvent.changeText(screen.getByLabelText('Gewicht in kg'), '82,4');
     await fireEvent.press(screen.getByText('Opslaan'));
     expect(useBody.getState().weights[0]).toMatchObject({ weightKg: 82.4, source: 'handmatig' });
+
+    // Na een handmatige weging blijft er niets over van het zoeken: geen stappen en geen voortgangsbalk.
+    expect(screen.getByText('Opgeslagen')).toBeTruthy();
+    expect(screen.queryByText('Weegschaal gevonden')).toBeNull();
+    expect(screen.queryByText('Gewicht stabiel')).toBeNull();
+    expect(screen.queryByText('Lichaamssamenstelling meten')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByText('Klaar')).toBeTruthy();
   });
 
   describe('vetpercentage met de hand', () => {
