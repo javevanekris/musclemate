@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useBody, useSettings } from '@/data';
 import { addDays, isoWeek, monthNl, shortDateNl, startOfWeek, toISODate } from '@/domain/dates';
-import { decimal, kg, nl, signed } from '@/domain/format';
+import { bodyKg, decimal, kg, nl, signed } from '@/domain/format';
 import { forecast, ratePerWeek, weeklyAverages } from '@/domain/weight';
 import { space } from '@/theme/tokens';
 import { BigNumber, Button, Chip, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
@@ -94,7 +94,7 @@ export function GewichtVerloop() {
           <View style={styles.hero}>
             <BigNumber value={signed(latest.weightKg - first.weightKg, 1)} unit={`kg in ${period.unit}`} size={100} />
             <Txt muted size={16} style={styles.sub}>
-              {`Van ${decimal(first.weightKg, 1)} naar ${decimal(latest.weightKg, 1)} kg${goal !== null ? `, doel ${decimal(goal, 1)} kg` : ''}`}
+              {`Van ${bodyKg(first.weightKg)} naar ${bodyKg(latest.weightKg)} kg${goal !== null ? `, doel ${decimal(goal, 1)} kg` : ''}`}
             </Txt>
           </View>
 
@@ -105,7 +105,7 @@ export function GewichtVerloop() {
               values={values}
               goal={goal ?? undefined}
               forecastTo={verdict?.date && goal !== null ? goal : undefined}
-              label={`Gewicht ging van ${decimal(first.weightKg, 1)} naar ${decimal(latest.weightKg, 1)} kg${goal !== null ? `, doel ${decimal(goal, 1)} kg` : ''}`}
+              label={`Gewicht ging van ${bodyKg(first.weightKg)} naar ${bodyKg(latest.weightKg)} kg${goal !== null ? `, doel ${decimal(goal, 1)} kg` : ''}`}
             />
             <View style={styles.axis}>
               <Txt muted size={14}>{`week ${isoWeek(new Date(first.at))}`}</Txt>
@@ -123,9 +123,9 @@ export function GewichtVerloop() {
 
           <View style={styles.rows}>
             <Row label="Tempo" value={rate === null ? '-' : `${nl(Math.abs(rate), 1)} kg per week`} muted />
-            <Row label="Deze week, gemiddeld" value={thisWeek === undefined ? '-' : `${decimal(thisWeek, 1)} kg`} muted />
-            <Row label="Vorige week, gemiddeld" value={lastWeek === undefined ? '-' : `${decimal(lastWeek, 1)} kg`} muted />
-            {lowest ? <Row label="Laagste meting" value={`${decimal(lowest.weightKg, 1)} kg, ${lowestWhen}`} muted /> : null}
+            <Row label="Deze week, gemiddeld" value={thisWeek === undefined ? '-' : `${bodyKg(thisWeek)} kg`} muted />
+            <Row label="Vorige week, gemiddeld" value={lastWeek === undefined ? '-' : `${bodyKg(lastWeek)} kg`} muted />
+            {lowest ? <Row label="Laagste meting" value={`${bodyKg(lowest.weightKg)} kg, ${lowestWhen}`} muted /> : null}
           </View>
         </>
       ) : (

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useBody, useSettings } from '@/data';
-import { decimal, nl } from '@/domain/format';
+import { bodyKg, decimal, nl } from '@/domain/format';
 import { isArtifact } from '@/platform/target';
 import { colors, radius, space } from '@/theme/tokens';
 import { Button, Row, Tap, Txt } from '@/ui';
@@ -66,7 +66,7 @@ export function Doel() {
       </View>
 
       <View style={styles.rows}>
-        <Row label="Gewicht nu" value={latest ? `${decimal(latest.weightKg, 1)} kg` : 'Nog niet gemeten'} muted />
+        <Row label="Gewicht nu" value={latest ? `${bodyKg(latest.weightKg)} kg` : 'Nog niet gemeten'} muted />
         <NumberRow
           mutedLabel
           label="Doelgewicht"

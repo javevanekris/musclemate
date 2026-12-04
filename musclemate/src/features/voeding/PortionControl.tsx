@@ -2,18 +2,33 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { decimal, parseDecimal } from '@/domain/format';
+import type { AmountUnit } from '@/domain/types';
 import { isArtifact } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Button, Cond, Tap, Txt } from '@/ui';
 
 import { clampGrams, MAX_GRAMS, MIN_GRAMS, stepDown, stepUp } from './food';
 import { KitchenScalePanel } from './KitchenScalePanel';
+import { UnitChips } from './UnitChips';
 
 /**
- * Portie in gram: min en plus, het getal zelf is een invoerveld (komma of punt), en "Weeg met keukenweegschaal"
- * vult het uit de keukenweegschaal. `info` staat links van de stappers (naam, kcal).
+ * Portie in gram of milliliter: min en plus, het getal zelf is een invoerveld (komma of punt), en "Weeg met
+ * keukenweegschaal" vult het uit de keukenweegschaal. `info` staat links van de stappers (naam, kcal). Met `onUnit`
+ * staat er een keuze tussen gram en milliliter; wegen zet de eenheid terug op gram, want de weegschaal meet gram.
  */
-export function PortionControl({ grams, onChange, info }: { grams: number; onChange: (grams: number) => void; info?: ReactNode }) {
+export function PortionControl({
+  grams,
+  onChange,
+  info,
+  unit = 'g',
+  onUnit,
+}: {
+  grams: number;
+  onChange: (grams: number) => void;
+  info?: ReactNode;
+  unit?: AmountUnit;
+  onUnit?: (unit: AmountUnit) => void;
+}) {
   const [text, setText] = useState(() => decimal(grams));
   const [weighing, setWeighing] = useState(false);
 
@@ -29,6 +44,9 @@ export function PortionControl({ grams, onChange, info }: { grams: number; onCha
   };
   const down = stepDown(grams);
   const up = stepUp(grams);
+  const word = unit === 'ml' ? 'milliliter' : 'gram';
+  // Het artifact heeft geen Bluetooth, dus geen keukenweegschaal.
+  const canWeigh = !isArtifact();
 
   return (
     <View style={styles.root}>
@@ -36,12 +54,12 @@ export function PortionControl({ grams, onChange, info }: { grams: number; onCha
         <View style={styles.info}>{info}</View>
         <View style={styles.stepper} accessibilityRole="adjustable">
           <Tap
-            accessibilityLabel={`${down} gram minder`}
+            accessibilityLabel={`${down} ${word} minder`}
             onPress={() => onChange(clampGrams(grams - down))}
             style={styles.step}
           >
             <Cond size={26} weight={600}>
-              {'\u2212'}
+              {'−'}
             </Cond>
           </Tap>
           <View style={styles.value}>
@@ -51,32 +69,35 @@ export function PortionControl({ grams, onChange, info }: { grams: number; onCha
               onBlur={() => setText(decimal(grams))}
               inputMode="decimal"
               selectTextOnFocus
-              accessibilityLabel="Gewicht in gram"
+              accessibilityLabel={unit === 'ml' ? 'Hoeveelheid in milliliter' : 'Gewicht in gram'}
               style={styles.input}
             />
             <Txt weight={500} size={17}>
-              g
+              {unit}
             </Txt>
           </View>
-          <Tap accessibilityLabel={`${up} gram meer`} onPress={() => onChange(clampGrams(grams + up))} style={styles.step}>
+          <Tap accessibilityLabel={`${up} ${word} meer`} onPress={() => onChange(clampGrams(grams + up))} style={styles.step}>
             <Cond size={26} weight={600}>
               +
             </Cond>
           </Tap>
         </View>
       </View>
-      {/* Het artifact heeft geen Bluetooth, dus geen keukenweegschaal. */}
-      {isArtifact() ? null : weighing ? (
+      {canWeigh && weighing ? (
         <KitchenScalePanel
           onClose={() => setWeighing(false)}
           onUse={(g) => {
+            onUnit?.('g');
             onChange(clampGrams(g));
             setWeighing(false);
           }}
         />
-      ) : (
-        <Button title="Weeg met keukenweegschaal" variant="text" onPress={() => setWeighing(true)} />
-      )}
+      ) : canWeigh || onUnit ? (
+        <View style={styles.tools}>
+          {canWeigh ? <Button title="Weeg met keukenweegschaal" variant="text" onPress={() => setWeighing(true)} /> : <View />}
+          {onUnit ? <UnitChips unit={unit} onChange={onUnit} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -104,4 +125,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.cond[700],
     fontSize: 28,
   },
+  tools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
 });

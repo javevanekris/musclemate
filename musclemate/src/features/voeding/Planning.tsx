@@ -10,7 +10,7 @@ import type { PlannedMeal } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { BigNumber, Button, Chip, Cond, Header, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
-import { g1, macroLine } from './food';
+import { amountText, macroLine } from './food';
 import { dateFromParam, dayLong, plannedOn } from './plan';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -176,7 +176,7 @@ function DayPlan({ date, week, items, goal }: { date: Date; week: Date[]; items:
 }
 
 function Item({ item, open, onToggle, onRemove }: { item: PlannedMeal; open: boolean; onToggle: () => void; onRemove: () => void }) {
-  const detail = `${g1(item.grams)} g, ${macroLine(item)}`;
+  const detail = `${amountText(item.grams, item.unit)}, ${macroLine(item)}`;
   return (
     <View style={styles.item}>
       <Tap

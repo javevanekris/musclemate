@@ -90,7 +90,7 @@ describe('Vandaag met demodata', () => {
     expect(screen.getByText('7:12')).toBeTruthy();
     expect(screen.getByText('uur geslapen')).toBeTruthy();
     expect(screen.getByText('Doel 8 uur')).toBeTruthy();
-    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.getByText('82,40')).toBeTruthy();
     expect(screen.getByText('kg vanochtend')).toBeTruthy();
     expect(screen.getByText('Doel 80,0 kg')).toBeTruthy();
     const bars = screen.getAllByRole('progressbar').map((b) => b.props.accessibilityValue.now);
@@ -187,7 +187,7 @@ describe('start', () => {
   it('Doel: Gewicht nu komt uit de laatste meting', async () => {
     useBody.getState().addWeight({ at: NOW.toISOString(), weightKg: 82.4, source: 'handmatig' });
     await open('/start/doel');
-    expect(screen.getByText('82,4 kg')).toBeTruthy();
+    expect(screen.getByText('82,40 kg')).toBeTruthy();
   });
 
   it('Health: Toegang geven met "granted" zet healthEnabled en gaat naar de weegschaal', async () => {
@@ -338,7 +338,7 @@ describe('start vanuit Instellingen (al onboarded)', () => {
     await fireEvent.changeText(screen.getByLabelText('IJkcode'), CODE);
     await fireEvent.press(screen.getByText('IJken'));
     expect(settings().scaleReference).toMatchObject({ weightKg: 80, ffmKg: 64, boneKg: 3.4 });
-    expect(screen.getByText('80,0 kg met 20,0% vet')).toBeTruthy();
+    expect(screen.getByText('80,00 kg met 20,0% vet')).toBeTruthy();
     expect(screen.queryByLabelText('IJkcode')).toBeNull();
     await fireEvent.press(screen.getByText('IJking wissen'));
     expect(settings().scaleReference).toBeNull();
@@ -348,7 +348,7 @@ describe('start vanuit Instellingen (al onboarded)', () => {
   it('Weegschaal: een ingebouwde ijking staat er zonder invoerveld en is niet te wissen', async () => {
     setBuiltinReference(parseReference(CODE));
     await open('/start/weegschaal');
-    expect(screen.getByText('80,0 kg met 20,0% vet')).toBeTruthy();
+    expect(screen.getByText('80,00 kg met 20,0% vet')).toBeTruthy();
     expect(screen.getByText(/De ijking zit in de app/)).toBeTruthy();
     expect(screen.queryByLabelText('IJkcode')).toBeNull();
     expect(screen.queryByText('IJking wissen')).toBeNull();

@@ -40,10 +40,11 @@ export interface Routine { id: ID; name: string; weekday: 1|2|3|4|5|6|7|null; re
 export interface LoggedSet { exerciseId: ID; weightKg: number; reps: number; doneAt: ISODateTime }
 export interface Workout { id: ID; routineId: ID | null; name: string; startedAt: ISODateTime; finishedAt: ISODateTime | null; sets: LoggedSet[]; note?: string }
 export interface Macros { kcal: number; protein: number; carbs: number; fat: number }
-export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; barcode?: string; source: 'eigen' | 'openfoodfacts' }
-export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
+export type AmountUnit = 'g' | 'ml'; // zonder eenheid is het gram; bij 'ml' gelden de waarden per 100 ml en is grams/portionG het aantal milliliter
+export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; unit?: AmountUnit; barcode?: string; source: 'eigen' | 'openfoodfacts' }
+export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; unit?: AmountUnit; foodId?: ID; dishId?: ID } // time 'HH:mm'
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
-export interface PlannedMeal extends Macros { id: ID; date: ISODate; name: string; grams: number; foodId?: ID; dishId?: ID } // ingepland eten, zonder tijd
+export interface PlannedMeal extends Macros { id: ID; date: ISODate; name: string; grams: number; unit?: AmountUnit; foodId?: ID; dishId?: ID } // ingepland eten, zonder tijd
 export type SupplementMoment = 'ochtend' | 'voor training' | 'na training' | 'avond';
 export interface Supplement { id: ID; name: string; dose: string; moment: SupplementMoment } // telt nooit mee in kcal of macro's
 export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: number; legLeftKg: number; legRightKg: number }
@@ -65,7 +66,7 @@ export interface Settings {
 
 | Bestand | Functies |
 |---|---|
-| `format.ts` | `nl(value, decimals = 0)`, `kg(value)`, `hm(minutes)`, `signed(value, decimals = 0)`, `parseDecimal(text): number \| null` |
+| `format.ts` | `nl(value, decimals = 0)`, `kg(value)`, `bodyKg(value)` (een gemeten lichaamsgewicht, altijd twee decimalen: `75,36`), `hm(minutes)`, `signed(value, decimals = 0)`, `parseDecimal(text): number \| null` |
 | `dates.ts` | `toISODate(d)`, `startOfWeek(d)`, `addDays(d, n)`, `isoWeek(d)`, `weekdayNl(d)`, `weekdayLongNl(d)`, `monthNl(d)`, `shortDateNl(d)` (`26 nov`), `timeHM(d)`, `sinceNl(at, now)` (`07:05`, `gisteren 22:10`, `26 nov 09:00`) |
 | `plates.ts` | `platesPerSide(targetKg, barKg, availableKg): { perSide: number[]; totalKg: number; exact: boolean }` (kleur en hoogte van een schijf staan in `src/theme/tokens.ts`: `plateColor(kg)`, `plateHeight(kg)`) |
 | `strength.ts` | `epley1RM(weightKg, reps)`, `volumeKg(sets)`, `bestSet(sets)`, `advice(item, done, incrementKg): { action: 'omhoog' \| 'blijf'; nextKg: number }`, `recordsByExercise(workouts)` (bij gelijk geschat maximum de vroegste set), `beats(a, b)` (hoger geschat maximum, en bij twee sets zonder gewicht meer herhalingen), `workoutEnd(sets, now)` (de laatste set als er daarna meer dan 30 minuten niets gebeurde) |

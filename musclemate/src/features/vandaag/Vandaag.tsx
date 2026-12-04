@@ -5,7 +5,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useBody, useNutrition, useSettings, useSleep, useTraining } from '@/data';
 import { sinceNl } from '@/domain/dates';
-import { decimal, hm, nl } from '@/domain/format';
+import { bodyKg, decimal, hm, nl } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
 import { volumeKg } from '@/domain/strength';
 import type { Routine, Workout } from '@/domain/types';
@@ -86,7 +86,7 @@ export function Vandaag() {
         {weight ? (
           <Metric
             href="/gewicht"
-            value={decimal(weight.weightKg, 1)}
+            value={bodyKg(weight.weightKg)}
             unit={weightCaption(weight, now)}
             side={settings.goalWeightKg === null ? 'Geen doelgewicht' : `Doel ${decimal(settings.goalWeightKg, 1)} kg`}
             bar={{ value: progress ?? 0, color: colors.text }}

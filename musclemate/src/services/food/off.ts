@@ -15,7 +15,7 @@ function readableBrand(text: string): string {
   return text.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
-const FIELDS = 'code,product_name,brands,nutriments,serving_quantity';
+const FIELDS = 'code,product_name,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity_unit';
 const USER_AGENT = 'MuscleMate/0.1 (persoonlijke app)';
 const OFFLINE = 'Geen verbinding met Open Food Facts';
 const MIN_QUERY = 3;
@@ -32,6 +32,9 @@ function num(value: unknown): number | null {
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
+
+const VOLUME_UNITS = ['ml', 'cl', 'dl', 'l'];
+const isVolume = (value: unknown) => typeof value === 'string' && VOLUME_UNITS.includes(value.trim().toLowerCase());
 
 function productToFood(raw: unknown): Food | null {
   const product = record(raw);
@@ -57,6 +60,8 @@ function productToFood(raw: unknown): Food | null {
     carbs100: macro('carbohydrates_100g'),
     fat100: macro('fat_100g'),
     portionG: serving !== null && serving > 0 ? serving : 100,
+    // Bij dranken geeft Open Food Facts de portie in milliliter en de waarden per 100 ml.
+    ...(isVolume(product.serving_quantity_unit) || isVolume(product.product_quantity_unit) ? { unit: 'ml' as const } : {}),
     ...(code ? { barcode: code } : {}),
     source: 'openfoodfacts',
   };

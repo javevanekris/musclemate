@@ -10,7 +10,7 @@ import { colors, radius, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, ProgressBar, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { entriesOn } from './day';
-import { g1, macroLine } from './food';
+import { amountText, macroLine } from './food';
 import { plannedOn } from './plan';
 import { SupplementChecklist } from './SupplementChecklist';
 
@@ -102,7 +102,7 @@ export function Dag() {
               <View style={styles.plannedText}>
                 <Txt numberOfLines={1}>{p.name}</Txt>
                 <Txt muted size={14} numberOfLines={1}>
-                  {`${g1(p.grams)} g, ${nl(p.kcal)} kcal`}
+                  {`${amountText(p.grams, p.unit)}, ${nl(p.kcal)} kcal`}
                 </Txt>
               </View>
               {/* De tijd is die van de tik, niet die van het tekenen van het scherm. */}
@@ -183,7 +183,7 @@ function Entry({ entry, open, onToggle, onRemove }: { entry: MealEntry; open: bo
       {open ? (
         <View style={styles.detail}>
           <Txt muted size={14}>
-            {`${g1(entry.grams)} g, ${macroLine(entry)}`}
+            {`${amountText(entry.grams, entry.unit)}, ${macroLine(entry)}`}
           </Txt>
           <Button title="Verwijderen" variant="text" onPress={onRemove} />
         </View>

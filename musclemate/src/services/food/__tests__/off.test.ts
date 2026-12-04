@@ -103,7 +103,7 @@ describe('lookupBarcode', () => {
     expect(food?.name).toBe('Magere kwark');
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(
-      'https://world.openfoodfacts.org/api/v2/product/8710398500434.json?fields=code,product_name,brands,nutriments,serving_quantity',
+      'https://world.openfoodfacts.org/api/v2/product/8710398500434.json?fields=code,product_name,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity_unit',
     );
     expect(init.headers['User-Agent']).toBe('MuscleMate/0.1 (persoonlijke app)');
   });
@@ -116,9 +116,9 @@ describe('lookupBarcode', () => {
 
 describe('searchFoods', () => {
   const NEW_URL =
-    'https://search.openfoodfacts.org/search?q=kwark%20%26%20co&langs=nl&page_size=20&fields=code,product_name,brands,nutriments,serving_quantity';
+    'https://search.openfoodfacts.org/search?q=kwark%20%26%20co&langs=nl&page_size=20&fields=code,product_name,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity_unit';
   const OLD_URL =
-    'https://world.openfoodfacts.org/cgi/search.pl?search_terms=kwark%20%26%20co&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments,serving_quantity&lc=nl&cc=nl';
+    'https://world.openfoodfacts.org/cgi/search.pl?search_terms=kwark%20%26%20co&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity_unit&lc=nl&cc=nl';
 
   it('zoekt pas vanaf 3 tekens', async () => {
     await expect(searchFoods('ka')).resolves.toEqual([]);

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useBody, useSettings } from '@/data';
 import { validFat } from '@/domain/bodycomp';
-import { decimal, nl } from '@/domain/format';
+import { bodyKg, decimal, nl } from '@/domain/format';
 import {
   bmiClass, compositionRows, fatClass, obesity, segmentFatNorms, segmentMuscleNorms, weightControl,
 } from '@/domain/standards';
@@ -60,7 +60,7 @@ export function Samenstelling() {
 
   const details = bodyDetails(latest, heightCm);
 
-  const cells: { value: string; label: string }[] = [{ value: kg(latest.weightKg), label: 'Gewicht' }];
+  const cells: { value: string; label: string }[] = [{ value: `${bodyKg(latest.weightKg)} kg`, label: 'Gewicht' }];
   if (validFat(latest.fatPct)) cells.push({ value: `${nl(latest.fatPct, 1)}%`, label: 'Vet' });
   if (latest.muscleKg !== undefined) cells.push({ value: kg(latest.muscleKg), label: 'Spiermassa' });
   if (latest.skeletalKg !== undefined) cells.push({ value: kg(latest.skeletalKg), label: 'Skeletspier' });

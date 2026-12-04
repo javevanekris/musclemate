@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { builtinReference, useSettings } from '@/data';
 import { parseReference } from '@/domain/calibration';
-import { decimal, nl } from '@/domain/format';
+import { bodyKg, nl } from '@/domain/format';
 import type { ScaleReference } from '@/domain/types';
 import { scale, type ScaleDevice } from '@/services/scale';
 import { colors, radius, space } from '@/theme/tokens';
@@ -201,7 +201,7 @@ function Calibration({
           <Row
             muted
             label="Geijkt op"
-            value={`${decimal(reference.weightKg, 1)} kg met ${nl((1 - reference.ffmKg / reference.weightKg) * 100, 1)}% vet`}
+            value={`${bodyKg(reference.weightKg)} kg met ${nl((1 - reference.ffmKg / reference.weightKg) * 100, 1)}% vet`}
           />
           {own ? <Button title="IJking wissen" variant="text" onPress={() => onChange(null)} /> : null}
         </>

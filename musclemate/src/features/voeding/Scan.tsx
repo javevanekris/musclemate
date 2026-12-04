@@ -12,7 +12,7 @@ import { colors, space } from '@/theme/tokens';
 import { BigNumber, Button, Header, Screen, Tap, Txt, useOnce } from '@/ui';
 
 import { BarcodeCamera, cameraAvailable } from './BarcodeCamera';
-import { foodEntry, g1 } from './food';
+import { foodEntry, g1, withUnit } from './food';
 import { KeyboardView } from './KeyboardView';
 import { ManualFoodForm } from './ManualFoodForm';
 import { PortionControl } from './PortionControl';
@@ -78,8 +78,10 @@ export function Scan() {
     // Eén product per barcode: een bewaard product krijgt geen tweede exemplaar.
     const existing = foods.find((f) => f.id === food.id || (food.barcode !== undefined && f.barcode === food.barcode));
     once(() => {
-      if (!existing) saveFood(food);
-      addEntry(foodEntry(existing ?? food, grams, new Date()));
+      // Een bewaard product neemt de eenheid over die hier is gekozen.
+      const target = existing ? withUnit(existing, food.unit ?? 'g') : food;
+      if (target !== existing) saveFood(target);
+      addEntry(foodEntry(target, grams, new Date()));
       router.dismissTo('/voeding');
     });
   };
@@ -129,7 +131,7 @@ export function Scan() {
                 </Txt>
               ) : null}
               <Txt muted size={15} style={styles.per100}>
-                {`Per 100 g: ${nl(state.food.kcal100)} kcal, ${g1(state.food.protein100)} g eiwit, ${g1(state.food.carbs100)} g koolhydraten, ${g1(state.food.fat100)} g vet`}
+                {`Per 100 ${state.food.unit ?? 'g'}: ${nl(state.food.kcal100)} kcal, ${g1(state.food.protein100)} g eiwit, ${g1(state.food.carbs100)} g koolhydraten, ${g1(state.food.fat100)} g vet`}
               </Txt>
             </View>
             <View style={styles.spacer} />
@@ -138,6 +140,8 @@ export function Scan() {
                 <PortionControl
                   grams={grams}
                   onChange={setGrams}
+                  unit={state.food.unit ?? 'g'}
+                  onUnit={(u) => setState((s) => (s.kind === 'found' ? { ...s, food: withUnit(s.food, u) } : s))}
                   info={<BigNumber value={nl(macrosFor(state.food, grams).kcal)} unit="kcal" size={48} />}
                 />
               </View>

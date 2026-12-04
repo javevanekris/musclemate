@@ -7,12 +7,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNutrition } from '@/data';
 import { toISODate, weekdayLongNl } from '@/domain/dates';
 import { dishTotals, macrosFor } from '@/domain/nutrition';
-import type { Dish, Food } from '@/domain/types';
+import type { AmountUnit, Dish, Food } from '@/domain/types';
 import { artifactText } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Button, Chip, EmptyState, Header, Screen, Tap, Txt, useOnce } from '@/ui';
 
-import { dishEntry, dishGrams, foodEntry, g1, macroLine, matches, plannedDish, plannedFood, recentFoods, usualGrams } from './food';
+import {
+  amountText, dishEntry, dishGrams, foodEntry, g1, macroLine, matches, plannedDish, plannedFood, recentFoods, usualGrams, withUnit,
+} from './food';
 import { FoodRow } from './FoodRow';
 import { KeyboardView } from './KeyboardView';
 import { ManualFoodForm } from './ManualFoodForm';
@@ -68,7 +70,9 @@ export function Toevoegen() {
     once(() => {
       const now = new Date();
       if (live.kind === 'food') {
-        if (!localIds.has(live.food.id)) saveFood(live.food);
+        // Nieuw in de app, of de eenheid is in dit scherm omgezet: het product onthoudt gram of milliliter.
+        const stored = foods.find((f) => f.id === live.food.id);
+        if (!stored || (stored.unit ?? 'g') !== (live.food.unit ?? 'g')) saveFood(live.food);
         if (planIso) planMeal(plannedFood(live.food, live.grams, planIso));
         else addEntry(foodEntry(live.food, live.grams, now));
       } else if (planIso) {
@@ -86,7 +90,7 @@ export function Toevoegen() {
       <FoodRow
         key={`food:${food.id}`}
         first={first}
-        title={`${food.name}, ${g1(grams)} g`}
+        title={`${food.name}, ${amountText(grams, food.unit)}`}
         subtitle={food.brand ? `${macroLine(macrosFor(food, grams))}, ${food.brand}` : macroLine(macrosFor(food, grams))}
         name={food.name}
         selected={picked !== null && pickKey(picked) === `food:${food.id}`}
@@ -136,7 +140,7 @@ export function Toevoegen() {
                 <FoodRow
                   key={`off:${f.id}`}
                   first={i === 0}
-                  title={`${f.name}, ${g1(f.portionG)} g`}
+                  title={`${f.name}, ${amountText(f.portionG, f.unit)}`}
                   subtitle={f.brand ? `${macroLine(macrosFor(f, f.portionG))}, ${f.brand}` : macroLine(macrosFor(f, f.portionG))}
                   name={f.name}
                   selected={picked !== null && pickKey(picked) === `food:${f.id}`}
@@ -245,6 +249,7 @@ export function Toevoegen() {
               <Sheet
                 picked={live}
                 onGrams={(g) => setPicked((cur) => (cur && cur.kind === 'food' ? { ...cur, grams: g } : cur))}
+                onUnit={(u) => setPicked((cur) => (cur && cur.kind === 'food' ? { ...cur, food: withUnit(cur.food, u) } : cur))}
                 onAdd={add}
                 addLabel={planDate ? `Inplannen voor ${weekdayLongNl(planDate)}` : 'Toevoegen aan vandaag'}
               />
@@ -256,7 +261,19 @@ export function Toevoegen() {
   );
 }
 
-function Sheet({ picked, onGrams, onAdd, addLabel }: { picked: Pick; onGrams: (g: number) => void; onAdd: () => void; addLabel: string }) {
+function Sheet({
+  picked,
+  onGrams,
+  onUnit,
+  onAdd,
+  addLabel,
+}: {
+  picked: Pick;
+  onGrams: (g: number) => void;
+  onUnit: (unit: AmountUnit) => void;
+  onAdd: () => void;
+  addLabel: string;
+}) {
   const insets = useSafeAreaInsets();
   const edge = insets.bottom + space.md;
   const info =
@@ -282,7 +299,7 @@ function Sheet({ picked, onGrams, onAdd, addLabel }: { picked: Pick; onGrams: (g
   return (
     <View style={[styles.sheet, { marginBottom: -edge, paddingBottom: edge + space.xs }]}>
       {picked.kind === 'food' ? (
-        <PortionControl grams={picked.grams} onChange={onGrams} info={info} />
+        <PortionControl grams={picked.grams} onChange={onGrams} info={info} unit={picked.food.unit ?? 'g'} onUnit={onUnit} />
       ) : (
         <View>{info}</View>
       )}

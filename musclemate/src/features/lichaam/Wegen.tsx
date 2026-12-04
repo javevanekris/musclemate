@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { activeReference, newId, useBody, useSettings } from '@/data';
-import { decimal } from '@/domain/format';
+import { bodyKg } from '@/domain/format';
 import { artifactText, isArtifact } from '@/platform/target';
 import { scale, type ScaleDevice } from '@/services/scale';
 import { colors, space } from '@/theme/tokens';
@@ -39,7 +39,7 @@ function ManualWegen() {
         <ScaleFigure width={width} />
       </View>
       <View style={styles.reading}>
-        <BigNumber value={savedKg === null ? '-' : decimal(savedKg, 1)} unit="kg" size={110} />
+        <BigNumber value={savedKg === null ? '-' : bodyKg(savedKg)} unit="kg" size={110} />
       </View>
       <View style={styles.block}>
         {savedKg === null ? (
@@ -157,7 +157,7 @@ function ScaleWegen() {
       </View>
 
       <View style={styles.reading}>
-        <BigNumber value={shown === null ? '-' : decimal(shown, 1)} unit="kg" size={110} />
+        <BigNumber value={shown === null ? '-' : bodyKg(shown)} unit="kg" size={110} />
       </View>
 
       {lost || failed ? (

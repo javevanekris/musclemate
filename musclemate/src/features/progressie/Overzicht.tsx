@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useBody, useTraining } from '@/data';
-import { decimal, kg, nl, signed } from '@/domain/format';
+import { bodyKg, kg, nl, signed } from '@/domain/format';
 import { colors, space } from '@/theme/tokens';
 import { Cond, EmptyState, LineChart, Screen, Tap, Txt, useContentWidth, useFreshNow } from '@/ui';
 
@@ -56,14 +56,14 @@ export function Overzicht() {
               <Tap href="/progressie/gewicht" style={styles.link}>
                 <Txt style={styles.underline}>Gewicht, bekijk verloop</Txt>
               </Tap>
-              {kgs.length >= 2 ? <Txt>{`${decimal(kgs[0], 1)} naar ${decimal(kgs[kgs.length - 1], 1)} kg`}</Txt> : null}
+              {kgs.length >= 2 ? <Txt>{`${bodyKg(kgs[0])} naar ${bodyKg(kgs[kgs.length - 1])} kg`}</Txt> : null}
             </View>
             {kgs.length >= 2 ? (
               <LineChart
                 width={width}
                 height={80}
                 values={kgs}
-                label={`Gewicht ging in ${WEEKS} weken van ${decimal(kgs[0], 1)} naar ${decimal(kgs[kgs.length - 1], 1)} kg`}
+                label={`Gewicht ging in ${WEEKS} weken van ${bodyKg(kgs[0])} naar ${bodyKg(kgs[kgs.length - 1])} kg`}
               />
             ) : (
               <Txt muted size={14} style={styles.hint}>

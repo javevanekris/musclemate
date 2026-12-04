@@ -1,6 +1,6 @@
 import { nl } from '@/domain/format';
 import { dishTotals, macrosFor } from '@/domain/nutrition';
-import type { Dish, Food, ISODate, Macros, MealEntry, PlannedMeal } from '@/domain/types';
+import type { AmountUnit, Dish, Food, ISODate, Macros, MealEntry, PlannedMeal } from '@/domain/types';
 import { timeHM, toISODate } from '@/domain/dates';
 
 export const MIN_GRAMS = 1;
@@ -10,6 +10,22 @@ export const MAX_GRAMS = 5000;
 export function g1(value: number): string {
   return Number.isInteger(value) ? nl(value) : nl(value, 1);
 }
+
+/** "82,5 g" of "250 ml". */
+export function amountText(amount: number, unit?: AmountUnit): string {
+  return `${g1(amount)} ${unit ?? 'g'}`;
+}
+
+/** Hetzelfde product in een andere eenheid. Gram is de standaard en staat er niet bij. */
+export function withUnit(food: Food, unit: AmountUnit): Food {
+  if ((food.unit ?? 'g') === unit) return food;
+  const next: Food = { ...food };
+  if (unit === 'ml') next.unit = 'ml';
+  else delete next.unit;
+  return next;
+}
+
+const unitOf = (food: Food) => (food.unit === 'ml' ? { unit: 'ml' as const } : {});
 
 /** Stap omhoog: 10 g tot 100 g, daarna 50 g. */
 export function stepUp(grams: number): number {
@@ -61,7 +77,7 @@ export function usualGrams(food: Food, entries: MealEntry[]): number {
 }
 
 export function foodEntry(food: Food, grams: number, now: Date): Omit<MealEntry, 'id'> {
-  return { date: toISODate(now), time: timeHM(now), name: food.name, grams, foodId: food.id, ...macrosFor(food, grams) };
+  return { date: toISODate(now), time: timeHM(now), name: food.name, grams, ...unitOf(food), foodId: food.id, ...macrosFor(food, grams) };
 }
 
 export function dishEntry(dish: Dish, now: Date): Omit<MealEntry, 'id'> {
@@ -70,7 +86,7 @@ export function dishEntry(dish: Dish, now: Date): Omit<MealEntry, 'id'> {
 
 /** Een portie van een product ingepland voor een dag: zoals foodEntry, zonder tijd. */
 export function plannedFood(food: Food, grams: number, date: ISODate): Omit<PlannedMeal, 'id'> {
-  return { date, name: food.name, grams, foodId: food.id, ...macrosFor(food, grams) };
+  return { date, name: food.name, grams, ...unitOf(food), foodId: food.id, ...macrosFor(food, grams) };
 }
 
 export function plannedDish(dish: Dish, date: ISODate): Omit<PlannedMeal, 'id'> {

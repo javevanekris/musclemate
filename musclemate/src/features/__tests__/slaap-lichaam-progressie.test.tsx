@@ -100,9 +100,9 @@ describe('met demodata', () => {
     expect(screen.getByText(/^Later naar bed dan je doel van 23:00 op \d+ van de 28 avonden\.$/)).toBeTruthy();
   });
 
-  it('Gewicht toont 82,4 kg, het doel en de spiermassa per lichaamsdeel', async () => {
+  it('Gewicht toont 82,40 kg, het doel en de spiermassa per lichaamsdeel', async () => {
     await open('/gewicht');
-    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.getByText('82,40')).toBeTruthy();
     expect(screen.getByText(/Doel 80,0 kg/)).toBeTruthy();
     expect(screen.getByText('18,6%')).toBeTruthy();
     expect(screen.getByText('Arm links')).toBeTruthy();
@@ -113,7 +113,7 @@ describe('met demodata', () => {
     useSettings.getState().update({ goalWeightKg: null });
     await open('/gewicht');
     expect(screen.queryByText(/Doel/)).toBeNull();
-    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.getByText('82,40')).toBeTruthy();
   });
 
   it('een gewicht met de hand ("82,4") wordt opgeslagen', async () => {
@@ -125,7 +125,7 @@ describe('met demodata', () => {
     const list = useBody.getState().weights;
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ weightKg: 82.4, source: 'handmatig' });
-    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.getByText('82,40')).toBeTruthy();
   });
 
   it('de laatste meting is te verwijderen, na een bevestiging', async () => {
@@ -134,12 +134,12 @@ describe('met demodata', () => {
     const last = before[before.length - 1];
     await fireEvent.press(screen.getByText('Laatste meting verwijderen'));
     expect(useBody.getState().weights).toHaveLength(before.length);
-    expect(screen.getByText('Meting van 82,4 kg verwijderen?')).toBeTruthy();
+    expect(screen.getByText('Meting van 82,40 kg verwijderen?')).toBeTruthy();
     await fireEvent.press(screen.getByText('Verwijderen'));
     const after = useBody.getState().weights;
     expect(after).toHaveLength(before.length - 1);
     expect(after.some((w) => w.id === last.id)).toBe(false);
-    expect(screen.queryByText('Meting van 82,4 kg verwijderen?')).toBeNull();
+    expect(screen.queryByText('Meting van 82,40 kg verwijderen?')).toBeNull();
   });
 
   it('Annuleren laat de meting staan', async () => {
@@ -196,7 +196,7 @@ describe('met demodata', () => {
 
   it('Samenstelling toont de waarden van de laatste meting en de lichaamsdelen', async () => {
     await open('/gewicht/lichaam');
-    expect(screen.getByText('82,4 kg')).toBeTruthy();
+    expect(screen.getByText('82,40 kg')).toBeTruthy();
     expect(screen.getByText('18,6%')).toBeTruthy();
     expect(screen.getByText('63,8 kg')).toBeTruthy();
     expect(screen.getByText('38,6 kg')).toBeTruthy();
@@ -269,7 +269,7 @@ describe('met demodata', () => {
   it('zonder lengte en geslacht staat er geen vergelijking met de norm', async () => {
     useSettings.getState().update({ profile: { heightCm: null, birthYear: null, sex: null } });
     await open('/gewicht/lichaam');
-    expect(screen.getByText('82,4 kg')).toBeTruthy();
+    expect(screen.getByText('82,40 kg')).toBeTruthy();
     expect(screen.queryByText('Tegenover de norm')).toBeNull();
     expect(screen.queryByText('Gewichtscontrole, in kg')).toBeNull();
     expect(screen.queryByText('Per lichaamsdeel, procent van de norm')).toBeNull();
@@ -321,7 +321,7 @@ describe('met demodata', () => {
       weights: [{ id: 'w', at: new Date(2026, 11, 3, 7, 5).toISOString(), weightKg: 82.4, source: 'handmatig' }],
     });
     await open('/gewicht/lichaam');
-    expect(screen.getByText('82,4 kg')).toBeTruthy();
+    expect(screen.getByText('82,40 kg')).toBeTruthy();
     expect(screen.queryByText('Vet')).toBeNull();
     expect(screen.queryByText('Spiermassa')).toBeNull();
     expect(screen.queryByText('Lichaamswater')).toBeNull();
@@ -345,7 +345,7 @@ describe('met demodata', () => {
       weights: [{ id: 'w', at: new Date(2026, 11, 3, 7, 5).toISOString(), weightKg: 82.4, fatPct: 75, source: 'weegschaal' }],
     });
     await open('/gewicht');
-    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.getByText('82,40')).toBeTruthy();
     expect(screen.queryByText('Vetpercentage')).toBeNull();
   });
 
@@ -356,7 +356,7 @@ describe('met demodata', () => {
     expect(screen.getAllByText('+10')).toHaveLength(2);
     expect(screen.getByText('Deadlift')).toBeTruthy();
     expect(screen.getByText('110 naar 130 kg')).toBeTruthy();
-    expect(screen.getByText('86,1 naar 82,4 kg')).toBeTruthy();
+    expect(screen.getByText('86,10 naar 82,40 kg')).toBeTruthy();
   });
 
   it('GewichtVerloop toont −3,7 en de verwachting voor 80 kg', async () => {
@@ -589,11 +589,11 @@ describe('Wegen', () => {
       }),
     });
     await open('/gewicht/wegen');
-    expect(screen.getByText('82,1')).toBeTruthy();
+    expect(screen.getByText('82,10')).toBeTruthy();
     expect(screen.getByText('Weegschaal gevonden')).toBeTruthy();
     expect(useBody.getState().weights).toHaveLength(0);
     await act(async () => finish({ weightKg: 82.4, impedanceOhm: null }));
-    expect(screen.getByText('82,4')).toBeTruthy();
+    expect(screen.getByText('82,40')).toBeTruthy();
   });
 
   it('een mislukte meting toont de melding en biedt handmatig invoeren', async () => {

@@ -10,7 +10,7 @@ import { artifactText } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, Header, Row, Screen, Tap, Txt, useOnce } from '@/ui';
 
-import { g1, matches, recentFoods } from './food';
+import { amountText, matches, recentFoods } from './food';
 import { FoodRow } from './FoodRow';
 import { KeyboardView } from './KeyboardView';
 import { PortionControl } from './PortionControl';
@@ -104,11 +104,11 @@ function Editor({ existing }: { existing: Dish | undefined }) {
                 </View>
                 <Tap
                   onPress={() => setEditing(editing === i ? null : i)}
-                  accessibilityLabel={`${item.food.name}, ${g1(item.grams)} g aanpassen`}
+                  accessibilityLabel={`${item.food.name}, ${amountText(item.grams, item.food.unit)} aanpassen`}
                   accessibilityState={{ expanded: editing === i }}
                   style={styles.amount}
                 >
-                  <Cond size={22} weight={600}>{`${g1(item.grams)} g`}</Cond>
+                  <Cond size={22} weight={600}>{amountText(item.grams, item.food.unit)}</Cond>
                 </Tap>
               </View>
               {editing === i ? (
@@ -116,6 +116,7 @@ function Editor({ existing }: { existing: Dish | undefined }) {
                   <PortionControl
                     grams={item.grams}
                     onChange={(g) => setGrams(i, g)}
+                    unit={item.food.unit ?? 'g'}
                     info={
                       <View>
                         <Button title="Verwijderen" variant="text" onPress={() => remove(i)} />
@@ -168,7 +169,7 @@ function IngredientPicker({ onPick, onCancel }: { onPick: (food: Food) => void; 
     <FoodRow
       key={`${fromOnline ? 'off' : 'own'}:${f.id}`}
       first={first}
-      title={`${f.name}, ${g1(f.portionG)} g`}
+      title={`${f.name}, ${amountText(f.portionG, f.unit)}`}
       subtitle={`${nl(macrosFor(f, f.portionG).kcal)} kcal`}
       name={f.name}
       selected={false}

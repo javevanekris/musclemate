@@ -10,11 +10,13 @@ export interface Routine { id: ID; name: string; weekday: 1|2|3|4|5|6|7|null; re
 export interface LoggedSet { exerciseId: ID; weightKg: number; reps: number; doneAt: ISODateTime; planKg?: number }
 export interface Workout { id: ID; routineId: ID | null; name: string; startedAt: ISODateTime; finishedAt: ISODateTime | null; sets: LoggedSet[]; note?: string }
 export interface Macros { kcal: number; protein: number; carbs: number; fat: number }
-export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; barcode?: string; source: 'eigen' | 'openfoodfacts' }
-export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
+/** Eenheid van een hoeveelheid eten. Zonder eenheid is het gram. Bij 'ml' gelden de waarden per 100 ml en staat in `grams` en `portionG` het aantal milliliter. */
+export type AmountUnit = 'g' | 'ml';
+export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; unit?: AmountUnit; barcode?: string; source: 'eigen' | 'openfoodfacts' }
+export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; unit?: AmountUnit; foodId?: ID; dishId?: ID } // time 'HH:mm'
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
 /** Een maaltijd die voor een dag is ingepland: dezelfde vorm als MealEntry, zonder tijd. */
-export interface PlannedMeal extends Macros { id: ID; date: ISODate; name: string; grams: number; foodId?: ID; dishId?: ID }
+export interface PlannedMeal extends Macros { id: ID; date: ISODate; name: string; grams: number; unit?: AmountUnit; foodId?: ID; dishId?: ID }
 export type SupplementMoment = 'ochtend' | 'voor training' | 'na training' | 'avond';
 /** dose is vrije tekst ("5 g", "2 capsules"). Supplementen tellen nooit mee in kcal of macro's. */
 export interface Supplement { id: ID; name: string; dose: string; moment: SupplementMoment }

@@ -22,6 +22,11 @@ export function kg(value: number): string {
   return `${decimal(Number(value.toFixed(2)))} kg`;
 }
 
+/** Een gemeten lichaamsgewicht zoals de weegschaal het toont, altijd met twee decimalen: 75,36 en 82,40. */
+export function bodyKg(value: number): string {
+  return decimal(value, 2);
+}
+
 /** Minuten naar u:mm: 432 → "7:12". */
 export function hm(minutes: number): string {
   const total = Math.round(minutes);

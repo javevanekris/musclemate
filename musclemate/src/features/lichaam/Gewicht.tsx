@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useBody, useSettings, useTraining } from '@/data';
 import { validFat } from '@/domain/bodycomp';
 import { shortDateNl } from '@/domain/dates';
-import { decimal, kg, nl, signed } from '@/domain/format';
+import { bodyKg, decimal, kg, nl, signed } from '@/domain/format';
 import { recordsByExercise } from '@/domain/strength';
 import { colors, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, Header, LineChart, Row, Screen, Tap, Txt, useContentWidth, useFreshNow } from '@/ui';
@@ -62,7 +62,7 @@ export function Gewicht() {
             <Txt muted size={16}>
               Gewicht
             </Txt>
-            <BigNumber value={decimal(latest.weightKg, 1)} unit="kg" size={120} />
+            <BigNumber value={bodyKg(latest.weightKg)} unit="kg" size={120} />
             {goalLine ? (
               <Txt muted size={16}>
                 {goalLine}
@@ -76,10 +76,10 @@ export function Gewicht() {
                 width={width}
                 height={110}
                 values={recent.map((w) => w.weightKg)}
-                label={`Gewicht van ${decimal(recent[0].weightKg, 1)} naar ${decimal(latest.weightKg, 1)} kg sinds ${shortDateNl(new Date(recent[0].at))}`}
+                label={`Gewicht van ${bodyKg(recent[0].weightKg)} naar ${bodyKg(latest.weightKg)} kg sinds ${shortDateNl(new Date(recent[0].at))}`}
               />
               <View style={styles.axis}>
-                <Txt muted size={12}>{`${shortDateNl(new Date(recent[0].at))}, ${decimal(recent[0].weightKg, 1)}`}</Txt>
+                <Txt muted size={12}>{`${shortDateNl(new Date(recent[0].at))}, ${bodyKg(recent[0].weightKg)}`}</Txt>
                 <Txt muted size={12}>{shortDateNl(new Date(latest.at))}</Txt>
               </View>
             </View>
@@ -132,7 +132,7 @@ export function Gewicht() {
           <ManualWeightForm onSaved={() => setAdding(false)} onCancel={() => setAdding(false)} />
         ) : removing && latest ? (
           <View style={styles.confirm}>
-            <Txt size={17} style={styles.caption}>{`Meting van ${decimal(latest.weightKg, 1)} kg verwijderen?`}</Txt>
+            <Txt size={17} style={styles.caption}>{`Meting van ${bodyKg(latest.weightKg)} kg verwijderen?`}</Txt>
             <Txt muted size={14} style={styles.caption}>
               {measuredText(latest, now)}
             </Txt>
