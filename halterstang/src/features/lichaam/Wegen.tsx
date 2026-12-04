@@ -1,13 +1,15 @@
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { useBody, useSettings } from '@/data';
+import { newId, useBody, useSettings } from '@/data';
 import { decimal } from '@/domain/format';
 import { scale, type ScaleDevice } from '@/services/scale';
 import { colors, space } from '@/theme/tokens';
 import { BigNumber, Button, Header, ProgressBar, Screen, Txt, useContentWidth } from '@/ui';
 
+import { shareWeight } from '../start/healthSync';
 import { measurementEntry } from './body';
 import { ManualWeightForm } from './ManualWeightForm';
 import { ScaleFigure } from './ScaleFigure';
@@ -58,26 +60,30 @@ export function Wegen() {
   useEffect(() => {
     if (!deviceId) return;
     let alive = true;
-    scale
-      .measure(deviceId, (frame) => {
-        if (!alive || !Number.isFinite(frame.weightKg)) return;
-        setLive({ weightKg: frame.weightKg, stable: frame.kind === 'final' || frame.stable });
-        if (frame.kind === 'final') setMeasured(true);
-      })
+    const measurement = scale.measure(deviceId, (frame) => {
+      if (!alive || !Number.isFinite(frame.weightKg)) return;
+      setLive({ weightKg: frame.weightKg, stable: frame.kind === 'final' || frame.stable });
+      if (frame.kind === 'final') setMeasured(true);
+    });
+    measurement.result
       .then((result) => {
         if (!alive || saved.current || !Number.isFinite(result.weightKg)) return;
         saved.current = true;
         // Het profiel wordt pas gelezen op het moment dat de meting klaar is.
         const m = measurementEntry(result, useSettings.getState().settings.profile, new Date());
-        addWeight(m.entry);
+        const entry = { ...m.entry, id: newId() };
+        addWeight(entry);
+        shareWeight(entry);
         setMeasured(true);
         setDone({ weightKg: m.entry.weightKg, composed: m.composed, note: m.note });
       })
       .catch((e: unknown) => {
         if (alive) setError(e instanceof Error && e.message ? e.message : 'De meting is mislukt');
       });
+    // Weggaan of Opnieuw zoeken stopt de Bluetooth-sessie van deze poging.
     return () => {
       alive = false;
+      measurement.cancel();
     };
   }, [deviceId, addWeight]);
 
@@ -154,13 +160,14 @@ export function Wegen() {
 
       <View style={styles.spacer} />
       <View style={styles.actions}>
+        {/* Weggaan haalt Wegen van de stapel, zodat zoeken en meten echt stoppen (zie de opruiming hierboven). */}
         {done ? (
           <Button
             title={done.composed ? 'Bekijk meting' : 'Klaar'}
-            href={done.composed ? '/gewicht/lichaam' : '/gewicht'}
+            onPress={() => (done.composed ? router.replace('/gewicht/lichaam') : router.dismissTo('/gewicht'))}
           />
         ) : (
-          <Button title="Annuleren" variant="text" href="/gewicht" />
+          <Button title="Annuleren" variant="text" onPress={() => router.dismissTo('/gewicht')} />
         )}
       </View>
     </Screen>

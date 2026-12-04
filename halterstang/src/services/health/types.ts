@@ -3,6 +3,17 @@ import type { SleepNight, WeightEntry, Workout } from '@/domain/types';
 /** Uitkomst van toegang vragen: gegeven, geweigerd, of Apple Health bestaat hier niet (web, tests, geen HealthKit). */
 export type HealthAccess = 'granted' | 'denied' | 'unavailable';
 
+/** Schrijfrecht per soort gegevens, zoals iOS het meldt. Leesrechten houdt Apple geheim. */
+export type HealthWriteState = 'authorized' | 'denied' | 'notDetermined';
+
+/** Voor Diagnose: bestaat Apple Health, is er al om toestemming gevraagd en mag de app schrijven. */
+export interface HealthStatus {
+  available: boolean;
+  /** needed: nog niet gevraagd; asked: het venster is al getoond; unknown: niet te bepalen. */
+  request: 'needed' | 'asked' | 'unknown';
+  write: { kind: 'workout' | 'bodyMass' | 'bodyFat'; state: HealthWriteState }[];
+}
+
 /** Apple Health. Alles blijft ook met de hand in te voeren; deze dienst is het gemak. */
 export interface HealthService {
   /** True als Apple Health op dit toestel bestaat. */
@@ -16,4 +27,5 @@ export interface HealthService {
   weights(from: Date, to: Date): Promise<WeightEntry[]>;
   saveWorkout(workout: Workout): Promise<void>;
   saveWeight(entry: WeightEntry): Promise<void>;
+  status(): Promise<HealthStatus>;
 }

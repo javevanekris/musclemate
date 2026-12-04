@@ -17,6 +17,7 @@ const built = new Set([
   '/start/health',
   '/start/weegschaal',
   '/instellingen',
+  '/diagnose',
   '/training',
   '/training/schema/push-a',
   '/training/oefeningen',

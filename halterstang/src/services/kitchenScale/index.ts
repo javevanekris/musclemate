@@ -1,5 +1,5 @@
 // Terugval voor web en tests: er is geen Bluetooth, dus er wordt nooit een schaal gevonden.
-// index.ios.ts (later) levert de echte dienst op dezelfde manier via injectable().
+// index.ios.ts levert de echte dienst op dezelfde manier via injectable().
 import { injectable } from './injectable';
 import type { KitchenScaleService } from './types';
 

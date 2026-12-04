@@ -10,6 +10,7 @@ import type { ID } from '@/domain/types';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Cond, Header, Screen, Txt } from '@/ui';
 
+import { shareWorkout } from '../start/healthSync';
 import { nameOf, useNow } from './hooks';
 import { NoWorkout } from './NoWorkout';
 import { newRecords, recordText } from './newRecords';
@@ -55,7 +56,8 @@ export function Klaar() {
   const hasSets = active.sets.length > 0;
   const save = () => {
     const text = note?.trim();
-    finishWorkout(text ? text : undefined);
+    const done = finishWorkout(text ? text : undefined);
+    if (done) shareWorkout(done);
     router.dismissTo('/');
   };
   // Weggooien: niets opslaan en terug naar het trainingsoverzicht.

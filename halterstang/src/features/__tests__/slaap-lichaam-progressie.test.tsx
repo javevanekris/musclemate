@@ -250,17 +250,18 @@ describe('met demodata', () => {
 describe('Wegen', () => {
   const found = { id: 's1', name: 'Weegschaal' };
 
+  const noop = () => undefined;
   const fakeScale = (result: { weightKg: number; impedanceOhm: number | null }, frames: boolean = true): ScaleService => ({
     scan: (onDevice) => {
       onDevice(found);
       return () => undefined;
     },
-    measure: async (_id, onFrame) => {
+    measure: (_id, onFrame) => {
       if (frames) {
         onFrame({ kind: 'live', weightKg: 82.1, stable: false });
         onFrame({ kind: 'live', weightKg: result.weightKg, stable: true });
       }
-      return result;
+      return { result: Promise.resolve(result), cancel: noop };
     },
   });
 
@@ -338,11 +339,13 @@ describe('Wegen', () => {
         onDevice(found);
         return () => undefined;
       },
-      measure: (_id, onFrame) =>
-        new Promise((resolve) => {
+      measure: (_id, onFrame) => ({
+        result: new Promise((resolve) => {
           onFrame({ kind: 'live', weightKg: 82.1, stable: false });
           finish = resolve;
         }),
+        cancel: noop,
+      }),
     });
     await open('/gewicht/wegen');
     expect(screen.getByText('82,1')).toBeTruthy();
@@ -358,7 +361,7 @@ describe('Wegen', () => {
         onDevice(found);
         return () => undefined;
       },
-      measure: () => Promise.reject(new Error('Verbinding verbroken')),
+      measure: () => ({ result: Promise.reject(new Error('Verbinding verbroken')), cancel: noop }),
     });
     await open('/gewicht/wegen');
     await act(async () => undefined);
@@ -368,6 +371,7 @@ describe('Wegen', () => {
 
   it('Opnieuw zoeken meet per poging precies één keer en niet met het oude apparaat', async () => {
     const calls: string[] = [];
+    const cancelled: string[] = [];
     let scans = 0;
     setScale({
       scan: (onDevice) => {
@@ -377,16 +381,47 @@ describe('Wegen', () => {
         return () => clearTimeout(timer);
       },
       measure: (id) => {
-        calls.push(id + '#' + scans);
-        return Promise.reject(new Error('Verbinding verbroken'));
+        const call = id + '#' + scans;
+        calls.push(call);
+        return { result: Promise.reject(new Error('Verbinding verbroken')), cancel: () => cancelled.push(call) };
       },
     });
     await open('/gewicht/wegen');
     await tick(200);
     expect(calls).toEqual(['s1#1']);
+    expect(cancelled).toEqual([]);
     await fireEvent.press(screen.getByText('Opnieuw zoeken'));
+    // De Bluetooth-sessie van de vorige poging wordt gestopt.
+    expect(cancelled).toEqual(['s1#1']);
     await tick(200);
     expect(scans).toBe(2);
     expect(calls).toEqual(['s1#1', 's1#2']);
+  });
+
+  it('weggaan uit Wegen stopt de lopende meting en het zoeken', async () => {
+    let cancels = 0;
+    let scanStops = 0;
+    setScale({
+      scan: (onDevice) => {
+        onDevice(found);
+        return () => {
+          scanStops += 1;
+        };
+      },
+      measure: () => ({
+        result: new Promise(() => undefined),
+        cancel: () => {
+          cancels += 1;
+        },
+      }),
+    });
+    await open('/gewicht');
+    await fireEvent.press(screen.getByText('Nu wegen'));
+    expect(screen).toHavePathname('/gewicht/wegen');
+    expect(cancels).toBe(0);
+    await fireEvent.press(screen.getByText('Annuleren'));
+    expect(screen).toHavePathname('/gewicht');
+    expect(cancels).toBe(1);
+    expect(scanStops).toBe(1);
   });
 });

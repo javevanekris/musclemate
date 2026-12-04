@@ -15,6 +15,7 @@ export function injectable(real: HealthService) {
     weights: (from, to) => current.weights(from, to),
     saveWorkout: (workout) => current.saveWorkout(workout),
     saveWeight: (entry) => current.saveWeight(entry),
+    status: () => current.status(),
   };
   return {
     service,

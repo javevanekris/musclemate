@@ -13,6 +13,7 @@ import { colors, space } from '@/theme/tokens';
 import { Barbell, BigNumber, Button, Cond, EmptyState, ProgressBar, Tap, Txt, Screen, useContentWidth } from '@/ui';
 
 import { latestEntry } from '../lichaam/body';
+import { activityText, useHealthToday } from '../start/healthSync';
 import { hoursText } from '../slaap/stats';
 import { nameOf } from '../training/hooks';
 import { restSecFor } from '../training/session';
@@ -32,12 +33,14 @@ export function Vandaag() {
   const nights = useSleep((s) => s.nights);
   const weights = useBody((s) => s.weights);
   const settings = useSettings((s) => s.settings);
+  const healthToday = useHealthToday();
 
   const now = new Date();
   const kcal = kcalSummary(entries, settings.goalKcal, now);
   const night = lastNight(nights, now);
   const weight = latestEntry(weights);
   const progress = weightProgress(weights, settings.goalWeightKg);
+  const activity = settings.healthEnabled ? activityText(healthToday, now) : null;
 
   return (
     <Screen tabBar scroll>
@@ -97,6 +100,11 @@ export function Vandaag() {
           />
         )}
       </View>
+      {activity ? (
+        <Txt muted size={15} style={styles.activity}>
+          {activity}
+        </Txt>
+      ) : null}
     </Screen>
   );
 }
@@ -242,4 +250,5 @@ const styles = StyleSheet.create({
   metricTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md },
   side: { flexShrink: 1, textAlign: 'right' },
   empty: { flexShrink: 1, lineHeight: 40 },
+  activity: { paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.line, lineHeight: 22 },
 });

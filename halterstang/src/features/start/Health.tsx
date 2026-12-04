@@ -8,6 +8,7 @@ import { colors, space } from '@/theme/tokens';
 import { Button, Txt } from '@/ui';
 
 import { CheckIcon } from './CheckIcon';
+import { syncHealth } from './healthSync';
 import { leaveToSettings, useFirstRun } from './flow';
 import { StartFrame } from './StartFrame';
 
@@ -40,6 +41,7 @@ export function Health() {
     setBusy(false);
     if (access === 'granted') {
       update({ healthEnabled: true });
+      syncHealth().catch(() => undefined);
       setRefused(null);
       next();
     } else {

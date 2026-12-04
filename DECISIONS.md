@@ -13,3 +13,8 @@
 | 2026-12-03 | Sideloaden nu, betaald Apple Developer-account zodra de maker er geld voor heeft | Kosten uitstellen | Tot dan elke 7 dagen signeren en onzekerheid over Apple Health |
 | 2026-12-03 | Keukenweegschaal KN2432LB koppelen aan de voedingsinvoer | Wens van de maker; afwegen is nauwkeuriger dan schatten | Protocol moet eerst op het toestel gemeten worden |
 | 2026-12-03 | Vervolgschermen met menubalk als geneste stacks binnen de tabs | Het ontwerp toont daar de menubalk en de actieve tab | Twee mappen met dezelfde naam (binnen en buiten `(tabs)`) per onderdeel |
+| 2026-12-04 | Weegschaal alleen beluisteren, drie gedocumenteerde families (AC 27, Lefu, Sacoma) | Er wordt niets naar de weegschaal geschreven en geen layout verzonnen; elk onbekend bericht komt ruw in Diagnose | Lefu-schalen sturen zonder handdruk geen impedanties; dan alleen gewicht |
+| 2026-12-04 | Geen code van de fabrikant overnemen (vetformule in sacoma-lib, .so in fitdays-lefu-scale) en openScale (GPL-3.0) alleen als beschrijving gebruiken | Rechten en licentie | Geen visceraal vet of waarden per lichaamsdeel uit de weegschaal |
+| 2026-12-04 | Bij 8 elektrodes één impedantie: romp plus het gemiddelde van armen en benen | De vetformule verwacht een meting van hand naar voet | Niet gecontroleerd tegen een echte meting; vergelijken met Fitdays |
+| 2026-12-04 | HealthKit zonder achtergrondlevering en Bluetooth zonder achtergrondmodus | Minder rechten om te signeren bij sideloaden | Sync alleen als de app open is |
+| 2026-12-04 | Een meting is annuleerbaar (`measure` geeft `{ result, cancel }`) en Wegen verlaat de stapel bij weggaan | Een Bluetooth-sessie mag niet doorlopen na het scherm | Kleine wijziging van de dienst en de tests |

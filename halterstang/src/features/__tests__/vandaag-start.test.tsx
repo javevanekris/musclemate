@@ -36,7 +36,7 @@ const fakeScale = (): ScaleService => ({
     onDevice({ id: 'ev1', name: 'Evolve EV10765' });
     return () => undefined;
   },
-  measure: () => Promise.reject(new Error('niet nodig')),
+  measure: () => ({ result: Promise.reject(new Error('niet nodig')), cancel: () => undefined }),
 });
 
 describe('Vandaag met lege stores', () => {

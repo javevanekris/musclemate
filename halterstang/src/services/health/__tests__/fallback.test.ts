@@ -22,6 +22,10 @@ describe('terugval', () => {
       health.saveWeight({ id: 'w', at: '', weightKg: 80, source: 'handmatig' }),
     ).resolves.toBeUndefined();
   });
+
+  it('meldt voor Diagnose dat Apple Health er niet is', async () => {
+    expect(await health.status()).toEqual({ available: false, request: 'unknown', write: [] });
+  });
 });
 
 describe('setHealth', () => {
@@ -30,6 +34,9 @@ describe('setHealth', () => {
     setHealth(fake);
     expect(await health.available()).toBe(true);
     expect(await health.requestAccess()).toBe('granted');
+    const status = { available: true, request: 'asked' as const, write: [] };
+    setHealth({ ...fake, status: () => Promise.resolve(status) });
+    expect(await health.status()).toBe(status);
     setHealth(null);
     expect(await health.requestAccess()).toBe('unavailable');
   });

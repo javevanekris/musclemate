@@ -8,6 +8,8 @@ import { onStorageError, useHydrated, useSettings } from '@/data';
 import { colors, space } from '@/theme/tokens';
 import { Tap, Txt } from '@/ui';
 
+import { useHealthSync } from './healthSync';
+
 /** Of er een opslagfout is gemeld die de gebruiker nog niet heeft weggeklikt. */
 export const useStorageFailure = create<{ failed: boolean }>(() => ({ failed: false }));
 
@@ -32,6 +34,7 @@ function Open() {
   const segments = useSegments();
   const navigationKey = useRootNavigationState()?.key;
   const blocked = !onboarded && segments[0] !== 'start';
+  useHealthSync();
 
   useEffect(() => {
     if (blocked && navigationKey) router.replace('/start/doel');

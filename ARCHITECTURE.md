@@ -73,10 +73,15 @@ export interface Settings {
 
 ## Diensten (`src/services/`)
 
-- `health/`: `HealthService { available(); requestAccess(): 'granted' | 'denied' | 'unavailable'; steps(date); activeKcal(date); sleep(from, to); weights(from, to); saveWorkout(w); saveWeight(w) }`. `index.ts` is de terugval (niet beschikbaar), `index.ios.ts` gebruikt HealthKit.
-- `scale/`: `protocol.ts` (puur): `parseFrame(bytes: Uint8Array): ScaleFrame | null`, `ScaleFrame = { kind: 'live'; weightKg: number; stable: boolean } | { kind: 'final'; weightKg: number; impedanceOhm: number }`. `ScaleService { scan(onDevice): () => void; measure(deviceId, onFrame): Promise<{ weightKg: number; impedanceOhm: number | null }> }`. `index.ts` is de terugval, `index.ios.ts` gebruikt Bluetooth.
-- `kitchenScale/`: `KitchenScaleService { scan(onDevice): () => void; watch(deviceId, onWeight: (grams: number, stable: boolean) => void): () => void }` voor de keukenweegschaal KN2432LB. `index.ts` is de terugval (vindt niets), `index.ios.ts` gebruikt Bluetooth. Het protocol is nog niet gemeten; grammen intypen kan altijd.
+- `bluetooth/`: dunne laag over Bluetooth LE, alleen luisteren. `BluetoothService { supported; state(); scan(onDevice: (NearbyDevice) => void): () => void; listen(deviceId, onEvent: (LinkEvent) => void, serviceUUIDs?): () => void }`. `LinkEvent` is `connected` (met de kenmerken), `notification` (bytes als `Uint8Array`), `error` of `disconnected`. `index.ts` is de terugval (`supported: false`), `index.ios.ts` gebruikt react-native-ble-plx. Verder `bytes.ts` (hex, base64), `uuid.ts` (`FFB0` en de lange vorm gelijk), `log.ts` (`frameLog`: elk bericht met tijd, bron, apparaat, kenmerk, hex en oordeel, alleen in het geheugen; `logText` voor Delen) en `testing.ts` (`createFakeBluetooth` voor tests).
+- `health/`: `HealthService { available(); requestAccess(): 'granted' | 'denied' | 'unavailable'; steps(date); activeKcal(date); sleep(from, to); weights(from, to); saveWorkout(w); saveWeight(e); status(): HealthStatus }`. `mapping.ts` (puur) vertaalt HealthKit-samples naar `SleepNight` en `WeightEntry` en terug; `sync.ts` (puur) beslist wat er wordt overgenomen (`nightsToImport`, `weightsToImport`) en leest met `readHealth`. `index.ts` is de terugval (niet beschikbaar), `index.ios.ts` gebruikt @kingstinct/react-native-healthkit en leest pas als iOS zegt dat toestemming vragen niet meer nodig is.
+- `scale/`: `protocol.ts` (puur): `decodeFrame(bytes): Decoded`, `parseFrame(bytes): ScaleFrame | null`, `createFrameDecoder()` (voegt Sacoma-berichten over meerdere frames samen) en `frameVerdict(decoded)` voor het log. Families: AC 27 (openScale 1534), Lefu (fitdays-lefu-scale) en Sacoma (sacoma-lib), elk met de bron bij de decoder. `ScaleFrame = live | final { impedanceOhm, impedancesOhm? } | stored`. `session.ts` (puur): regels per weging (stabiel, herhaald resultaat negeren, 8 elektrodes naar één impedantie). `ble.ts`: `bleScale(bluetooth)`. `ScaleService { scan(onDevice): () => void; measure(deviceId, onFrame: (ScaleReading) => void): { result: Promise<{ weightKg; impedanceOhm: number | null }>; cancel(): void } }`; Wegen roept `cancel` aan bij weggaan en bij Opnieuw zoeken. `index.ts` is de terugval, `index.ios.ts` gebruikt Bluetooth.
+- `kitchenScale/`: `KitchenScaleService { scan(onDevice): () => void; watch(deviceId, onWeight: (grams: number, stable: boolean) => void): () => void }` voor de keukenweegschaal KN2432LB. `index.ts` is de terugval (vindt niets), `index.ios.ts` (`ble.ts`) zoekt apparaten met de dienst FFB0 die geen bekende personenweegschaal zijn, verbindt en zet elke melding ruw in het log. Het protocol is nog niet bekend, dus er komen geen grammen; grammen intypen kan altijd.
 - `food/off.ts`: `parseOffProduct(json): Food | null`, `lookupBarcode(code): Promise<Food | null>`, `searchFoods(query): Promise<Food[]>`.
+
+### Apple Health in de app
+
+`src/features/start/healthSync.ts` haalt met `healthEnabled` aan de laatste 28 nachten, recente gewichten en de stappen en actieve energie van vandaag op: in de poort na de hydratie, als Health aangaat, bij terugkeer naar de app en bij het openen van Slaap. Een handmatige nacht of een eigen meting in dezelfde minuut wordt nooit overschreven. Stappen en energie staan alleen in het geheugen (`useHealthToday`) en verschijnen als regel op Vandaag. Een opgeslagen training (Klaar) en een opgeslagen gewicht (Wegen, handmatig) gaan op de achtergrond naar Apple Health. Niets hiervan gaat over het netwerk.
 
 ## Routes (`app/`)
 
@@ -108,7 +113,7 @@ export interface Settings {
 | `start/doel`, `start/health`, `start/weegschaal` | B-Start, B-Health, B-Koppelen | `start/Doel`, `start/Health`, `start/Weegschaal` |
 | `instellingen` | B-Instellingen | `instellingen/Instellingen` |
 | `dev/ui` | geen | galerij van alle bouwstenen, alleen in ontwikkeling |
-| `diagnose` | geen | `instellingen/Diagnose` (Bluetooth en Apple Health nalopen) |
+| `diagnose` | geen | `instellingen/Diagnose` (Apple Health-status, Bluetooth-apparaten, log van elk bericht met oordeel, Deel log) |
 
 Schermen die in het ontwerp de menubalk tonen staan binnen `(tabs)`. De tabs Training, Voeding, Slaap en Progressie zijn mappen met een eigen `_layout.tsx` (Stack zonder kop) zodat hun vervolgscherm de menubalk houdt en de tab actief blijft. Schermen zonder menubalk (set loggen, rust, eten toevoegen, wegen, start, instellingen) staan buiten `(tabs)` in de hoofdstack. Maak nooit een map `src/app` aan: expo-router ziet die als routemap.
 

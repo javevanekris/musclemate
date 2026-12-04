@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useSettings, useSleep } from '@/data';
@@ -8,6 +8,7 @@ import { averageMinutes } from '@/domain/sleep';
 import { colors, space } from '@/theme/tokens';
 import { BarChart, BigNumber, Button, EmptyState, Row, Screen, Tap, Txt, useContentWidth } from '@/ui';
 
+import { syncHealth } from '../start/healthSync';
 import { NightTimeline } from './NightTimeline';
 import { SleepForm } from './SleepForm';
 import { dayBars, dayOf, hoursText, nightsIn } from './stats';
@@ -18,6 +19,12 @@ export function Nacht() {
   const settings = useSettings((s) => s.settings);
   const width = useContentWidth();
   const [adding, setAdding] = useState(false);
+  const healthOn = settings.healthEnabled;
+
+  // Bij het openen van Slaap de nachten van Apple Health bijwerken (de poort doet dat ook bij het opstarten).
+  useEffect(() => {
+    if (healthOn) syncHealth().catch(() => undefined);
+  }, [healthOn]);
 
   const now = new Date();
   const last = nights.length ? nights[nights.length - 1] : null;

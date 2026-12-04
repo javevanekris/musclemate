@@ -1,0 +1,65 @@
+import { addDays, toISODate } from '@/domain/dates';
+import type { SleepNight, WeightEntry } from '@/domain/types';
+
+import type { HealthService } from './types';
+
+/** Zoveel dagen terug worden nachten en gewichten uit Apple Health gehaald. */
+export const SYNC_DAYS = 28;
+
+/**
+ * Nachten om over te nemen: nieuw of een gewijzigde Health-nacht. Een handmatige nacht op dezelfde datum blijft altijd
+ * staan.
+ */
+export function nightsToImport(existing: SleepNight[], incoming: SleepNight[]): SleepNight[] {
+  const byDate = new Map(existing.map((n) => [n.date, n]));
+  return incoming.filter((n) => {
+    const own = byDate.get(n.date);
+    if (!own) return true;
+    if (own.source !== 'health') return false;
+    return own.minutes !== n.minutes || own.bedAt !== n.bedAt || own.wakeAt !== n.wakeAt;
+  });
+}
+
+const minute = (iso: string) => Math.floor(Date.parse(iso) / 60000);
+
+/**
+ * Gewichten om over te nemen: niet als ze er al zijn (zelfde id) en niet in dezelfde minuut als een gewicht dat er al
+ * staat. Zo komt een meting die de app zelf naar Health schreef niet dubbel terug, en blijft een eigen meting of
+ * handmatige invoer leidend.
+ */
+export function weightsToImport(existing: WeightEntry[], incoming: WeightEntry[]): WeightEntry[] {
+  const ids = new Set(existing.map((w) => w.id));
+  const minutes = new Set(existing.map((w) => minute(w.at)));
+  const out: WeightEntry[] = [];
+  for (const w of incoming) {
+    const m = minute(w.at);
+    if (ids.has(w.id) || minutes.has(m) || !Number.isFinite(m)) continue;
+    ids.add(w.id);
+    minutes.add(m);
+    out.push(w);
+  }
+  return out;
+}
+
+export interface HealthSnapshot {
+  nights: SleepNight[];
+  weights: WeightEntry[];
+  steps: number | null;
+  activeKcal: number | null;
+}
+
+const orNull = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
+
+/** Leest wat de sync nodig heeft. Een fout bij één soort gegevens laat de rest staan. */
+export async function readHealth(service: HealthService, now: Date): Promise<HealthSnapshot> {
+  const from = addDays(now, -SYNC_DAYS);
+  const [nights, weights, steps, activeKcal] = await Promise.all([
+    orNull(service.sleep(from, now), [] as SleepNight[]),
+    orNull(service.weights(from, now), [] as WeightEntry[]),
+    orNull(service.steps(now), null),
+    orNull(service.activeKcal(now), null),
+  ]);
+  // Alleen de laatste SYNC_DAYS nachten; een nacht die voor `from` begon kan half binnenkomen.
+  const first = toISODate(addDays(now, 1 - SYNC_DAYS));
+  return { nights: nights.filter((n) => n.date >= first), weights, steps, activeKcal };
+}
