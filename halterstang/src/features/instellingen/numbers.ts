@@ -1,5 +1,7 @@
 import { parseDecimal } from '@/domain/format';
 
+import { parseWeight } from '../lichaam/body';
+
 /**
  * Een heel getal uit getypte tekst. "2500" en "2.500" (punt als duizendtal, zoals in de app) zijn 2500;
  * "2,5", "2.5" en andere onzin geven null.
@@ -29,4 +31,33 @@ export function parseRest(text: string): number | null {
 export function restText(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** Uitkomst van een regel: de waarde om te bewaren, of de Nederlandse foutmelding. */
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export const GOAL_WEIGHT_ERROR = 'Vul een gewicht in kg in';
+export const PER_WEEK_ERROR = 'Vul een getal van 1 tot 14 in';
+
+/** Doelgewicht: lege tekst betekent geen doel (null), anders een gewicht van 20 tot 400 kg met komma of punt. */
+export function parseGoalWeight(text: string): Parsed<number | null> {
+  if (text.trim() === '') return { ok: true, value: null };
+  const kg = parseWeight(text);
+  return kg === null ? { ok: false, error: GOAL_WEIGHT_ERROR } : { ok: true, value: kg };
+}
+
+/** Trainingen per week: een heel getal van 1 tot 14. */
+export function parseTrainingsPerWeek(text: string): Parsed<number> {
+  const n = parseWhole(text);
+  return n === null || n < 1 || n > 14 ? { ok: false, error: PER_WEEK_ERROR } : { ok: true, value: n };
+}
+
+/** Maakt van een regel de `onCommit` van een NumberRow: bewaart bij een geldige waarde, meldt anders false. */
+export function commitWith<T>(parse: (text: string) => Parsed<T>, store: (value: T) => void): (text: string) => boolean {
+  return (text) => {
+    const result = parse(text);
+    if (!result.ok) return false;
+    store(result.value);
+    return true;
+  };
 }

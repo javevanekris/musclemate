@@ -1,4 +1,7 @@
-import { parseHours, parseRest, parseWhole, restText } from '@/features/instellingen/numbers';
+import {
+  commitWith, GOAL_WEIGHT_ERROR, parseGoalWeight, parseHours, parseRest, parseTrainingsPerWeek, parseWhole,
+  PER_WEEK_ERROR, restText,
+} from '@/features/instellingen/numbers';
 import { goalProposal } from '@/features/start/goal';
 import {
   dateTitle, kcalSummary, lastNight, todayRoutine, weightCaption, weightProgress,
@@ -120,5 +123,41 @@ describe('weightCaption', () => {
     expect(weightCaption(at(7), NOW)).toBe('kg vanochtend');
     expect(weightCaption(at(15), NOW)).toBe('kg vandaag');
     expect(weightCaption(at(7, 1), NOW)).toBe('kg op 1 dec');
+  });
+});
+
+describe('parseGoalWeight', () => {
+  it.each([['', null], ['  ', null], ['80,5', 80.5], ['80.5', 80.5], ['20', 20], ['400', 400]])('%j geeft %s', (text, value) =>
+    expect(parseGoalWeight(text)).toEqual({ ok: true, value }),
+  );
+  it.each(['19,9', '401', '0', 'abc', '-80'])('%s geeft de foutmelding', (text) =>
+    expect(parseGoalWeight(text)).toEqual({ ok: false, error: GOAL_WEIGHT_ERROR }),
+  );
+});
+
+describe('parseTrainingsPerWeek', () => {
+  it.each([['1', 1], ['4', 4], ['14', 14]])('%s geeft %s', (text, value) =>
+    expect(parseTrainingsPerWeek(text)).toEqual({ ok: true, value }),
+  );
+  it.each(['', '0', '15', '2,5', '2.5', 'drie', '-1'])('%s geeft de foutmelding', (text) =>
+    expect(parseTrainingsPerWeek(text)).toEqual({ ok: false, error: PER_WEEK_ERROR }),
+  );
+});
+
+describe('commitWith', () => {
+  it('bewaart een geldige waarde en meldt true', () => {
+    const store = jest.fn();
+    expect(commitWith(parseTrainingsPerWeek, store)('3')).toBe(true);
+    expect(store).toHaveBeenCalledWith(3);
+  });
+  it('bewaart niets bij een ongeldige waarde en meldt false', () => {
+    const store = jest.fn();
+    expect(commitWith(parseTrainingsPerWeek, store)('15')).toBe(false);
+    expect(store).not.toHaveBeenCalled();
+  });
+  it('bewaart null voor een leeg doelgewicht', () => {
+    const store = jest.fn();
+    expect(commitWith(parseGoalWeight, store)('')).toBe(true);
+    expect(store).toHaveBeenCalledWith(null);
   });
 });

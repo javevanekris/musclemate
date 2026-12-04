@@ -6,11 +6,13 @@ import { decimal, nl, parseDecimal } from '@/domain/format';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, Header, PlateChip, Row, Screen, Tap, Txt } from '@/ui';
 
-import { parseWeight } from '../lichaam/body';
 import { parseClock } from '../slaap/clock';
 import { hoursText } from '../slaap/stats';
 import { NumberRow } from './NumberRow';
-import { parseHours, parseRest, parseWhole, restText } from './numbers';
+import {
+  commitWith, GOAL_WEIGHT_ERROR, parseGoalWeight, parseHours, parseRest, parseTrainingsPerWeek, parseWhole, PER_WEEK_ERROR,
+  restText,
+} from './numbers';
 
 const ALL_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
 
@@ -75,17 +77,8 @@ export function Instellingen() {
           unit="kg"
           placeholder="Geen doel"
           value={settings.goalWeightKg === null ? '' : decimal(settings.goalWeightKg, 1)}
-          error="Vul een gewicht in kg in"
-          onCommit={(text) => {
-            if (text.trim() === '') {
-              update({ goalWeightKg: null });
-              return true;
-            }
-            const kg = parseWeight(text);
-            if (kg === null) return false;
-            update({ goalWeightKg: kg });
-            return true;
-          }}
+          error={GOAL_WEIGHT_ERROR}
+          onCommit={commitWith(parseGoalWeight, (goalWeightKg) => update({ goalWeightKg }))}
         />
         <NumberRow
           label="Slaap"
@@ -114,8 +107,8 @@ export function Instellingen() {
           label="Trainingen per week"
           inputMode="numeric"
           value={String(settings.workoutsPerWeek)}
-          error="Vul een getal van 1 tot 14 in"
-          onCommit={whole(1, 14, (n) => update({ workoutsPerWeek: n }))}
+          error={PER_WEEK_ERROR}
+          onCommit={commitWith(parseTrainingsPerWeek, (workoutsPerWeek) => update({ workoutsPerWeek }))}
         />
       </Section>
 

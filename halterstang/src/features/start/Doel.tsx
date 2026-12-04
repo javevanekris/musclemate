@@ -6,9 +6,11 @@ import { decimal, nl } from '@/domain/format';
 import { colors, radius, space } from '@/theme/tokens';
 import { Button, Row, Tap, Txt } from '@/ui';
 
-import { latestEntry, parseWeight } from '../lichaam/body';
+import { latestEntry } from '../lichaam/body';
 import { NumberRow } from '../instellingen/NumberRow';
-import { parseWhole } from '../instellingen/numbers';
+import {
+  commitWith, GOAL_WEIGHT_ERROR, parseGoalWeight, parseTrainingsPerWeek, PER_WEEK_ERROR,
+} from '../instellingen/numbers';
 import { CheckIcon } from './CheckIcon';
 import { goalProposal, GOAL_LABELS } from './goal';
 import { StartFrame } from './StartFrame';
@@ -63,30 +65,16 @@ export function Doel() {
           value={settings.goalWeightKg === null ? '' : decimal(settings.goalWeightKg, 1)}
           placeholder="Geen doel"
           unit="kg"
-          error="Vul een gewicht in kg in"
-          onCommit={(text) => {
-            if (text.trim() === '') {
-              update({ goalWeightKg: null });
-              return true;
-            }
-            const kg = parseWeight(text);
-            if (kg === null) return false;
-            update({ goalWeightKg: kg });
-            return true;
-          }}
+          error={GOAL_WEIGHT_ERROR}
+          onCommit={commitWith(parseGoalWeight, (goalWeightKg) => update({ goalWeightKg }))}
         />
         <NumberRow
           mutedLabel
           label="Trainingen per week"
           value={String(settings.workoutsPerWeek)}
           inputMode="numeric"
-          error="Vul een getal van 1 tot 14 in"
-          onCommit={(text) => {
-            const n = parseWhole(text);
-            if (n === null || n < 1 || n > 14) return false;
-            update({ workoutsPerWeek: n });
-            return true;
-          }}
+          error={PER_WEEK_ERROR}
+          onCommit={commitWith(parseTrainingsPerWeek, (workoutsPerWeek) => update({ workoutsPerWeek }))}
         />
       </View>
 
