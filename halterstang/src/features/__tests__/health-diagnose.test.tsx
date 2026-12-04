@@ -38,6 +38,13 @@ afterEach(() => {
 
 const open = (url: string) => renderRouter('./app', { initialUrl: url });
 const settle = () => act(async () => undefined);
+// De scan bundelt advertenties en zet ze ongeveer elke 500 ms op het scherm en in het log.
+// Telt de timers nadat de aanraakanimaties zijn uitgelopen, zodat alleen blijvende timers (de scantimer) meetellen.
+const timers = async () => {
+  await act(async () => jest.advanceTimersByTime(100));
+  return jest.getTimerCount();
+};
+const flushScan = () => act(async () => jest.advanceTimersByTime(500));
 const noNaN = () => expect(JSON.stringify(screen.toJSON())).not.toContain('NaN');
 
 const healthNight = (date: string, minutes: number): SleepNight => ({
@@ -255,6 +262,9 @@ describe('Diagnose', () => {
       bt.advertise({ id: 'd1', name: 'MY_SCALE', rssi: -60, serviceUUIDs: ['FFB0'], manufacturerData: fromHex('AC 27 01') });
       bt.advertise({ id: 'd2', name: null, rssi: -90, serviceUUIDs: [], manufacturerData: null });
     });
+    // Advertenties komen gebundeld op het scherm, ongeveer twee keer per seconde.
+    expect(screen.queryByText('MY_SCALE')).toBeNull();
+    await flushScan();
     expect(screen.getAllByText('MY_SCALE')).toHaveLength(1);
     // Nederlandse notatie met een echt minteken (U+2212), zoals overal in de app.
     expect(screen.getByText('−60 dBm')).toBeTruthy();
@@ -262,7 +272,7 @@ describe('Diagnose', () => {
     expect(screen.getByText('Fabrikant: AC 27 01')).toBeTruthy();
     expect(screen.getByText('Zonder naam')).toBeTruthy();
 
-    await fireEvent.press(screen.getByText('MY_SCALE'));
+    await fireEvent.press(screen.getAllByText('MY_SCALE')[0]);
     expect(bt.scans[0].stopped).toBe(true);
     expect(bt.links[0]).toMatchObject({ deviceId: 'd1', services: undefined });
     await act(async () => {
@@ -285,7 +295,8 @@ describe('Diagnose', () => {
     await fireEvent.press(screen.getByText('Deel log'));
     expect(share).toHaveBeenCalledTimes(1);
     const message = (share.mock.calls[0][0] as { message?: string }).message ?? '';
-    expect(message).toContain('Halterstang Bluetooth-log, 2 berichten');
+    expect(message).toContain('Halterstang Bluetooth-log, 3 berichten');
+    expect(message).toContain('MY_SCALE  advertentie  AC 27 01  advertentie');
     expect(message).toContain('AC 27 D5: live gewicht 88,97 kg, nog niet stabiel');
 
     await fireEvent.press(screen.getByText('Verbreken'));
@@ -303,6 +314,7 @@ describe('Diagnose', () => {
     await settle();
     await fireEvent.press(screen.getByText('Zoeken'));
     await act(async () => bt.advertise({ id: 'd1', name: 'MY_SCALE', rssi: -60, serviceUUIDs: [], manufacturerData: null }));
+    await flushScan();
     await fireEvent.press(screen.getByText('MY_SCALE'));
     await fireEvent.press(screen.getByText('Zoeken'));
     expect(bt.scans).toHaveLength(2);
@@ -319,6 +331,7 @@ describe('Diagnose', () => {
     await settle();
     await fireEvent.press(screen.getByText('Zoeken'));
     await act(async () => bt.advertise({ id: 'd1', name: 'MY_SCALE', rssi: -60, serviceUUIDs: ['FFB0'], manufacturerData: null }));
+    await flushScan();
     await fireEvent.press(screen.getByText('MY_SCALE'));
     await act(async () => {
       bt.emit({ type: 'connected', characteristics: [{ serviceUUID: 'FFB0', uuid: 'FFB2', notifies: true, readable: false, writable: false }] });
@@ -328,7 +341,7 @@ describe('Diagnose', () => {
     expect(screen.getAllByText('Meldingen van FFB2 mislukt: Encryption is insufficient.')).toHaveLength(2);
     expect(frameLog.entries()).toEqual([
       {
-        at: NOW,
+        at: expect.any(Date),
         source: 'diagnose',
         device: 'MY_SCALE',
         characteristic: 'FFB2',
@@ -337,6 +350,134 @@ describe('Diagnose', () => {
       },
     ]);
     expect(screen.getByText('Verbreken')).toBeTruthy();
+  });
+
+  describe('advertenties', () => {
+    const ad = (hex: string, extra: Partial<{ id: string; name: string | null }> = {}) => ({
+      id: 'd1', name: 'MY_SCALE', rssi: -60, serviceUUIDs: [], manufacturerData: fromHex(hex), ...extra,
+    });
+    const startScan = async () => {
+      const bt = createFakeBluetooth();
+      setBluetooth(bt.service);
+      await open('/diagnose');
+      await settle();
+      await fireEvent.press(screen.getByText('Zoeken'));
+      return bt;
+    };
+
+    it('twee advertenties van één apparaat met andere fabrikantgegevens geven twee logregels', async () => {
+      const bt = await startScan();
+      await act(async () => {
+        bt.advertise(ad('AC 27 01'));
+        bt.advertise(ad('AC 27 02'));
+      });
+      await flushScan();
+      expect(frameLog.entries().map((e) => [e.source, e.device, e.characteristic, e.hex, e.verdict])).toEqual([
+        ['diagnose', 'MY_SCALE', 'advertentie', 'AC 27 01', 'advertentie'],
+        ['diagnose', 'MY_SCALE', 'advertentie', 'AC 27 02', 'advertentie'],
+      ]);
+      expect(screen.getByText('AC 27 02')).toBeTruthy();
+    });
+
+    it('dezelfde fabrikantgegevens twee keer geven één logregel, ook in een volgende ronde', async () => {
+      const bt = await startScan();
+      await act(async () => {
+        bt.advertise(ad('AC 27 01'));
+        bt.advertise(ad('AC 27 01'));
+      });
+      await flushScan();
+      await act(async () => bt.advertise(ad('AC 27 01', { name: null })));
+      await flushScan();
+      expect(frameLog.entries()).toHaveLength(1);
+    });
+
+    it('een apparaat zonder naam staat met zijn id in het log, en zonder fabrikantgegevens komt er niets in', async () => {
+      const bt = await startScan();
+      await act(async () => {
+        bt.advertise(ad('01 02', { id: 'AAAA-1111', name: null }));
+        bt.advertise({ id: 'd9', name: 'Stil', rssi: -80, serviceUUIDs: [], manufacturerData: null });
+      });
+      await flushScan();
+      expect(frameLog.entries().map((e) => e.device)).toEqual(['AAAA-1111']);
+    });
+
+    it('apparaten van Apple vullen het log niet', async () => {
+      const bt = await startScan();
+      await act(async () => {
+        bt.advertise(ad('4C 00 10 05', { id: 'phone', name: null }));
+        bt.advertise(ad('4C 00 0C 0E', { id: 'phone', name: null }));
+      });
+      await flushScan();
+      expect(frameLog.entries()).toHaveLength(0);
+    });
+
+    it('het scherm ververst bij een lawine advertenties maar één keer per 500 ms', async () => {
+      const bt = await startScan();
+      await act(async () => {
+        for (let i = 0; i < 200; i += 1) bt.advertise(ad('AC 27 01', { id: `d${i % 5}`, name: `Apparaat ${i % 5}` }));
+      });
+      expect(screen.queryByText('Apparaat 0')).toBeNull();
+      await flushScan();
+      expect(screen.getByText('Apparaat 0')).toBeTruthy();
+      expect(screen.getByText('Apparaat 4')).toBeTruthy();
+    });
+
+    it('stoppen met zoeken zet wat nog wacht op het scherm en ruimt de timer op', async () => {
+      const bt = createFakeBluetooth();
+      setBluetooth(bt.service);
+      await open('/diagnose');
+      await settle();
+      const idle = await timers();
+      await fireEvent.press(screen.getByText('Zoeken'));
+      expect(await timers()).toBe(idle + 1);
+      await act(async () => bt.advertise(ad('AC 27 01')));
+      await fireEvent.press(screen.getByText('Stop zoeken'));
+      expect(screen.getByText('MY_SCALE')).toBeTruthy();
+      expect(frameLog.entries()).toHaveLength(1);
+      expect(await timers()).toBe(idle);
+    });
+
+    it('Deel log bevat advertenties die nog wachten', async () => {
+      const bt = await startScan();
+      const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+      await act(async () => bt.advertise(ad('AC 27 01')));
+      await fireEvent.press(screen.getByText('Deel log'));
+      expect((share.mock.calls[0][0] as { message?: string }).message).toContain('advertentie  AC 27 01  advertentie');
+    });
+
+    it('leest de Bluetooth-toestand opnieuw na de eerste advertentie', async () => {
+      let state: 'unknown' | 'on' = 'unknown';
+      const bt = createFakeBluetooth();
+      const service = { ...bt.service, state: () => Promise.resolve(state) };
+      setBluetooth(service);
+      await open('/diagnose');
+      await settle();
+      expect(screen.getByText('Toestand van Bluetooth onbekend')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Zoeken'));
+      await settle();
+      state = 'on';
+      await act(async () => bt.advertise(ad('AC 27 01')));
+      await settle();
+      expect(screen.getByText('Bluetooth staat aan')).toBeTruthy();
+    });
+
+    it('zet na weggaan geen toestand meer en laat geen timer achter', async () => {
+      let resolveState: (s: 'on') => void = () => undefined;
+      const bt = createFakeBluetooth();
+      const service = { ...bt.service, state: jest.fn(() => new Promise<'on'>((resolve) => { resolveState = resolve; })) };
+      setBluetooth(service);
+      const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      await open('/instellingen');
+      await fireEvent.press(screen.getByText('Diagnose'));
+      await settle();
+      const idle = await timers();
+      await fireEvent.press(screen.getByText('Zoeken'));
+      expect(await timers()).toBe(idle + 1);
+      await act(async () => router.back());
+      await act(async () => resolveState('on'));
+      expect(spy).not.toHaveBeenCalled();
+      expect(await timers()).toBeLessThanOrEqual(idle);
+    });
   });
 
   it('meldt het als Bluetooth uit staat', async () => {

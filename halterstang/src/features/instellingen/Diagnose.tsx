@@ -2,18 +2,20 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Share, StyleSheet, View } from 'react-native';
 
 import { bluetooth, type BluetoothState, type GattCharacteristic, type NearbyDevice } from '@/services/bluetooth';
-import { frameLog, logText } from '@/services/bluetooth/log';
+import { frameLog, logText, type LogEntry } from '@/services/bluetooth/log';
 import { health, type HealthStatus } from '@/services/health';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, Header, Row, Screen, Tap, Txt } from '@/ui';
 
 import {
   BLUETOOTH_STATE, NO_BLUETOOTH, REQUEST_TEXT, WRITE_LABEL, WRITE_TEXT,
-  characteristicText, deviceLines, deviceName, entryHead, recordNotifications, upsertDevice,
+  characteristicText, deviceLines, deviceName, entryHead, recordAdvertisements, recordNotifications, upsertDevice,
 } from './diagnoseHelpers';
 
 /** Zoveel berichten staan op het scherm (nieuwste eerst); het log zelf en "Deel log" bevatten er meer. */
 const SHOWN_ENTRIES = 100;
+/** Advertenties komen bij tientallen per seconde binnen; het scherm en het log krijgen ze ongeveer zo vaak gebundeld. */
+const FLUSH_MS = 500;
 const noop = () => undefined;
 
 type Link = {
@@ -44,37 +46,76 @@ export function Diagnose() {
   const entries = useSyncExternalStore(frameLog.subscribe, frameLog.entries, frameLog.entries);
   const stopScan = useRef<(() => void) | null>(null);
   const stopLink = useRef<(() => void) | null>(null);
+  // Scanresultaten wachten hier tot de volgende flush.
+  const pendingDevices = useRef(new Map<string, NearbyDevice>());
+  const pendingLog = useRef<LogEntry[]>([]);
+  const flushTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const advertisement = useRef(recordAdvertisements());
+  // Elke asynchrone zet na het verlaten van het scherm moet wegvallen.
+  const alive = useRef(true);
 
   useEffect(() => {
-    let alive = true;
+    alive.current = true;
     health
       .status()
-      .then((s) => alive && setStatus(s))
-      .catch(() => alive && setStatus({ available: false, request: 'unknown', write: [] }));
+      .then((s) => alive.current && setStatus(s))
+      .catch(() => alive.current && setStatus({ available: false, request: 'unknown', write: [] }));
     if (bluetooth.supported) {
       bluetooth
         .state()
-        .then((s) => alive && setBtState(s))
+        .then((s) => alive.current && setBtState(s))
         .catch(noop);
     }
     return () => {
-      alive = false;
+      alive.current = false;
       stopScan.current?.();
       stopLink.current?.();
+      if (flushTimer.current) clearInterval(flushTimer.current);
+      flushTimer.current = null;
     };
   }, []);
+
+  // Zet de gebundelde advertenties op het scherm en in het log.
+  const flush = () => {
+    if (!alive.current) return;
+    const batch = pendingDevices.current;
+    if (batch.size) {
+      pendingDevices.current = new Map();
+      setDevices((list) => [...batch.values()].reduce(upsertDevice, list));
+    }
+    const lines = pendingLog.current;
+    if (lines.length) {
+      pendingLog.current = [];
+      lines.forEach((line) => frameLog.append(line));
+    }
+  };
 
   const endScan = () => {
     stopScan.current?.();
     stopScan.current = null;
+    if (flushTimer.current) clearInterval(flushTimer.current);
+    flushTimer.current = null;
+    flush();
     setScanning(false);
   };
 
   const startScan = () => {
     endScan();
     setScanning(true);
-    bluetooth.state().then(setBtState, noop);
-    stopScan.current = bluetooth.scan((d) => setDevices((list) => upsertDevice(list, d)));
+    // De toestand is bij het openen vaak nog onbekend (iOS vraagt dan om toestemming); na de eerste advertentie weten we hem.
+    let firstSeen = false;
+    bluetooth.state().then((s) => alive.current && setBtState(s), noop);
+    stopScan.current = bluetooth.scan((d) => {
+      if (!firstSeen) {
+        firstSeen = true;
+        bluetooth.state().then((s) => alive.current && setBtState(s), noop);
+      }
+      // Een advertentie zonder naam behoudt de naam van een eerdere in dezelfde bundel.
+      pendingDevices.current.set(d.id, { ...d, name: d.name ?? pendingDevices.current.get(d.id)?.name ?? null });
+      const line = advertisement.current(d, new Date());
+      if (line) pendingLog.current.push(line);
+    });
+    flushTimer.current = setInterval(flush, FLUSH_MS);
   };
 
   const disconnect = () => {
@@ -102,6 +143,7 @@ export function Diagnose() {
   };
 
   const share = () => {
+    flush();
     Share.share({ message: logText(frameLog.entries()) }).catch(noop);
   };
 

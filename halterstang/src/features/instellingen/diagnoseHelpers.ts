@@ -103,3 +103,32 @@ export function recordNotifications(log: FrameLog, device: string) {
     });
   };
 }
+
+/** Apple-apparaten (bedrijfsnummer 0x004C, eerst de lage byte) in de buurt wisselen voortdurend van gegevens en vullen anders het log. */
+const isApple = (data: Uint8Array) => data.length >= 2 && data[0] === 0x4c && data[1] === 0x00;
+
+/**
+ * Maakt van advertenties logregels. Veel weegschalen sturen hun gewicht alleen in de fabrikantgegevens van de
+ * advertentie en melden niets via GATT; zonder deze regels is een gedeeld log dan leeg. Een regel komt er alleen als
+ * dit apparaat die gegevens nog niet eerder liet zien, zodat een apparaat dat steeds hetzelfde adverteert één regel
+ * geeft. Geeft null als er niets te loggen valt.
+ */
+export function recordAdvertisements() {
+  const seen = new Set<string>();
+  return (device: NearbyDevice, at: Date): LogEntry | null => {
+    const data = device.manufacturerData;
+    if (!data?.length || isApple(data)) return null;
+    const hex = toHex(data);
+    const key = `${device.id}|${hex}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    return {
+      at,
+      source: 'diagnose',
+      device: device.name?.trim() || device.id,
+      characteristic: 'advertentie',
+      hex,
+      verdict: 'advertentie',
+    };
+  };
+}
