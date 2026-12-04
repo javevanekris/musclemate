@@ -8,7 +8,7 @@ import { platesPerSide } from '@/domain/plates';
 import { bestSet, epley1RM } from '@/domain/strength';
 import type { LoggedSet } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
-import { Barbell, BigNumber, Cond, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth } from '@/ui';
+import { Barbell, BigNumber, Cond, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
 
 import { restSecFor } from './session';
 import { clock, platesLong, weightText } from './text';
@@ -27,6 +27,7 @@ export function Oefening() {
   // Tijdens een training geldt de rust van het schema; daarbuiten kent dit scherm geen schema en geldt de instelling.
   const routine = useTraining((s) => s.routines.find((r) => r.id === s.active?.routineId));
   const width = useContentWidth();
+  const now = useFreshNow();
 
   if (!exercise) {
     return (
@@ -48,7 +49,6 @@ export function Oefening() {
     .map((s) => ({ ...s, topKg: Math.max(...s.sets.map((x) => x.weightKg)) }))
     .reverse();
 
-  const now = new Date();
   const firstWeek = addDays(startOfWeek(now), -7 * (WEEKS - 1));
   const recent = sessions.filter((s) => s.date >= firstWeek);
   const recentSets = recent.flatMap((s) => s.sets);

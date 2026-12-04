@@ -6,7 +6,7 @@ import { addDays, isoWeek, monthNl, shortDateNl, startOfWeek, toISODate } from '
 import { decimal, kg, nl, signed } from '@/domain/format';
 import { forecast, ratePerWeek, weeklyAverages } from '@/domain/weight';
 import { space } from '@/theme/tokens';
-import { BigNumber, Button, Chip, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth } from '@/ui';
+import { BigNumber, Button, Chip, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
 
 import { windowEntries } from './progress';
 
@@ -47,6 +47,7 @@ export function GewichtVerloop() {
   const goal = useSettings((s) => s.settings.goalWeightKg);
   const width = useContentWidth();
   const [periodIndex, setPeriodIndex] = useState(1);
+  const now = useFreshNow();
   const period = PERIODS[periodIndex];
 
   if (weights.length === 0) {
@@ -62,7 +63,6 @@ export function GewichtVerloop() {
     );
   }
 
-  const now = new Date();
   const entries = windowEntries(weights, now, period.weeks);
   const values = entries.map((w) => w.weightKg);
   const enough = entries.length >= 2;

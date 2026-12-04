@@ -53,6 +53,13 @@ export function shortDateNl(d: Date): string {
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
+/** Een tijdstip tegenover nu: '07:05' voor vandaag, 'gisteren 22:10', en daarvoor '26 nov 09:00'. */
+export function sinceNl(at: Date, now: Date): string {
+  const time = timeHM(at);
+  if (toISODate(at) === toISODate(now)) return time;
+  return toISODate(at) === toISODate(addDays(now, -1)) ? `gisteren ${time}` : `${shortDateNl(at)} ${time}`;
+}
+
 /** Lokale tijd als 'HH:mm'. */
 export function timeHM(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;

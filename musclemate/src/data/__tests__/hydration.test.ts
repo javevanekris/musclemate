@@ -211,6 +211,29 @@ describe('opslagversie', () => {
 });
 
 describe('gevonden bugs', () => {
+  it('een bewaard gewicht dat niet kan kloppen verdwijnt bij het laden en de rest blijft', async () => {
+    const good = { id: 'g1', at: '2026-12-01T07:00:00.000Z', weightKg: 82.4, source: 'handmatig' as const };
+    const wrong = { id: 'g2', at: '2026-12-03T07:00:00.000Z', weightKg: 6380.8, source: 'weegschaal' as const };
+    const inner = memoryStorage();
+    inner.setItem('hs.body', JSON.stringify({ state: { weights: [good, wrong, { id: 'g3', at: 'x', weightKg: 'veel' }] }, version: 1 }));
+    setStorage(inner);
+    const body = createBodyStore();
+    await whenHydrated([body]);
+    expect(body.getState().weights).toEqual([good]);
+    // De acties van de store blijven werken na het laden.
+    body.getState().addWeight({ at: '2026-12-04T07:00:00.000Z', weightKg: 82.1, source: 'handmatig' });
+    expect(body.getState().weights).toHaveLength(2);
+  });
+
+  it('bewaarde gewichten die geen lijst zijn geven een lege lijst', async () => {
+    const inner = memoryStorage();
+    inner.setItem('hs.body', JSON.stringify({ state: { weights: 'kapot' }, version: 1 }));
+    setStorage(inner);
+    const body = createBodyStore();
+    await whenHydrated([body]);
+    expect(body.getState().weights).toEqual([]);
+  });
+
   it('na een beschadigde opslag maakt een bewuste nieuwe start de store weer schrijfbaar', async () => {
     const inner = memoryStorage();
     inner.setItem('hs.settings', '{"state":{"settings":');

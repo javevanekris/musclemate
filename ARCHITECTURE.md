@@ -43,6 +43,9 @@ export interface Macros { kcal: number; protein: number; carbs: number; fat: num
 export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; barcode?: string; source: 'eigen' | 'openfoodfacts' }
 export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
+export interface PlannedMeal extends Macros { id: ID; date: ISODate; name: string; grams: number; foodId?: ID; dishId?: ID } // ingepland eten, zonder tijd
+export type SupplementMoment = 'ochtend' | 'voor training' | 'na training' | 'avond';
+export interface Supplement { id: ID; name: string; dose: string; moment: SupplementMoment } // telt nooit mee in kcal of macro's
 export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: number; legLeftKg: number; legRightKg: number }
 export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; skeletalKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; impedancesOhm?: number[]; segments?: Segments; fatSegments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' } // muscleKg = alle spier, skeletalKg = skeletspier, segments = spier per deel
 export interface ScaleReference { weightKg: number; impedancesOhm: number[]; ffmKg: number; boneKg: number; waterKg: number; skeletalKg: number; muscle: Segments; fat: Segments } // rapport van de fabrikant als ijkpunt
@@ -63,21 +66,23 @@ export interface Settings {
 | Bestand | Functies |
 |---|---|
 | `format.ts` | `nl(value, decimals = 0)`, `kg(value)`, `hm(minutes)`, `signed(value, decimals = 0)`, `parseDecimal(text): number \| null` |
-| `dates.ts` | `toISODate(d)`, `startOfWeek(d)`, `addDays(d, n)`, `isoWeek(d)`, `weekdayNl(d)`, `weekdayLongNl(d)`, `monthNl(d)`, `shortDateNl(d)` (`26 nov`), `timeHM(d)` |
+| `dates.ts` | `toISODate(d)`, `startOfWeek(d)`, `addDays(d, n)`, `isoWeek(d)`, `weekdayNl(d)`, `weekdayLongNl(d)`, `monthNl(d)`, `shortDateNl(d)` (`26 nov`), `timeHM(d)`, `sinceNl(at, now)` (`07:05`, `gisteren 22:10`, `26 nov 09:00`) |
 | `plates.ts` | `platesPerSide(targetKg, barKg, availableKg): { perSide: number[]; totalKg: number; exact: boolean }` (kleur en hoogte van een schijf staan in `src/theme/tokens.ts`: `plateColor(kg)`, `plateHeight(kg)`) |
-| `strength.ts` | `epley1RM(weightKg, reps)`, `volumeKg(sets)`, `bestSet(sets)`, `advice(item, done, incrementKg): { action: 'omhoog' \| 'blijf'; nextKg: number }`, `recordsByExercise(workouts)` (bij gelijk geschat maximum de vroegste set) |
+| `strength.ts` | `epley1RM(weightKg, reps)`, `volumeKg(sets)`, `bestSet(sets)`, `advice(item, done, incrementKg): { action: 'omhoog' \| 'blijf'; nextKg: number }`, `recordsByExercise(workouts)` (bij gelijk geschat maximum de vroegste set), `beats(a, b)` (hoger geschat maximum, en bij twee sets zonder gewicht meer herhalingen), `workoutEnd(sets, now)` (de laatste set als er daarna meer dan 30 minuten niets gebeurde) |
 | `nutrition.ts` | `macrosFor(food, grams): Macros`, `sumMacros(list): Macros`, `dishTotals(dish): Macros` |
+| `macros.ts` | Verdeling van de calorieën in hele procenten: `gramsFromSplit(kcal, split): MacroGrams`, `splitFromGrams(grams): MacroSplit` (telt altijd op tot 100), `goalSplit(settings)`, `splitText(split)` (`27 / 44 / 29`), `stepPercent(pct, direction)` (stappen van 5) |
 | `sleep.ts` | `sleepMinutes(bedAt, wakeAt)`, `averageMinutes(nights)` |
-| `weight.ts` | `weeklyAverages(entries)`, `ratePerWeek(entries, now, weeks): number \| null`, `forecast(currentKg, goalKg, rateKgPerWeek, from): Date \| null`, `deltaKg(entries, now, days): number \| null` |
+| `weight.ts` | `weeklyAverages(entries)`, `ratePerWeek(entries, now, weeks): number \| null`, `forecast(currentKg, goalKg, rateKgPerWeek, from): Date \| null`, `deltaKg(entries, now, days): number \| null`, `plausibleWeight(kg)` (20 tot 400 kg, `MIN_WEIGHT_KG` en `MAX_WEIGHT_KG`). Een tempo is er pas als de eerste en laatste meting zes dagen uit elkaar liggen |
 | `bodycomp.ts` | `estimateComposition({ weightKg, impedanceOhm, heightCm, age, sex }): { fatPct; ffmKg; skeletalKg; waterPct; bmrKcal } \| null` (algemene formules: Sun 2003 en Janssen 2000), `sunFfmKg(weightKg, ohm, heightCm, sex)`, `katchMcArdleKcal(ffmKg)`, `validFat(fatPct)` (3 tot 60 telt als meting, ook voor een met de hand ingevoerd vetpercentage) |
 | `impedance.ts` | `segmentsAt50(impedances): number[] \| null` (tien waarden van 20 en 100 kHz naar vijf bij 50 kHz), `handToFoot(five)`, `wholeBodyImpedance(segments): number \| null` |
 | `calibration.ts` | `calibratedComposition({ weightKg, impedancesOhm, heightCm, sex }, reference): CalibratedComposition \| null` (vetvrije massa is Sun plus het verschil met het rapport; bot, water en skeletspier houden hun aandeel; spier en vet per lichaamsdeel schalen mee), `parseReference(code): ScaleReference \| null` voor een ijkcode `MM1;...` |
+| `standards.ts` | Normen bij een meting, afgeleid van het ideale gewicht bij de lengte (BMI 22 man, 21,5 vrouw): `idealWeightKg(heightCm, sex)`, `compositionRows(values, heightCm, sex): NormRow[]` (standaardbereik in kg en oordeel `laag`, `standaard`, `hoog` of `uitstekend`), `barPosition(value, low, high)`, `weightControl({ weightKg, fatKg, skeletalKg }, heightCm, sex): WeightControl \| null`, `bmiClass(bmi)`, `fatClass(fatPct, sex)`, `obesity(weightKg, heightCm, sex)`, `segmentMuscleNorms(segments, heightCm, sex)`, `segmentFatNorms(fat, heightCm, sex)`. Voor een vrouw alleen gewicht en vet |
 
 ## Data (`src/data/`)
 
 - `storage.ts`: `KeyValueStorage { getItem; setItem; removeItem }`, `memoryStorage()`, `deviceStorage` (AsyncStorage).
-- Stores (zustand met persist): `useSettings` (`settings`, `update(patch)`), `useTraining` (`exercises`, `routines`, `workouts`, `active`, `startWorkout(routineId): Workout` (geeft een lopende training terug in plaats van hem te vervangen), `logSet(set)`, `finishWorkout(note?)`, `cancelWorkout()`, `saveRoutine(r)`, `deleteRoutine(id)`, `addExercise(e)`), `useNutrition` (`entries`, `foods`, `dishes`, `addEntry(e)`, `removeEntry(id)`, `saveFood(f)`, `saveDish(d)`), `useBody` (`weights`, `addWeight(e)`, `removeWeight(id)`), `useSleep` (`nights`, `upsertNight(n)`).
-- Alle stores bewaren met `version: 1` en een `migrate` die versie 0 (de eerste opzet zonder versienummer, dezelfde vorm) ongemoeid laat; zonder migratie gooit zustand bewaarde gegevens weg bij een andere versie. `useSettings` heeft een `merge` die `defaultSettings` onder de bewaarde `settings` legt, zodat een later toegevoegde instelling zijn standaardwaarde krijgt. Bewaarde tekst die geen JSON is komt via `onStorageError` bij dezelfde melding terecht als een leesfout.
+- Stores (zustand met persist): `useSettings` (`settings`, `update(patch)`), `useTraining` (`exercises`, `routines`, `workouts`, `active`, `startWorkout(routineId): Workout` (geeft een lopende training terug in plaats van hem te vervangen), `logSet(set)`, `finishWorkout(note?)`, `cancelWorkout()`, `saveRoutine(r)`, `deleteRoutine(id)`, `addExercise(e)`), `useNutrition` (`entries`, `foods`, `dishes`, `supplements`, `supplementLog` (per dag de ids die zijn genomen), `planned`, `addEntry(e)`, `removeEntry(id)`, `saveFood(f)`, `saveDish(d)`, `saveSupplement(s)`, `deleteSupplement(id)`, `toggleSupplement(date, id)`, `planMeal(e)`, `removePlanned(id)`, `eatPlanned(id, now)` (zet het in het logboek van vandaag en haalt het uit de planning), `copyPlannedDay(from, to)`), `useBody` (`weights`, `addWeight(e)`, `removeWeight(id)`), `useSleep` (`nights`, `upsertNight(n)`).
+- Alle stores bewaren met `version: 1` en een `migrate` die versie 0 (de eerste opzet zonder versienummer, dezelfde vorm) ongemoeid laat; zonder migratie gooit zustand bewaarde gegevens weg bij een andere versie. `useSettings` heeft een `merge` die `defaultSettings` onder de bewaarde `settings` legt, zodat een later toegevoegde instelling zijn standaardwaarde krijgt. `useBody` heeft een `merge` die bewaarde gewichten buiten 20 tot 400 kg weglaat. Bewaarde tekst die geen JSON is komt via `onStorageError` bij dezelfde melding terecht als een leesfout.
 - `seed.ts`: `defaultSettings`, `seedExercises`, `seedRoutines`.
 - `builtinReference.ts`: de ijking die bij het bouwen in de app is gezet (`EXPO_PUBLIC_SCALE_REFERENCE`, zie Bouwen naar een IPA). `builtinReference()`, `activeReference(settings)` (een eigen code uit Instellingen gaat voor op de ingebouwde) en `setBuiltinReference(reference)` voor tests.
 - `demo.ts`: `loadDemoData(now: Date)` vult alle stores met de voorbeelddata uit de ontwerpen en zet `onboarded` aan, zodat de app niet terugspringt naar de startschermen. De wekelijkse voorbeeldgewichten hebben een `fatPct`, zodat Progressie een verandering in vetpercentage toont. `clearAllData()` zet de app terug naar de staat van een verse installatie: standaardinstellingen (dus `onboarded` uit en de startschermen weer eerst), de standaardoefeningen en standaardschema's, en lege lijsten voor trainingen, maaltijden, gerechten, gewichten en nachten.
@@ -114,10 +119,13 @@ export interface Settings {
 | `(tabs)/training/historie` | B-Historie | `training/Historie` |
 | `(tabs)/training/records` | B-Records | `training/Records` |
 | `training/schijven` | B-Schijven | `training/Schijven` (`?kg=` zet het doelgewicht) |
-| `voeding/toevoegen` | B-Eten | `voeding/Toevoegen` |
+| `voeding/toevoegen` | B-Eten | `voeding/Toevoegen` (met `?plan=YYYY-MM-DD` plant hij in voor die dag in plaats van te loggen) |
 | `voeding/scan` | B-Scan | `voeding/Scan` (zoekt eerst in de eigen producten op barcode, daarna bij Open Food Facts) |
 | `voeding/gerecht/[id]` | B-Maaltijd | `voeding/Gerecht` (`nieuw` als id maakt een nieuw gerecht) |
 | `(tabs)/voeding/week` | B-VoedingWeek | `voeding/Week` |
+| `(tabs)/voeding/planning` | geen ontwerp, eigen stijl | `voeding/Planning` (eten per dag inplannen voor deze en volgende week, `?dag=YYYY-MM-DD` kiest de dag) |
+| `voeding/doelen` | geen ontwerp, eigen stijl | `voeding/Doelen` (kcal-doel en de verdeling over eiwit, koolhydraten en vet) |
+| `voeding/supplementen` | geen ontwerp, eigen stijl | `voeding/Supplementen` (lijst beheren; afvinken per dag staat op `voeding/Dag`) |
 | `(tabs)/slaap/trend` | B-SlaapTrend | `slaap/Trend` |
 | `gewicht/wegen` | B-Wegen | `lichaam/Wegen` |
 | `gewicht/lichaam` | B-Lichaam | `lichaam/Samenstelling` |

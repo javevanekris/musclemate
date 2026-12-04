@@ -5,7 +5,7 @@ import { shortDateNl, toISODate } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { epley1RM, recordsByExercise } from '@/domain/strength';
 import { colors, space } from '@/theme/tokens';
-import { Cond, EmptyState, Header, Screen, Tap, Txt } from '@/ui';
+import { Cond, EmptyState, Header, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { nameOf } from './hooks';
 import { newRecords, recordText } from './newRecords';
@@ -16,7 +16,7 @@ export function Records() {
   const workouts = useTraining((s) => s.workouts);
   const exercises = useTraining((s) => s.exercises);
 
-  const today = toISODate(new Date());
+  const today = toISODate(useFreshNow());
   const firstToday = workouts.findIndex((w) => toISODate(new Date(w.startedAt)) === today);
   const fresh =
     firstToday === -1 ? [] : newRecords(workouts.slice(firstToday).flatMap((w) => w.sets), workouts.slice(0, firstToday));

@@ -2,6 +2,14 @@ import { addDays, startOfWeek, toISODate } from './dates';
 import type { ISODate, WeightEntry } from './types';
 
 const DAY_MS = 86400000;
+
+/** Buiten deze grenzen is een lichaamsgewicht een meetfout: het wordt niet bewaard en niet getoond. */
+export const MIN_WEIGHT_KG = 20;
+export const MAX_WEIGHT_KG = 400;
+
+export function plausibleWeight(weightKg: unknown): weightKg is number {
+  return typeof weightKg === 'number' && Number.isFinite(weightKg) && weightKg >= MIN_WEIGHT_KG && weightKg <= MAX_WEIGHT_KG;
+}
 /** Korter dan dit zegt een trendlijn niets: twee metingen op één ochtend gaven anders honderden kilo's per week. */
 const MIN_TREND_DAYS = 6;
 

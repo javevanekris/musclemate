@@ -1,6 +1,6 @@
 import { nl } from '@/domain/format';
 import { dishTotals, macrosFor } from '@/domain/nutrition';
-import type { Dish, Food, Macros, MealEntry } from '@/domain/types';
+import type { Dish, Food, ISODate, Macros, MealEntry, PlannedMeal } from '@/domain/types';
 import { timeHM, toISODate } from '@/domain/dates';
 
 export const MIN_GRAMS = 1;
@@ -66,6 +66,15 @@ export function foodEntry(food: Food, grams: number, now: Date): Omit<MealEntry,
 
 export function dishEntry(dish: Dish, now: Date): Omit<MealEntry, 'id'> {
   return { date: toISODate(now), time: timeHM(now), name: dish.name, grams: dishGrams(dish), dishId: dish.id, ...dishTotals(dish) };
+}
+
+/** Een portie van een product ingepland voor een dag: zoals foodEntry, zonder tijd. */
+export function plannedFood(food: Food, grams: number, date: ISODate): Omit<PlannedMeal, 'id'> {
+  return { date, name: food.name, grams, foodId: food.id, ...macrosFor(food, grams) };
+}
+
+export function plannedDish(dish: Dish, date: ISODate): Omit<PlannedMeal, 'id'> {
+  return { date, name: dish.name, grams: dishGrams(dish), dishId: dish.id, ...dishTotals(dish) };
 }
 
 export function matches(text: string, query: string): boolean {

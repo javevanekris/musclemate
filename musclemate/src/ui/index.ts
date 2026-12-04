@@ -20,4 +20,5 @@ export { Tap, type TapProps } from './Tap';
 export { Toggle, type ToggleProps } from './Toggle';
 export { Txt, type TxtProps } from './Txt';
 export { useContentWidth } from './useContentWidth';
+export { useFreshNow } from './useFreshNow';
 export { useOnce } from './useOnce';

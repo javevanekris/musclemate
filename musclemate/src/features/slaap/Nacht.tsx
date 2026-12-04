@@ -7,7 +7,7 @@ import { hm } from '@/domain/format';
 import { averageMinutes } from '@/domain/sleep';
 import { artifactText, isArtifact } from '@/platform/target';
 import { colors, space } from '@/theme/tokens';
-import { BarChart, BigNumber, Button, EmptyState, Row, Screen, Tap, Txt, useContentWidth } from '@/ui';
+import { BarChart, BigNumber, Button, EmptyState, Row, Screen, Tap, Txt, useContentWidth, useFreshNow } from '@/ui';
 
 import { syncHealth } from '../start/healthSync';
 import { NightTimeline } from './NightTimeline';
@@ -27,7 +27,7 @@ export function Nacht() {
     if (healthOn) syncHealth().catch(() => undefined);
   }, [healthOn]);
 
-  const now = new Date();
+  const now = useFreshNow();
   const last = nights.length ? nights[nights.length - 1] : null;
   const form = adding ? <SleepForm onDone={() => setAdding(false)} /> : null;
 

@@ -6,11 +6,13 @@ import { monthNl, timeHM, toISODate, weekdayLongNl } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { sumMacros } from '@/domain/nutrition';
 import type { MealEntry } from '@/domain/types';
-import { colors, space } from '@/theme/tokens';
-import { BigNumber, Button, Cond, EmptyState, ProgressBar, Screen, Tap, Txt } from '@/ui';
+import { colors, radius, space } from '@/theme/tokens';
+import { BigNumber, Button, Cond, EmptyState, ProgressBar, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { entriesOn } from './day';
 import { g1, macroLine } from './food';
+import { plannedOn } from './plan';
+import { SupplementChecklist } from './SupplementChecklist';
 
 const COUNT = ['Nul', 'Een', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen', 'Tien'];
 
@@ -26,11 +28,15 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function Dag() {
   const all = useNutrition((s) => s.entries);
   const removeEntry = useNutrition((s) => s.removeEntry);
+  const planned = useNutrition((s) => s.planned);
+  const eatPlanned = useNutrition((s) => s.eatPlanned);
   const settings = useSettings((s) => s.settings);
   const [open, setOpen] = useState<string | null>(null);
 
-  const now = new Date();
-  const entries = entriesOn(all, toISODate(now));
+  const now = useFreshNow();
+  const today = toISODate(now);
+  const entries = entriesOn(all, today);
+  const plannedToday = plannedOn(planned, today);
   const total = sumMacros(entries);
   const goal = settings.goalKcal;
   const left = goal - total.kcal;
@@ -42,11 +48,18 @@ export function Dag() {
         <Txt muted size={16} weight={500}>
           {`${cap(weekdayLongNl(now))} ${now.getDate()} ${monthNl(now)}`}
         </Txt>
-        <Tap href="/voeding/week" style={styles.weekLink}>
-          <Txt size={16} weight={500} style={styles.underline}>
-            Week
-          </Txt>
-        </Tap>
+        <View style={styles.links}>
+          <Tap href="/voeding/week" style={styles.weekLink}>
+            <Txt size={16} weight={500} style={styles.underline}>
+              Week
+            </Txt>
+          </Tap>
+          <Tap href="/voeding/planning" style={styles.weekLink}>
+            <Txt size={16} weight={500} style={styles.underline}>
+              Planning
+            </Txt>
+          </Tap>
+        </View>
       </View>
 
       <View style={styles.hero}>
@@ -73,6 +86,35 @@ export function Dag() {
         <Macro label="Koolhydraten" value={total.carbs} goal={settings.goalCarbsG} />
         <Macro label="Vet" value={total.fat} goal={settings.goalFatG} />
       </View>
+      <Tap href="/voeding/doelen" style={styles.goalsLink}>
+        <Txt muted size={14} style={styles.underline}>
+          Doelen aanpassen
+        </Txt>
+      </Tap>
+
+      {plannedToday.length ? (
+        <View style={styles.planned}>
+          <Txt muted size={15} weight={500} accessibilityRole="header">
+            Gepland vandaag
+          </Txt>
+          {plannedToday.map((p) => (
+            <View key={p.id} style={styles.plannedRow}>
+              <View style={styles.plannedText}>
+                <Txt numberOfLines={1}>{p.name}</Txt>
+                <Txt muted size={14} numberOfLines={1}>
+                  {`${g1(p.grams)} g, ${nl(p.kcal)} kcal`}
+                </Txt>
+              </View>
+              {/* De tijd is die van de tik, niet die van het tekenen van het scherm. */}
+              <Tap onPress={() => eatPlanned(p.id, new Date())} accessibilityLabel={`${p.name} gegeten`} style={styles.eaten}>
+                <Txt size={16} weight={500}>
+                  Gegeten
+                </Txt>
+              </Tap>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {entries.length === 0 ? (
         <EmptyState title="Nog niets gegeten vandaag" hint="Voeg je eerste maaltijd toe met Eten toevoegen. Zoek een product, scan een barcode of voer het zelf in." />
@@ -92,6 +134,8 @@ export function Dag() {
           ))}
         </View>
       )}
+
+      <SupplementChecklist date={today} />
 
       <View style={styles.spacer} />
       <Button title="Eten toevoegen" href="/voeding/toevoegen" />
@@ -150,6 +194,7 @@ function Entry({ entry, open, onToggle, onRemove }: { entry: MealEntry; open: bo
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.sm },
+  links: { flexDirection: 'row', columnGap: 14 },
   weekLink: { height: space.touch, justifyContent: 'center' },
   underline: { textDecorationLine: 'underline' },
   hero: { paddingTop: 6, rowGap: 4 },
@@ -159,6 +204,11 @@ const styles = StyleSheet.create({
   macros: { paddingTop: space.lg, flexDirection: 'row', columnGap: space.md },
   macro: { flex: 1, minWidth: 0, rowGap: 4 },
   macroValue: { flexDirection: 'row', alignItems: 'baseline' },
+  goalsLink: { height: space.touch, alignSelf: 'flex-start', justifyContent: 'center' },
+  planned: { paddingTop: space.sm },
+  plannedRow: { minHeight: 56, borderTopWidth: 1, borderTopColor: colors.line, flexDirection: 'row', alignItems: 'center', columnGap: space.md },
+  plannedText: { flex: 1, minWidth: 0 },
+  eaten: { height: space.touch, paddingHorizontal: space.md, borderRadius: radius.chip, backgroundColor: colors.raised, justifyContent: 'center' },
   list: { paddingTop: 14 },
   entry: { borderTopWidth: 1, borderTopColor: colors.line },
   entryRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center' },

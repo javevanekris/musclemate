@@ -3,11 +3,11 @@ import { StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-nat
 
 import { newId, useNutrition } from '@/data';
 import { parseDecimal } from '@/domain/format';
-import type { Food } from '@/domain/types';
+import type { Food, ISODate } from '@/domain/types';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Button, Txt, useOnce } from '@/ui';
 
-import { foodEntry, MAX_GRAMS, MIN_GRAMS } from './food';
+import { foodEntry, MAX_GRAMS, MIN_GRAMS, plannedFood } from './food';
 
 const MAX_PER_100 = 1000;
 
@@ -20,11 +20,22 @@ function per100(text: string): number | null {
 
 /**
  * Eten met de hand invoeren: per 100 g, plus hoeveel je at. Het product wordt bewaard als eigen eten (komt onder
- * Recent) en de portie komt in het logboek van vandaag.
+ * Recent) en de portie komt in het logboek van vandaag. Met `planDate` komt de portie in de weekplanning van die dag.
  */
-export function ManualFoodForm({ initialName = '', barcode, onDone }: { initialName?: string; barcode?: string; onDone: () => void }) {
+export function ManualFoodForm({
+  initialName = '',
+  barcode,
+  planDate,
+  onDone,
+}: {
+  initialName?: string;
+  barcode?: string;
+  planDate?: ISODate;
+  onDone: () => void;
+}) {
   const saveFood = useNutrition((s) => s.saveFood);
   const addEntry = useNutrition((s) => s.addEntry);
+  const planMeal = useNutrition((s) => s.planMeal);
   const [name, setName] = useState(initialName);
   const [kcal, setKcal] = useState('');
   const [protein, setProtein] = useState('');
@@ -64,7 +75,8 @@ export function ManualFoodForm({ initialName = '', barcode, onDone }: { initialN
     };
     once(() => {
       saveFood(food);
-      addEntry(foodEntry(food, amount, new Date()));
+      if (planDate) planMeal(plannedFood(food, amount, planDate));
+      else addEntry(foodEntry(food, amount, new Date()));
       onDone();
     });
   };
@@ -82,7 +94,7 @@ export function ManualFoodForm({ initialName = '', barcode, onDone }: { initialN
           {error}
         </Txt>
       ) : null}
-      <Button title="Toevoegen aan vandaag" onPress={submit} />
+      <Button title={planDate ? 'Inplannen' : 'Toevoegen aan vandaag'} onPress={submit} />
     </View>
   );
 }

@@ -7,7 +7,7 @@ import { addDays, monthNl, shortDateNl, startOfWeek, toISODate, weekdayNl } from
 import { nl } from '@/domain/format';
 import { volumeKg } from '@/domain/strength';
 import { colors, space } from '@/theme/tokens';
-import { Cond, EmptyState, Header, Screen, Tap, Txt } from '@/ui';
+import { Cond, EmptyState, Header, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { capitalize, joinNl } from './text';
 
@@ -20,7 +20,7 @@ export function Historie() {
   // 0 is deze maand, −1 de vorige.
   const [offset, setOffset] = useState(0);
 
-  const now = new Date();
+  const now = useFreshNow();
   const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
   const trained = new Set(workouts.map((w) => toISODate(new Date(w.startedAt))));
   const today = toISODate(now);

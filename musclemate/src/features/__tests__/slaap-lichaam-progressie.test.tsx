@@ -128,6 +128,35 @@ describe('met demodata', () => {
     expect(screen.getByText('82,4')).toBeTruthy();
   });
 
+  it('de laatste meting is te verwijderen, na een bevestiging', async () => {
+    await open('/gewicht');
+    const before = useBody.getState().weights;
+    const last = before[before.length - 1];
+    await fireEvent.press(screen.getByText('Laatste meting verwijderen'));
+    expect(useBody.getState().weights).toHaveLength(before.length);
+    expect(screen.getByText('Meting van 82,4 kg verwijderen?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Verwijderen'));
+    const after = useBody.getState().weights;
+    expect(after).toHaveLength(before.length - 1);
+    expect(after.some((w) => w.id === last.id)).toBe(false);
+    expect(screen.queryByText('Meting van 82,4 kg verwijderen?')).toBeNull();
+  });
+
+  it('Annuleren laat de meting staan', async () => {
+    await open('/gewicht');
+    const before = useBody.getState().weights.length;
+    await fireEvent.press(screen.getByText('Laatste meting verwijderen'));
+    await fireEvent.press(screen.getByText('Annuleren'));
+    expect(useBody.getState().weights).toHaveLength(before);
+    expect(screen.getByText('Laatste meting verwijderen')).toBeTruthy();
+  });
+
+  it('zonder metingen is er niets te verwijderen', async () => {
+    useBody.setState({ weights: [] });
+    await open('/gewicht');
+    expect(screen.queryByText('Laatste meting verwijderen')).toBeNull();
+  });
+
   it('een gewicht met een punt ("81.9") werkt ook en onzin wordt geweigerd', async () => {
     await open('/gewicht');
     await fireEvent.press(screen.getByText('Handmatig invoeren'));
@@ -171,7 +200,8 @@ describe('met demodata', () => {
     expect(screen.getByText('18,6%')).toBeTruthy();
     expect(screen.getByText('63,8 kg')).toBeTruthy();
     expect(screen.getByText('38,6 kg')).toBeTruthy();
-    expect(screen.getByText('Skeletspier')).toBeTruthy();
+    // Boven bij de kerncijfers en nog eens tegenover de norm.
+    expect(screen.getAllByText('Skeletspier')).toHaveLength(2);
     expect(screen.getByText('58,9%')).toBeTruthy();
     expect(screen.getByText('1.840')).toBeTruthy();
     expect(screen.getByLabelText(/Spiermassa en vet per lichaamsdeel. Arm links 3,6 kg spier en 0,8 kg vet/)).toBeTruthy();
@@ -179,21 +209,81 @@ describe('met demodata', () => {
 
   it('Samenstelling verdeelt het gewicht over water, eiwit, bot en vet', async () => {
     await open('/gewicht/lichaam');
-    for (const text of ['Water', '48,5 kg', 'Eiwit', '15,1 kg', 'Bot', '3,4 kg', '15,3 kg']) expect(screen.getByText(text)).toBeTruthy();
-    // "Vet" staat er twee keer: het percentage bovenaan en de massa in de verdeling.
-    expect(screen.getAllByText('Vet')).toHaveLength(2);
+    for (const text of ['48,5 kg', '15,1 kg', '3,4 kg', '15,3 kg']) expect(screen.getByText(text)).toBeTruthy();
+    // Elk deel staat in de verdeling en nog eens in de vergelijking met de norm.
+    for (const text of ['Water', 'Eiwit', 'Bot']) expect(screen.getAllByText(text)).toHaveLength(2);
     expect(screen.queryByText('Botmassa')).toBeNull();
   });
 
   it('Samenstelling toont vetvrije massa, BMI en spierindex; die laatste twee alleen met een lengte', async () => {
     await open('/gewicht/lichaam');
     expect(screen.getByText('67,1 kg')).toBeTruthy();
-    expect(screen.getByText('24,6')).toBeTruthy();
+    expect(screen.getByText('BMI 24,6')).toBeTruthy();
     expect(screen.getByText('8,3 kg/m²')).toBeTruthy();
     await act(() => useSettings.getState().update({ profile: { heightCm: null, birthYear: null, sex: null } }));
     expect(screen.getByText('Vetvrije massa')).toBeTruthy();
-    expect(screen.queryByText('BMI')).toBeNull();
+    expect(screen.queryByText(/^BMI/)).toBeNull();
     expect(screen.queryByText('Spierindex')).toBeNull();
+  });
+
+  it('Samenstelling zet elke waarde tegenover het standaardbereik bij je lengte', async () => {
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('Tegenover de norm')).toBeTruthy();
+    expect(screen.getByLabelText('Gewicht 82,4 kg, standaard. Standaard is 62,6 tot 84,7 kg.')).toBeTruthy();
+    expect(screen.getByLabelText('Vet 15,3 kg, standaard. Standaard is 8,8 tot 17,7 kg.')).toBeTruthy();
+    expect(screen.getByLabelText(/^Bot 3,4 kg, laag./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Eiwit 15,1 kg, hoog./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Water 48,5 kg, standaard./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Spiermassa 63,8 kg, uitstekend./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Skeletspier 38,6 kg, standaard./)).toBeTruthy();
+    expect(screen.getByText('Uitstekend')).toBeTruthy();
+    expect(screen.getByText('Laag')).toBeTruthy();
+    expect(screen.getByText('62,6 tot 84,7 kg')).toBeTruthy();
+  });
+
+  it('Samenstelling toont de gewichtscontrole: doelgewicht en wat er aan vet en spier bij of af moet', async () => {
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('Gewichtscontrole, in kg')).toBeTruthy();
+    expect(screen.getByText('78,1')).toBeTruthy();
+    expect(screen.getByText('Doelgewicht')).toBeTruthy();
+    expect(screen.getAllByText('−4,3')).toHaveLength(2);
+    expect(screen.getByText('Spier erbij')).toBeTruthy();
+  });
+
+  it('Samenstelling geeft een oordeel over BMI, vetpercentage en gewicht tegenover ideaal', async () => {
+    await open('/gewicht/lichaam');
+    for (const text of ['BMI 24,6', 'Vetpercentage 18,6%', 'Gewicht 112% van ideaal']) expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getAllByText('Standaard').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Samenstelling toont per lichaamsdeel het procent van de norm, met een woord erbij als het afwijkt', async () => {
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('Per lichaamsdeel, procent van de norm')).toBeTruthy();
+    expect(screen.getAllByText('99%')).toHaveLength(2);
+    expect(screen.getByText('101%')).toBeTruthy();
+    expect(screen.getAllByText('115%')).toHaveLength(2);
+    expect(screen.getByText('170% hoog')).toBeTruthy();
+    expect(screen.getAllByText('134%')).toHaveLength(2);
+  });
+
+  it('zonder lengte en geslacht staat er geen vergelijking met de norm', async () => {
+    useSettings.getState().update({ profile: { heightCm: null, birthYear: null, sex: null } });
+    await open('/gewicht/lichaam');
+    expect(screen.getByText('82,4 kg')).toBeTruthy();
+    expect(screen.queryByText('Tegenover de norm')).toBeNull();
+    expect(screen.queryByText('Gewichtscontrole, in kg')).toBeNull();
+    expect(screen.queryByText('Per lichaamsdeel, procent van de norm')).toBeNull();
+    expect(screen.queryByText(/van ideaal/)).toBeNull();
+  });
+
+  it('voor een vrouw staan alleen gewicht en vet tegenover de norm', async () => {
+    useSettings.getState().update({ profile: { heightCm: 170, birthYear: 1996, sex: 'v' } });
+    await open('/gewicht/lichaam');
+    expect(screen.getByLabelText(/^Gewicht 82,4 kg, hoog./)).toBeTruthy();
+    expect(screen.getByLabelText(/^Vet 15,3 kg, standaard./)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Skeletspier 38,6 kg/)).toBeNull();
+    expect(screen.queryByText('Gewichtscontrole, in kg')).toBeNull();
+    expect(screen.queryByText('Per lichaamsdeel, procent van de norm')).toBeNull();
   });
 
   it('Samenstelling laat de weerstand per lichaamsdeel pas zien na een tik', async () => {
@@ -218,7 +308,8 @@ describe('met demodata', () => {
     await open('/gewicht/lichaam');
     expect(screen.getByText('22,4%')).toBeTruthy();
     expect(screen.getByText('32,4 kg')).toBeTruthy();
-    expect(screen.getByText('Skeletspier')).toBeTruthy();
+    // Boven bij de kerncijfers en nog eens tegenover de norm.
+    expect(screen.getAllByText('Skeletspier')).toHaveLength(2);
     expect(screen.queryByText('Spiermassa')).toBeNull();
     expect(screen.queryByText('Eiwit')).toBeNull();
     expect(screen.queryByLabelText(/per lichaamsdeel/)).toBeNull();

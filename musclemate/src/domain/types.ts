@@ -13,6 +13,11 @@ export interface Macros { kcal: number; protein: number; carbs: number; fat: num
 export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; portionG: number; barcode?: string; source: 'eigen' | 'openfoodfacts' }
 export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
+/** Een maaltijd die voor een dag is ingepland: dezelfde vorm als MealEntry, zonder tijd. */
+export interface PlannedMeal extends Macros { id: ID; date: ISODate; name: string; grams: number; foodId?: ID; dishId?: ID }
+export type SupplementMoment = 'ochtend' | 'voor training' | 'na training' | 'avond';
+/** dose is vrije tekst ("5 g", "2 capsules"). Supplementen tellen nooit mee in kcal of macro's. */
+export interface Supplement { id: ID; name: string; dose: string; moment: SupplementMoment }
 export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: number; legLeftKg: number; legRightKg: number }
 export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; skeletalKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; impedancesOhm?: number[]; segments?: Segments; fatSegments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
 export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODateTime; minutes: number; source: 'health' | 'handmatig' } // date = dag van opstaan

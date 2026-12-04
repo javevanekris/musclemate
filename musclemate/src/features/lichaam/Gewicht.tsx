@@ -7,7 +7,7 @@ import { shortDateNl } from '@/domain/dates';
 import { decimal, kg, nl, signed } from '@/domain/format';
 import { recordsByExercise } from '@/domain/strength';
 import { colors, space } from '@/theme/tokens';
-import { BigNumber, Button, Cond, EmptyState, Header, LineChart, Row, Screen, Tap, Txt, useContentWidth } from '@/ui';
+import { BigNumber, Button, Cond, EmptyState, Header, LineChart, Row, Screen, Tap, Txt, useContentWidth, useFreshNow } from '@/ui';
 
 import { byTime, latestEntry, measuredText, weekDelta } from './body';
 import { ManualWeightForm } from './ManualWeightForm';
@@ -22,9 +22,11 @@ export function Gewicht() {
   const workouts = useTraining((s) => s.workouts);
   const exercises = useTraining((s) => s.exercises);
   const width = useContentWidth();
+  const removeWeight = useBody((s) => s.removeWeight);
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
-  const now = new Date();
+  const now = useFreshNow();
   const latest = latestEntry(weights);
   const recent = byTime(weights).slice(-CHART_POINTS);
   const goal = settings.goalWeightKg;
@@ -128,6 +130,21 @@ export function Gewicht() {
       <View style={styles.actions}>
         {adding ? (
           <ManualWeightForm onSaved={() => setAdding(false)} onCancel={() => setAdding(false)} />
+        ) : removing && latest ? (
+          <View style={styles.confirm}>
+            <Txt size={17} style={styles.caption}>{`Meting van ${decimal(latest.weightKg, 1)} kg verwijderen?`}</Txt>
+            <Txt muted size={14} style={styles.caption}>
+              {measuredText(latest, now)}
+            </Txt>
+            <Button
+              title="Verwijderen"
+              onPress={() => {
+                removeWeight(latest.id);
+                setRemoving(false);
+              }}
+            />
+            <Button title="Annuleren" variant="text" align="center" onPress={() => setRemoving(false)} />
+          </View>
         ) : (
           <>
             <Button title="Nu wegen" href="/gewicht/wegen" />
@@ -136,6 +153,7 @@ export function Gewicht() {
             </Txt>
             <View style={styles.manual}>
               <Button title="Handmatig invoeren" variant="text" onPress={() => setAdding(true)} />
+              {latest ? <Button title="Laatste meting verwijderen" variant="text" onPress={() => setRemoving(true)} /> : null}
             </View>
           </>
         )}
@@ -178,6 +196,7 @@ const styles = StyleSheet.create({
   cell: { flex: 1, minWidth: 0 },
   spacer: { flex: 1, minHeight: space.lg },
   actions: { rowGap: space.sm },
+  confirm: { rowGap: space.sm },
   caption: { textAlign: 'center' },
   manual: { alignItems: 'center' },
 });

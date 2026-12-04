@@ -1,6 +1,6 @@
 import { addDays, startOfWeek, toISODate } from '../domain/dates';
 import { sleepMinutes } from '../domain/sleep';
-import type { LoggedSet, MealEntry, SleepNight, WeightEntry, Workout } from '../domain/types';
+import type { LoggedSet, MealEntry, PlannedMeal, SleepNight, Supplement, WeightEntry, Workout } from '../domain/types';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
 import { unlockFailedStores, useBody, useNutrition, useSettings, useSleep, useTraining } from './stores';
 
@@ -36,6 +36,31 @@ function demoMeals(now: Date): MealEntry[] {
     }
   });
   return entries;
+}
+
+const DEMO_SUPPLEMENTS: Supplement[] = [
+  { id: 'demo-s-creatine', name: 'Creatine', dose: '5 g', moment: 'ochtend' },
+  { id: 'demo-s-vitamine-d', name: 'Vitamine D', dose: '1 tablet', moment: 'ochtend' },
+  { id: 'demo-s-magnesium', name: 'Magnesium', dose: '2 capsules', moment: 'avond' },
+];
+
+type DemoDish = Omit<PlannedMeal, 'id' | 'date'>;
+const dish = (name: string, kcal: number, protein: number, carbs: number, fat: number, grams: number): DemoDish => ({
+  name, grams, kcal, protein, carbs, fat,
+});
+const HAVERMOUT = dish('Havermout met banaan', 420, 16, 70, 10, 350);
+const BROODJES = dish('2 broodjes kip', 610, 38, 40, 28, 320);
+const KWARK = dish('Kwark met muesli', 335, 28, 30, 12, 300);
+const SHAKE = dish('Eiwitshake', 180, 30, 5, 4, 300);
+const AVONDETEN = dish('Avondeten', 650, 45, 70, 18, 420);
+
+/** Planning voor vandaag (alleen het avondeten, de rest is al gegeten) en de twee dagen erna. */
+function demoPlanned(now: Date): PlannedMeal[] {
+  const days: DemoDish[][] = [[AVONDETEN], [HAVERMOUT, BROODJES, KWARK, AVONDETEN], [HAVERMOUT, BROODJES, SHAKE, AVONDETEN]];
+  return days.flatMap((meals, i) => {
+    const date = toISODate(addDays(now, i));
+    return meals.map((m, j) => ({ ...m, id: `demo-p-${date}-${j}`, date }));
+  });
 }
 
 function demoWeights(now: Date): WeightEntry[] {
@@ -147,7 +172,12 @@ export function loadDemoData(now: Date): void {
     },
   });
   useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: demoWorkouts(now), active: null });
-  useNutrition.setState({ entries: demoMeals(now), foods: [], dishes: [] });
+  useNutrition.setState({
+    entries: demoMeals(now), foods: [], dishes: [],
+    supplements: DEMO_SUPPLEMENTS,
+    supplementLog: { [toISODate(now)]: ['demo-s-creatine', 'demo-s-vitamine-d'] },
+    planned: demoPlanned(now),
+  });
   useBody.setState({ weights: demoWeights(now) });
   useSleep.setState({ nights: demoSleep(now) });
 }
@@ -158,7 +188,7 @@ export function clearAllData(): void {
   unlockFailedStores();
   useSettings.setState({ settings: defaultSettings });
   useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: [], active: null });
-  useNutrition.setState({ entries: [], foods: [], dishes: [] });
+  useNutrition.setState({ entries: [], foods: [], dishes: [], supplements: [], supplementLog: {}, planned: [] });
   useBody.setState({ weights: [] });
   useSleep.setState({ nights: [] });
 }

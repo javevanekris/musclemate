@@ -1,5 +1,5 @@
 import {
-  addDays, isoWeek, monthNl, shortDateNl, startOfWeek, timeHM, toISODate, weekdayLongNl, weekdayNl,
+  addDays, isoWeek, monthNl, shortDateNl, sinceNl, startOfWeek, timeHM, toISODate, weekdayLongNl, weekdayNl,
 } from '../dates';
 
 describe('dates', () => {
@@ -20,6 +20,14 @@ describe('dates', () => {
   it('isoWeek rond jaarwisseling', () => {
     expect(isoWeek(new Date(2026, 11, 31))).toBe(53);
     expect(isoWeek(new Date(2027, 0, 1))).toBe(53);
+  });
+  it('sinceNl noemt de dag erbij als het niet vandaag was', () => {
+    const now = new Date(2026, 11, 3, 17);
+    expect(sinceNl(new Date(2026, 11, 3, 7, 5), now)).toBe('07:05');
+    expect(sinceNl(new Date(2026, 11, 2, 22, 10), now)).toBe('gisteren 22:10');
+    expect(sinceNl(new Date(2026, 10, 26, 9, 0), now)).toBe('26 nov 09:00');
+    // Net na middernacht is een training van 23:50 er een van gisteren.
+    expect(sinceNl(new Date(2026, 11, 2, 23, 50), new Date(2026, 11, 3, 0, 5))).toBe('gisteren 23:50');
   });
   it('timeHM', () => {
     expect(timeHM(new Date(2026, 11, 3, 7, 5))).toBe('07:05');

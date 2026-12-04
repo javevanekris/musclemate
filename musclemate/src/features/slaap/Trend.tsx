@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSettings, useSleep } from '@/data';
 import { hm } from '@/domain/format';
 import { colors, space } from '@/theme/tokens';
-import { BarChart, BigNumber, EmptyState, Header, Row, Screen, Txt, useContentWidth } from '@/ui';
+import { BarChart, BigNumber, EmptyState, Header, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
 
 import { hoursText, sleepStats, weekBars } from './stats';
 
@@ -15,7 +15,7 @@ export function Trend() {
   const settings = useSettings((s) => s.settings);
   const width = useContentWidth();
 
-  const now = new Date();
+  const now = useFreshNow();
   const stats = sleepStats(nights, now, DAYS, settings.bedtimeGoal, settings.goalSleepMin);
   const bars = weekBars(nights, now, 4);
   const goalText = hoursText(settings.goalSleepMin);

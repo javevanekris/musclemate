@@ -1,20 +1,22 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useNutrition } from '@/data';
+import { toISODate, weekdayLongNl } from '@/domain/dates';
 import { dishTotals, macrosFor } from '@/domain/nutrition';
 import type { Dish, Food } from '@/domain/types';
 import { artifactText } from '@/platform/target';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Button, Chip, EmptyState, Header, Screen, Tap, Txt, useOnce } from '@/ui';
 
-import { dishEntry, dishGrams, foodEntry, g1, macroLine, matches, recentFoods, usualGrams } from './food';
+import { dishEntry, dishGrams, foodEntry, g1, macroLine, matches, plannedDish, plannedFood, recentFoods, usualGrams } from './food';
 import { FoodRow } from './FoodRow';
 import { KeyboardView } from './KeyboardView';
 import { ManualFoodForm } from './ManualFoodForm';
+import { dateFromParam } from './plan';
 import { PortionControl } from './PortionControl';
 import { useOffSearch } from './useOffSearch';
 
@@ -23,13 +25,22 @@ type Pick = { kind: 'food'; food: Food; grams: number } | { kind: 'dish'; dish: 
 
 const pickKey = (p: Pick) => (p.kind === 'food' ? `food:${p.food.id}` : `dish:${p.dish.id}`);
 
-/** B-Eten: zoeken, recent, favorieten en eigen gerechten; kies er een, stel de portie in en voeg toe aan vandaag. */
+/**
+ * B-Eten: zoeken, recent, favorieten en eigen gerechten; kies er een, stel de portie in en voeg toe aan vandaag.
+ * Met een geldige datum in `plan` komt het niet in het logboek maar in de weekplanning van die dag.
+ */
 export function Toevoegen() {
+  const { plan } = useLocalSearchParams<{ plan?: string }>();
+  const planDate = dateFromParam(plan);
+  const planIso = planDate ? toISODate(planDate) : null;
+  // Na inplannen of sluiten terug naar de planning van die dag, anders naar Voeding.
+  const home = planIso ? `/voeding/planning?dag=${planIso}` : '/voeding';
   const foods = useNutrition((s) => s.foods);
   const dishes = useNutrition((s) => s.dishes);
   const entries = useNutrition((s) => s.entries);
   const saveFood = useNutrition((s) => s.saveFood);
   const addEntry = useNutrition((s) => s.addEntry);
+  const planMeal = useNutrition((s) => s.planMeal);
 
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('recent');
@@ -58,11 +69,14 @@ export function Toevoegen() {
       const now = new Date();
       if (live.kind === 'food') {
         if (!localIds.has(live.food.id)) saveFood(live.food);
-        addEntry(foodEntry(live.food, live.grams, now));
+        if (planIso) planMeal(plannedFood(live.food, live.grams, planIso));
+        else addEntry(foodEntry(live.food, live.grams, now));
+      } else if (planIso) {
+        planMeal(plannedDish(live.dish, planIso));
       } else {
         addEntry(dishEntry(live.dish, now));
       }
-      router.dismissTo('/voeding');
+      router.dismissTo(home as Href);
     });
   };
 
@@ -180,28 +194,31 @@ export function Toevoegen() {
     <KeyboardView>
       <Screen>
         <Header
-          close="/voeding"
-          title="Eten toevoegen"
+          close={home}
+          title={planDate ? 'Eten inplannen' : 'Eten toevoegen'}
           right={
-            <Tap href="/voeding/scan" style={styles.scan}>
-              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M4 6v12M7.5 6v12M11 6v12M14.5 6v12M17 6v12M20 6v12"
-                  stroke={colors.text}
-                  strokeWidth={1.8}
-                  strokeLinecap="round"
-                />
-              </Svg>
-              <Txt size={16} weight={500}>
-                Scan
-              </Txt>
-            </Tap>
+            // Scannen zet het eten meteen in het logboek van vandaag; bij inplannen hoort het niet.
+            planDate ? undefined : (
+              <Tap href="/voeding/scan" style={styles.scan}>
+                <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                  <Path
+                    d="M4 6v12M7.5 6v12M11 6v12M14.5 6v12M17 6v12M20 6v12"
+                    stroke={colors.text}
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                  />
+                </Svg>
+                <Txt size={16} weight={500}>
+                  Scan
+                </Txt>
+              </Tap>
+            )
           }
         />
         {manual ? (
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.flex}>
             <Button title="Terug naar zoeken" variant="text" onPress={() => setManual(false)} />
-            <ManualFoodForm initialName={q} onDone={() => router.dismissTo('/voeding')} />
+            <ManualFoodForm initialName={q} planDate={planIso ?? undefined} onDone={() => router.dismissTo(home as Href)} />
           </ScrollView>
         ) : (
           <>
@@ -224,7 +241,14 @@ export function Toevoegen() {
               {list}
               <Button title="Handmatig invoeren" variant="text" onPress={() => setManual(true)} />
             </ScrollView>
-            {live ? <Sheet picked={live} onGrams={(g) => setPicked((cur) => (cur && cur.kind === 'food' ? { ...cur, grams: g } : cur))} onAdd={add} /> : null}
+            {live ? (
+              <Sheet
+                picked={live}
+                onGrams={(g) => setPicked((cur) => (cur && cur.kind === 'food' ? { ...cur, grams: g } : cur))}
+                onAdd={add}
+                addLabel={planDate ? `Inplannen voor ${weekdayLongNl(planDate)}` : 'Toevoegen aan vandaag'}
+              />
+            ) : null}
           </>
         )}
       </Screen>
@@ -232,7 +256,7 @@ export function Toevoegen() {
   );
 }
 
-function Sheet({ picked, onGrams, onAdd }: { picked: Pick; onGrams: (g: number) => void; onAdd: () => void }) {
+function Sheet({ picked, onGrams, onAdd, addLabel }: { picked: Pick; onGrams: (g: number) => void; onAdd: () => void; addLabel: string }) {
   const insets = useSafeAreaInsets();
   const edge = insets.bottom + space.md;
   const info =
@@ -262,7 +286,7 @@ function Sheet({ picked, onGrams, onAdd }: { picked: Pick; onGrams: (g: number) 
       ) : (
         <View>{info}</View>
       )}
-      <Button title="Toevoegen aan vandaag" onPress={onAdd} />
+      <Button title={addLabel} onPress={onAdd} />
     </View>
   );
 }

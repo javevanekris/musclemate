@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { timeHM, toISODate } from '../domain/dates';
 import { workoutEnd } from '../domain/strength';
+import { plausibleWeight } from '../domain/weight';
 import type {
-  Dish, Exercise, Food, ISODate, LoggedSet, MealEntry, Routine, Settings, SleepNight, WeightEntry, Workout,
+  Dish, Exercise, Food, ID, ISODate, LoggedSet, MealEntry, PlannedMeal, Routine, Settings, SleepNight, Supplement, WeightEntry,
+  Workout,
 } from '../domain/types';
 import { newId, reportStorageError, storageProxy } from './storage';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
@@ -172,25 +175,82 @@ export interface NutritionState {
   entries: MealEntry[];
   foods: Food[];
   dishes: Dish[];
+  supplements: Supplement[];
+  /** Per dag de ids van de supplementen die die dag zijn genomen; een dag zonder vinkjes staat er niet in. */
+  supplementLog: Record<ISODate, ID[]>;
+  planned: PlannedMeal[];
   addEntry: (e: Omit<MealEntry, 'id'> & { id?: string }) => void;
   removeEntry: (id: string) => void;
   saveFood: (f: Food) => void;
   saveDish: (d: Dish) => void;
+  saveSupplement: (s: Supplement) => void;
+  /** Verwijdert het supplement en haalt het uit elke dag van het logboek. */
+  deleteSupplement: (id: string) => void;
+  toggleSupplement: (date: ISODate, id: string) => void;
+  planMeal: (e: Omit<PlannedMeal, 'id'> & { id?: string }) => void;
+  removePlanned: (id: string) => void;
+  /** Zet het ingeplande eten met de datum en tijd van `now` in het logboek en haalt het uit de planning. */
+  eatPlanned: (id: string, now: Date) => void;
+  /** Voegt kopieën (met nieuwe ids) van de planning van `from` toe aan `to`. */
+  copyPlannedDay: (from: ISODate, to: ISODate) => void;
+}
+
+// Een dag zonder vinkjes valt uit het logboek, zodat het niet blijft groeien met lege dagen.
+function withDay(log: Record<ISODate, ID[]>, date: ISODate, ids: ID[]): Record<ISODate, ID[]> {
+  const next = { ...log };
+  if (ids.length) next[date] = ids;
+  else delete next[date];
+  return next;
 }
 
 export const createNutritionStore = () =>
   makeStore<NutritionState>(
     'hs.nutrition',
+    // Oude bewaarde gegevens missen supplements, supplementLog en planned: de standaard samenvoeging van zustand
+    // houdt dan deze lege beginwaarden.
     (set) => ({
       entries: [],
       foods: [],
       dishes: [],
+      supplements: [],
+      supplementLog: {},
+      planned: [],
       addEntry: (e) => set((st) => ({ entries: [...st.entries, { ...e, id: e.id ?? newId() }] })),
       removeEntry: (id) => set((st) => ({ entries: st.entries.filter((e) => e.id !== id) })),
       saveFood: (f) => set((st) => ({ foods: upsertBy(st.foods, f, (x) => x.id) })),
       saveDish: (d) => set((st) => ({ dishes: upsertBy(st.dishes, d, (x) => x.id) })),
+      saveSupplement: (s) => set((st) => ({ supplements: upsertBy(st.supplements, s, (x) => x.id) })),
+      deleteSupplement: (id) =>
+        set((st) => ({
+          supplements: st.supplements.filter((s) => s.id !== id),
+          supplementLog: Object.keys(st.supplementLog).reduce(
+            (log, date) => withDay(log, date, st.supplementLog[date].filter((x) => x !== id)),
+            st.supplementLog,
+          ),
+        })),
+      toggleSupplement: (date, id) =>
+        set((st) => {
+          const taken = st.supplementLog[date] ?? [];
+          return { supplementLog: withDay(st.supplementLog, date, taken.includes(id) ? taken.filter((x) => x !== id) : [...taken, id]) };
+        }),
+      planMeal: (e) => set((st) => ({ planned: [...st.planned, { ...e, id: e.id ?? newId() }] })),
+      removePlanned: (id) => set((st) => ({ planned: st.planned.filter((p) => p.id !== id) })),
+      eatPlanned: (id, now) =>
+        set((st) => {
+          const plan = st.planned.find((p) => p.id === id);
+          if (!plan) return st;
+          const entry: MealEntry = { ...plan, id: newId(), date: toISODate(now), time: timeHM(now) };
+          return { entries: [...st.entries, entry], planned: st.planned.filter((p) => p.id !== id) };
+        }),
+      copyPlannedDay: (from, to) =>
+        set((st) => ({
+          planned: [...st.planned, ...st.planned.filter((p) => p.date === from).map((p) => ({ ...p, id: newId(), date: to }))],
+        })),
     }),
-    (s) => ({ entries: s.entries, foods: s.foods, dishes: s.dishes }),
+    (s) => ({
+      entries: s.entries, foods: s.foods, dishes: s.dishes,
+      supplements: s.supplements, supplementLog: s.supplementLog, planned: s.planned,
+    }),
   );
 
 // Lichaam
@@ -207,13 +267,23 @@ export const createBodyStore = () =>
     'hs.body',
     (set) => ({
       weights: [],
+      // Een gewicht dat niet kan kloppen komt er niet in, waar het ook vandaan komt (weegschaal, hand of Apple Health).
       addWeight: (e) =>
-        set((st) => ({
-          weights: [...st.weights, { ...e, id: e.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)),
-        })),
+        set((st) =>
+          plausibleWeight(e.weightKg)
+            ? { weights: [...st.weights, { ...e, id: e.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)) }
+            : st,
+        ),
       removeWeight: (id) => set((st) => ({ weights: st.weights.filter((w) => w.id !== id) })),
     }),
     (s) => ({ weights: s.weights }),
+    // Een eerdere build las de weegschaal verkeerd uit en bewaarde duizenden kilo's. Zo'n meting verdwijnt bij het laden.
+    (persisted, current) => {
+      const saved = (persisted as Partial<BodyState> | undefined)?.weights;
+      if (saved === undefined) return current;
+      const weights = Array.isArray(saved) ? saved.filter((w) => plausibleWeight(w?.weightKg)) : [];
+      return { ...current, weights };
+    },
   );
 
 // Slaap

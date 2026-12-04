@@ -1,4 +1,5 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import {
   clearAllData, loadDemoData, memoryStorage, setBuiltinReference, setStorage, useBody, useNutrition, useSettings, useSleep, useTraining,
@@ -553,5 +554,35 @@ describe('Gewicht', () => {
     await open('/gewicht');
     expect(screen.getByText('Weegschaal gekoppeld via Bluetooth')).toBeTruthy();
     expect(screen.queryByText(/verbonden/)).toBeNull();
+  });
+});
+
+describe('een scherm dat is blijven staan', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('Vandaag en Training tonen de nieuwe dag zodra de app weer naar voren komt', async () => {
+    const handlers: ((state: AppStateStatus) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      handlers.push(handler as (state: AppStateStatus) => void);
+      return { remove: () => undefined } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    loadDemoData(NOW);
+    useTraining.getState().startWorkout('push-a');
+    await open('/');
+    expect(screen.getByText('Bezig sinds 17:00')).toBeTruthy();
+
+    // De telefoon gaat weg en de volgende ochtend weer open: de training is er dan een van gisteren.
+    jest.setSystemTime(new Date(2026, 11, 4, 8));
+    await act(async () => handlers.forEach((h) => h('active')));
+    expect(screen.getByText('Bezig sinds gisteren 17:00')).toBeTruthy();
+    expect(screen.queryByText('Bezig sinds 17:00')).toBeNull();
+  });
+
+  it('Training noemt de dag bij een training die niet vandaag begon', async () => {
+    loadDemoData(NOW);
+    useTraining.getState().startWorkout('push-a');
+    jest.setSystemTime(new Date(2026, 11, 6, 9));
+    await open('/training');
+    expect(screen.getByText('Bezig sinds 3 dec 17:00')).toBeTruthy();
   });
 });

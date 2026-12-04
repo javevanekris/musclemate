@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useBody, useTraining } from '@/data';
 import { decimal, kg, nl, signed } from '@/domain/format';
 import { colors, space } from '@/theme/tokens';
-import { Cond, EmptyState, LineChart, Screen, Tap, Txt, useContentWidth } from '@/ui';
+import { Cond, EmptyState, LineChart, Screen, Tap, Txt, useContentWidth, useFreshNow } from '@/ui';
 
 import { change, fatValues, strengthProgress, windowEntries } from './progress';
 
@@ -21,7 +21,7 @@ export function Overzicht() {
   const exercises = useTraining((s) => s.exercises);
   const width = useContentWidth();
 
-  const now = new Date();
+  const now = useFreshNow();
   const entries = windowEntries(weights, now, WEEKS);
   const kgs = entries.map((w) => w.weightKg);
   const fats = fatValues(entries);

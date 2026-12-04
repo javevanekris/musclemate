@@ -4,9 +4,9 @@ import { calibratedComposition } from '@/domain/calibration';
 import { parseDecimal } from '@/domain/format';
 import { segmentsAt50 } from '@/domain/impedance';
 import type { Profile, ScaleReference, Segments, WeightEntry } from '@/domain/types';
+import { MAX_WEIGHT_KG, MIN_WEIGHT_KG } from '@/domain/weight';
 
-export const MIN_WEIGHT_KG = 20;
-export const MAX_WEIGHT_KG = 400;
+export { MAX_WEIGHT_KG, MIN_WEIGHT_KG };
 
 /** Een getypt gewicht in kg ("82,4" of "82.4"); null buiten 20 tot 400 kg of bij onzin. */
 export function parseWeight(text: string): number | null {

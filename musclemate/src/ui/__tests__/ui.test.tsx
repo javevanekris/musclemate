@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { plateChipColors, plateColor, plateHeight } from '@/theme/tokens';
-import { BarChart, Barbell, EmptyState, LineChart, PlateChip, Row, Stepper, Toggle } from '@/ui';
+import { BarChart, Barbell, Cond, EmptyState, LineChart, PlateChip, Row, Stepper, Toggle } from '@/ui';
 
 // @testing-library/react-native 14: render is async.
 
@@ -127,5 +127,37 @@ describe('Toggle', () => {
     expect(toggle).toBeSelected();
     await fireEvent.press(toggle);
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Cond: grote tekst wordt op de iPhone niet afgesneden', () => {
+  const styleOf = async (size: number, style?: object) => {
+    await render(
+      <Cond size={size} style={style} testID="cond">
+        8:15
+      </Cond>,
+    );
+    return StyleSheet.flatten(screen.getByTestId('cond').props.style);
+  };
+
+  it('krijgt de volle regelhoogte van het lettertype en trekt de ruimte met marges terug', async () => {
+    // iOS zet tekst onderin de regel: bij regelhoogte 102 viel de bovenkant van cijfers van 120 buiten beeld.
+    const big = await styleOf(120);
+    expect(big.lineHeight).toBe(144);
+    expect(big.marginTop).toBe(-21);
+    expect(big.marginBottom).toBe(-21);
+  });
+
+  it('houdt een eigen marge van de aanroeper erbij', async () => {
+    const titled = await styleOf(56, { marginTop: 10 });
+    expect(titled.lineHeight).toBe(67);
+    expect(titled.marginTop).toBe(10 - 7.5);
+    expect(titled.marginBottom).toBe(-7.5);
+  });
+
+  it('laat kleine tekst zoals hij was', async () => {
+    const small = await styleOf(30);
+    expect(small.lineHeight).toBe(35);
+    expect(small.marginTop).toBeUndefined();
   });
 });

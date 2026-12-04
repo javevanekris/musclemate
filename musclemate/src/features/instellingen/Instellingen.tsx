@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { clearAllData, loadDemoData, useSettings } from '@/data';
 import { decimal, nl, parseDecimal } from '@/domain/format';
+import { goalSplit, splitText } from '@/domain/macros';
 import { artifactText, isArtifact } from '@/platform/target';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, Header, PlateChip, Row, Screen, Tap, Txt } from '@/ui';
@@ -72,6 +73,7 @@ export function Instellingen() {
           error="Vul 20 tot 500 gram in"
           onCommit={whole(20, 500, (n) => update({ goalProteinG: n }))}
         />
+        <Row label="Macroverhouding" value={splitText(goalSplit(settings))} href="/voeding/doelen" />
         <NumberRow
           label="Gewicht"
           unit="kg"

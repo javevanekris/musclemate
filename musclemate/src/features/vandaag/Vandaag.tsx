@@ -4,13 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useBody, useNutrition, useSettings, useSleep, useTraining } from '@/data';
-import { timeHM } from '@/domain/dates';
+import { sinceNl } from '@/domain/dates';
 import { decimal, hm, nl } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
 import { volumeKg } from '@/domain/strength';
 import type { Routine, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
-import { Barbell, BigNumber, Button, Cond, EmptyState, ProgressBar, Tap, Txt, Screen, useContentWidth } from '@/ui';
+import { Barbell, BigNumber, Button, Cond, EmptyState, ProgressBar, Tap, Txt, Screen, useContentWidth, useFreshNow } from '@/ui';
 
 import { latestEntry } from '../lichaam/body';
 import { activityText, useHealthToday } from '../start/healthSync';
@@ -35,7 +35,7 @@ export function Vandaag() {
   const settings = useSettings((s) => s.settings);
   const healthToday = useHealthToday();
 
-  const now = new Date();
+  const now = useFreshNow();
   const kcal = kcalSummary(entries, settings.goalKcal, now);
   const night = lastNight(nights, now);
   const weight = latestEntry(weights);
@@ -117,7 +117,7 @@ function Program({ routines, workouts, active, now }: { routines: Routine[]; wor
 
   if (active) {
     return (
-      <Block label="Training bezig" title={active.name} line={`Bezig sinds ${timeHM(new Date(active.startedAt))}`}>
+      <Block label="Training bezig" title={active.name} line={`Bezig sinds ${sinceNl(new Date(active.startedAt), now)}`}>
         <Button title="Ga verder met training" onPress={() => router.push('/training/sessie')} />
       </Block>
     );

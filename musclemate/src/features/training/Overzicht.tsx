@@ -3,12 +3,12 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { newId, useSettings, useTraining } from '@/data';
-import { isoWeek, timeHM } from '@/domain/dates';
+import { isoWeek, sinceNl } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { volumeKg } from '@/domain/strength';
 import type { Routine, RoutineItem, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
-import { Button, Cond, EmptyState, Row, Screen, Tap, Txt } from '@/ui';
+import { Button, Cond, EmptyState, Row, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { nameOf } from './hooks';
 import { estimateMinutes, exerciseCount, routineDay, weightText } from './text';
@@ -28,7 +28,7 @@ export function Overzicht() {
   const saveRoutine = useTraining((s) => s.saveRoutine);
   const settings = useSettings((s) => s.settings);
 
-  const now = new Date();
+  const now = useFreshNow();
   const days = weekStrip(now, workouts, routines);
   const featured = featuredRoutine(routines, now, active?.routineId);
   const today = active ? null : trainedToday(now, workouts);
@@ -64,7 +64,7 @@ export function Overzicht() {
       {active ? (
         <Card
           title={active.name}
-          subtitle={`Bezig sinds ${timeHM(new Date(active.startedAt))}`}
+          subtitle={`Bezig sinds ${sinceNl(new Date(active.startedAt), now)}`}
           items={routines.find((r) => r.id === active.routineId)?.items ?? []}
           exerciseName={(id) => nameOf(exercises, id)}
           action={<Button title="Ga verder met training" onPress={() => router.push('/training/sessie')} />}

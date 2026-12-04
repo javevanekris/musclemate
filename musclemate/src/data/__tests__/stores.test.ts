@@ -157,6 +157,16 @@ describe('demo data', () => {
 });
 
 describe('gevonden bugs', () => {
+  it('addWeight weigert een gewicht dat niet kan kloppen, ook als het uit Apple Health komt', () => {
+    clearAllData();
+    const at = new Date(2026, 11, 3, 7).toISOString();
+    useBody.getState().addWeight({ at, weightKg: 6380.8, source: 'health' });
+    useBody.getState().addWeight({ at, weightKg: 5, source: 'weegschaal' });
+    expect(useBody.getState().weights).toEqual([]);
+    useBody.getState().addWeight({ at, weightKg: 82.4, source: 'health' });
+    expect(useBody.getState().weights).toHaveLength(1);
+  });
+
   it('loadDemoData laat de gekoppelde weegschaal, de ijking, Apple Health en je eigen profiel staan', () => {
     const scale = { id: 'AA:BB', name: 'Weegschaal' };
     const profile = { heightCm: 190, birthYear: 1990, sex: 'm' as const };

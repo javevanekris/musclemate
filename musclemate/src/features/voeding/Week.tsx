@@ -4,7 +4,7 @@ import { useNutrition, useSettings } from '@/data';
 import { isoWeek } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { colors, space } from '@/theme/tokens';
-import { BarChart, BigNumber, Cond, EmptyState, Header, Row, Screen, Txt, useContentWidth } from '@/ui';
+import { BarChart, BigNumber, Cond, EmptyState, Header, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
 
 import { weekSummary } from './day';
 
@@ -13,7 +13,7 @@ export function Week() {
   const entries = useNutrition((s) => s.entries);
   const goal = useSettings((s) => s.settings.goalKcal);
   const width = useContentWidth();
-  const now = new Date();
+  const now = useFreshNow();
   const { days, average } = weekSummary(entries, now);
   const shownDays = days.filter((d) => d.date.getTime() <= now.getTime());
 
