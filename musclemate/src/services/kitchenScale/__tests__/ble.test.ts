@@ -17,6 +17,7 @@ describe('isKitchenScale', () => {
   it('kiest een apparaat met de Fitdays-dienst FFB0 dat geen bekende personenweegschaal is', () => {
     expect(isKitchenScale(device({ serviceUUIDs: ['FFB0'] }))).toBe(true);
     expect(isKitchenScale(device({ serviceUUIDs: ['FFB0'], name: 'MY_SCALE' }))).toBe(false);
+    expect(isKitchenScale(device({ serviceUUIDs: ['FFB0'], name: 'e.volve-10765' }))).toBe(false);
     expect(isKitchenScale(device({ name: 'KN2432LB' }))).toBe(false);
   });
 });

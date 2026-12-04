@@ -199,6 +199,54 @@ describe('vlagbits boven bit 18 van het gewicht tellen niet mee', () => {
   });
 });
 
+/*
+ * Evolve EV10765 (adverteert als "e.volve-10765", iCOMON FG2305ULB, firmware A1.1.14), op 2026-12-04 afgeluisterd met
+ * scripts/ble-luister-win.ps1. De berichten hieronder hebben de vorm van die opname met verzonnen waarden: een meting
+ * van een persoon hoort niet in de repo. Verschillen met de Lefu-bron: het controlegetal heeft nooit bit 5, byte 6 van
+ * A2 is 0x25, het gewicht draagt vlagbits en A7 is 43 bytes lang (drie bytes na het apparaatnummer). Deze weegschaal
+ * stuurt A7 uit zichzelf, zonder handdruk, ongeveer 13 seconden na het eerste A2 met status 03, en herhaalt het
+ * daarna elke 10 seconden met extra vlagbits (0x0C).
+ */
+describe('Evolve EV10765 (Lefu-omslag, eigen opname)', () => {
+  const HELLO = '01001e00aaa1b21e085c25010a0000000000000000000000000001a001010000ffff10';
+  const EMPTY = '7a000700a200252000000007';
+  const LIVE = '86000700a20125611ad00013';
+  const SETTLED = '90000700a203256119a40008';
+  const RESULT = '02002600a7000000c9256119a4000a00fa0bb80b8609c4099200dc0a8c0a5f08ca089d010203040100fa0a';
+  const RESULT_AGAIN = '03002600a7000000c9256d19a4000a00fa0bb80b8609c4099200dc0a8c0a5f08ca089d010203040100fa16';
+  const SEGMENTS = [25, 300, 295, 250, 245, 22, 270, 265.5, 225, 220.5];
+
+  it('A2 met byte 6 op 0x25 en vlagbits is gewoon live gewicht', () => {
+    expect(parseFrame(frame(LIVE))).toEqual({ kind: 'live', weightKg: 72.4, stable: false });
+    expect(parseFrame(frame(SETTLED))).toEqual({ kind: 'live', weightKg: 72.1, stable: true });
+    expect(parseFrame(frame(EMPTY))).toEqual({ kind: 'live', weightKg: 0, stable: false });
+  });
+
+  it('A7 van 43 bytes zonder bit 5 in het controlegetal geeft gewicht en tien impedanties', () => {
+    expect(frame(RESULT)).toHaveLength(43);
+    expect(parseFrame(frame(RESULT))).toEqual({ kind: 'final', weightKg: 72.1, impedanceOhm: null, impedancesOhm: SEGMENTS });
+  });
+
+  it('het herhaalde A7 met vlagbits 0x6C geeft dezelfde uitkomst', () => {
+    expect(parseFrame(frame(RESULT_AGAIN))).toEqual(parseFrame(frame(RESULT)));
+  });
+
+  it('het hallo-bericht AA wordt herkend en het oordeel voor Diagnose klopt', () => {
+    expect(decodeFrame(frame(HELLO))).toEqual({ family: 'lefu', type: 0xaa, frame: null });
+    expect(frameVerdict(decodeFrame(frame(RESULT)))).toBe('Lefu A7: eindresultaat 72,1 kg, 10 impedanties');
+  });
+
+  it('een A7 met een andere lengte of een fout in de onderste vijf bits wordt niet gedecodeerd', () => {
+    const bad = frame(RESULT);
+    bad[42] ^= 1;
+    expect(decodeFrame(bad)).toEqual({ family: null, type: null, frame: null });
+    // 41 bytes met een kloppende omslag: geen bekende layout, dus geen gewicht.
+    const odd = frame('02002400a7000000c9256119a4000a00fa0bb80b8609c4099200dc0a8c0a5f08ca089d010203040100');
+    odd[40] = (0xa7 + sum(odd, 5, 39)) & 0x1f;
+    expect(decodeFrame(odd)).toEqual({ family: 'lefu', type: 0xa7, frame: null });
+  });
+});
+
 describe('createFrameDecoder', () => {
   it('decodeert ook de families zonder geheugen', () => {
     const decode = createFrameDecoder();

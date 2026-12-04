@@ -20,6 +20,8 @@ musclemate/
   src/platform/            doelwit van de build (`isArtifact`, artifact-teksten) en het klembord van de browser
   src/features/<naam>/     schermen per onderdeel
   scripts/                 build-artifact.mjs (artifact bouwen) en serve-artifact.mjs (proefomgeving op poort 8090)
+                           ble-luister-win.ps1 en .cs (weegschaal afluisteren vanaf een Windows-pc, logboek in ble-log/)
+                           ble-luister.mjs (hetzelfde in Chrome met Web Bluetooth, poort 8091)
 ```
 
 Afhankelijkheden lopen één kant op: `features` gebruikt `ui`, `data`, `services`, `domain`. `data` en `services` gebruiken `domain`. `domain` gebruikt niets. Native modules worden alleen geïmporteerd in bestanden die op `.ios.ts` eindigen; het gewone `.ts`-bestand ernaast is de terugval voor web en tests. Universele Expo-modules met een webversie (`expo-haptics`, `expo-keep-awake`) mogen direct geïmporteerd worden; de `.ios.ts`-regel geldt voor modules die alleen native bestaan (Bluetooth, HealthKit, camera).

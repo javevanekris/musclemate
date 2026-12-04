@@ -5,6 +5,10 @@
 // Coefficienten gecontroleerd tegen openScale, StandardImpedanceLib.kt
 //   (android_app/app/src/main/java/com/health/openscale/core/bluetooth/libs/ in github.com/oliexdev/openScale).
 // BMR: Katch-McArdle zoals in dezelfde bibliotheek (21,6 x FFM + 370).
+// Skeletspiermassa: Janssen I, Heymsfield SB, Baumgartner RN, Ross R (2000), "Estimation of skeletal muscle mass by
+//   bioelectrical impedance analysis", J Appl Physiol 89:465-471: lengte²/R x 0,401 + 3,825 (man) - 0,071 x leeftijd + 5,102.
+// Beide formules zijn gemaakt voor een meting van hand naar voet op 50 kHz. Op welke frequentie de weegschaal meet
+// is niet bekend; de uitkomst is een schatting en kan van de app van de fabrikant afwijken.
 
 export interface CompositionInput {
   weightKg: number;
@@ -14,13 +18,13 @@ export interface CompositionInput {
   sex: 'm' | 'v';
 }
 
-export interface Composition { fatPct: number; ffmKg: number; waterPct: number; bmrKcal: number }
+export interface Composition { fatPct: number; ffmKg: number; muscleKg: number; waterPct: number; bmrKcal: number }
 
 const MIN_OHM = 200;
 const MAX_OHM = 1200;
 
 export function estimateComposition(input: CompositionInput): Composition | null {
-  const { weightKg, impedanceOhm: r, heightCm: h, sex } = input;
+  const { weightKg, impedanceOhm: r, heightCm: h, age, sex } = input;
   if (!(r >= MIN_OHM && r <= MAX_OHM) || !(weightKg > 0) || !(h > 0)) return null;
   const h2r = (h * h) / r;
   const male = sex === 'm';
@@ -31,6 +35,7 @@ export function estimateComposition(input: CompositionInput): Composition | null
   return {
     fatPct: (1 - ffmKg / weightKg) * 100,
     ffmKg,
+    muscleKg: h2r * 0.401 + (male ? 3.825 : 0) - 0.071 * age + 5.102,
     waterPct: ((0.99513 * liters) / weightKg) * 100,
     bmrKcal: ffmKg * 21.6 + 370,
   };

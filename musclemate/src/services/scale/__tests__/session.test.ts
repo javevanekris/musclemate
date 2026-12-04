@@ -69,7 +69,11 @@ describe('sessionStep', () => {
         impedancesOhm: [28.3, 306, 315.4, 274.5, 280.5, 21.8, 265.4, 276.9, 239.3, 244.6],
       },
     ]);
-    expect(result).toEqual({ weightKg: 72.1, impedanceOhm: 616.5 });
+    expect(result).toEqual({
+      weightKg: 72.1,
+      impedanceOhm: 616.5,
+      impedancesOhm: [28.3, 306, 315.4, 274.5, 280.5, 21.8, 265.4, 276.9, 239.3, 244.6],
+    });
   });
 
   it('zonder impedantie levert het eindresultaat alleen het gewicht', () => {

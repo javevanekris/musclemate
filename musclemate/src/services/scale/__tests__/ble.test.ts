@@ -31,6 +31,7 @@ describe('isBodyScale', () => {
     expect(isBodyScale(device({ serviceUUIDs: ['0000ffb0-0000-1000-8000-00805f9b34fb'] }))).toBe(true);
     expect(isBodyScale(device({ name: 'MY_SCALE' }))).toBe(true);
     expect(isBodyScale(device({ name: 'JEETIF2421' }))).toBe(true);
+    expect(isBodyScale(device({ name: 'e.volve-10765' }))).toBe(true);
     expect(isBodyScale(device({ name: 'AirPods', serviceUUIDs: ['180F'] }))).toBe(false);
   });
 });
@@ -156,6 +157,37 @@ describe('bleScale.measure', () => {
     b.bt.emit({ type: 'disconnected' });
     await flush();
     expect(b.outcome.error).toEqual(new Error('De verbinding met de weegschaal is verbroken'));
+  });
+
+  // Vorm van de Evolve EV10765 met verzonnen waarden, zie protocol.test.ts.
+  const EVOLVE_SETTLED = '90000700a203256119a40008';
+  const EVOLVE_SEGMENTS = [25, 300, 295, 250, 245, 22, 270, 265.5, 225, 220.5];
+  const EVOLVE_RESULT = '02002600a7000000c9256119a4000a00fa0bb80b8609c4099200dc0a8c0a5f08ca089d010203040100fa0a';
+
+  it('het resultaat van de Evolve komt 16 seconden na het stabiele gewicht en telt nog mee', async () => {
+    const { bt, outcome, notify } = setup();
+    bt.emit({ type: 'connected', characteristics: [FFB2, FFB3] });
+    notify(EVOLVE_SETTLED);
+    jest.advanceTimersByTime(16000);
+    await flush();
+    expect(outcome.value).toBeUndefined();
+    notify(EVOLVE_RESULT, 'FFB3');
+    await flush();
+    expect(outcome.value).toEqual({ weightKg: 72.1, impedanceOhm: 570, impedancesOhm: EVOLVE_SEGMENTS });
+  });
+
+  it('wie laat op de weegschaal stapt krijgt de volle wachttijd op het resultaat', async () => {
+    const { bt, outcome, notify } = setup();
+    bt.emit({ type: 'connected', characteristics: [FFB2, FFB3] });
+    jest.advanceTimersByTime(MEASURE_TIMEOUT_MS - 1000);
+    notify(EVOLVE_SETTLED);
+    jest.advanceTimersByTime(FINAL_WAIT_MS - 1);
+    await flush();
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.value).toBeUndefined();
+    notify(EVOLVE_RESULT, 'FFB3');
+    await flush();
+    expect(outcome.value).toEqual({ weightKg: 72.1, impedanceOhm: 570, impedancesOhm: EVOLVE_SEGMENTS });
   });
 
   it('zonder meting binnen de tijd komt er een melding', async () => {

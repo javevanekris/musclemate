@@ -50,15 +50,22 @@ const CONTACT_NOTE = 'Geen contact met de handgreep. Alleen het gewicht is opges
 const round = (n: number, decimals: number) => Math.round(n * 10 ** decimals) / 10 ** decimals;
 
 /**
- * Wat er van een weging bewaard wordt. Met impedantie en een compleet profiel komen vet, water en rustverbruik erbij;
- * een vetpercentage buiten 3 tot 60 telt als "geen betrouwbare meting" en dan blijft alleen het gewicht over.
+ * Wat er van een weging bewaard wordt. Met impedantie en een compleet profiel komen vet, spiermassa, water en
+ * rustverbruik erbij; een vetpercentage buiten 3 tot 60 telt als "geen betrouwbare meting" en dan blijft alleen het
+ * gewicht over. De tien segmentwaarden van een weegschaal met acht elektrodes gaan altijd mee: het zijn de ruwe
+ * metingen, waar later meer uit te rekenen valt dan nu.
  */
 export function measurementEntry(
-  result: { weightKg: number; impedanceOhm: number | null },
+  result: { weightKg: number; impedanceOhm: number | null; impedancesOhm?: number[] },
   profile: Profile,
   now: Date,
 ): Measurement {
-  const base: Omit<WeightEntry, 'id'> = { at: now.toISOString(), weightKg: round(result.weightKg, 2), source: 'weegschaal' };
+  const base: Omit<WeightEntry, 'id'> = {
+    at: now.toISOString(),
+    weightKg: round(result.weightKg, 2),
+    source: 'weegschaal',
+    ...(result.impedancesOhm ? { impedancesOhm: result.impedancesOhm } : {}),
+  };
   if (result.impedanceOhm === null) return { entry: base, composed: false, note: CONTACT_NOTE };
 
   const { heightCm, birthYear, sex } = profile;
@@ -75,6 +82,7 @@ export function measurementEntry(
     entry: {
       ...base,
       fatPct: round(c.fatPct, 1),
+      ...(c.muscleKg > 0 && c.muscleKg < result.weightKg ? { muscleKg: round(c.muscleKg, 1) } : {}),
       waterPct: round(c.waterPct, 1),
       bmrKcal: Math.round(c.bmrKcal),
       impedanceOhm: result.impedanceOhm,

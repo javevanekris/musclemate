@@ -12,6 +12,8 @@ export type ScaleReading =
 export interface ScaleResult {
   weightKg: number;
   impedanceOhm: number | null;
+  /** Acht elektrodes: romp, linkerarm, rechterarm, linkerbeen, rechterbeen op de eerste frequentie, dan dezelfde vijf op de tweede. */
+  impedancesOhm?: number[];
 }
 
 /** Een lopende meting. `cancel` stopt de Bluetooth-sessie; de uitkomst wordt dan afgewezen. */

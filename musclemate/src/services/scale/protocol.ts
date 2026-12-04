@@ -100,21 +100,25 @@ function decodeAc27(b: Uint8Array): Decoded | null {
  * Lefu, 8 elektrodes. Bron: github.com/dandwhelan/fitdays-lefu-scale (MIT), docs en tests/test_protocol.py,
  * JEETIF2421. Dienst FFB0, A2 op FFB2 (notify), A7 op FFB3 (indicate).
  * Omslag: [volgnummer][lengte u16 BE][deel][type][inhoud][checksum]; totale lengte = lengte + 5.
- * Checksum: (type + som van de inhoud) & 0x1F, met 0x20 erbij behalve bij type A2.
+ * Checksum: (type + som van de inhoud) & 0x1F. De JEETIF uit de bron zet er 0x20 bij behalve bij type A2; de Evolve
+ * EV10765 doet dat nooit. Alleen de onderste vijf bits worden daarom vergeleken, net als bij AC 27.
  * - A2 live (12 bytes): status op byte 5 (01 meten, 03 vast, 00 uit), gewicht op byte 7 (u24, onderste 18 bits, grammen).
- * - A7 resultaat (40 bytes): gewicht u24 in grammen op byte 10, tien impedanties u16 van 0,1 ohm vanaf byte 15.
+ * - A7 resultaat: gewicht u24 in grammen op byte 10, tien impedanties u16 van 0,1 ohm vanaf byte 15. 40 bytes bij de
+ *   JEETIF, 43 bij de Evolve (drie bytes na het apparaatnummer, betekenis onbekend). Andere lengtes: niet gedecodeerd.
  * Andere typen (AA hallo, A0 bevestiging, A5 opgeslagen) worden herkend maar niet gedecodeerd: de layout van A5
- * staat niet in de bron. De meting met impedanties vraagt een handdruk (schrijven naar FFB1); de app luistert alleen.
+ * staat niet in de bron. De JEETIF meet de impedanties pas na een handdruk (schrijven naar FFB1). De Evolve stuurt
+ * A7 uit zichzelf, zo'n 13 seconden na het eerste A2 met status 03 (eigen opname, 2026-12-04). De app luistert alleen.
  */
+const LEFU_RESULT_LENGTHS = [40, 43];
+
 function decodeLefu(b: Uint8Array): Decoded | null {
   if (b.length < 6 || b.length !== u16(b, 1) + 5) return null;
   const type = b[4];
-  const low = (type + sum(b, 5, b.length - 2)) & 0x1f;
-  if (b[b.length - 1] !== (type === 0xa2 ? low : low | 0x20)) return null;
+  if (((type + sum(b, 5, b.length - 2)) & 0x1f) !== (b[b.length - 1] & 0x1f)) return null;
   if (type === 0xa2 && b.length === 12) {
     return { family: 'lefu', type, frame: { kind: 'live', weightKg: weightKg(b, 7), stable: b[5] === 0x03 } };
   }
-  if (type === 0xa7 && b.length === 40) {
+  if (type === 0xa7 && LEFU_RESULT_LENGTHS.includes(b.length)) {
     return { family: 'lefu', type, frame: final(weightKg(b, 10), impedances(b, 15)) };
   }
   return { family: 'lefu', type, frame: null };

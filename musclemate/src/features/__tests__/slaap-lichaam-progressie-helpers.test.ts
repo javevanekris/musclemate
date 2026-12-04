@@ -104,6 +104,17 @@ describe('gewicht', () => {
     expect(m.composed).toBe(true);
     expect(m.entry).toMatchObject({ weightKg: 82.4, source: 'weegschaal', impedanceOhm: 500 });
     expect(m.entry.fatPct).toBeGreaterThanOrEqual(3);
+    expect(m.entry.muscleKg).toBe(32.4);
+    expect(m.entry).not.toHaveProperty('impedancesOhm');
+  });
+
+  it('measurementEntry bewaart de tien segmentwaarden van de weegschaal, ook zonder profiel', () => {
+    const segments = [25, 300, 295, 250, 245, 22, 270, 265.5, 225, 220.5];
+    const r = { weightKg: 82.4, impedanceOhm: 570, impedancesOhm: segments };
+    expect(measurementEntry(r, profile, NOW).entry.impedancesOhm).toEqual(segments);
+    const zonder = measurementEntry(r, { heightCm: null, birthYear: null, sex: null }, NOW);
+    expect(zonder.composed).toBe(false);
+    expect(zonder.entry.impedancesOhm).toEqual(segments);
   });
 
   it('measurementEntry bewaart alleen het gewicht zonder profiel, impedantie of betrouwbaar vet', () => {

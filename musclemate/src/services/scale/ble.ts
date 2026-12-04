@@ -9,13 +9,20 @@ import type { Measurement, ScaleReading, ScaleService } from './types';
 
 /** Dienst van de Fitdays/Chipsea-weegschalen in alle drie de bronnen. */
 export const SCALE_SERVICE = 'FFB0';
-/** Na een stabiel gewicht zo lang wachten op het eindresultaat met impedantie; daarna telt alleen het gewicht. */
-export const FINAL_WAIT_MS = 15000;
-/** Zonder bruikbare meting stopt de sessie na deze tijd. */
+/**
+ * Na een stabiel gewicht zo lang wachten op het eindresultaat met impedantie; daarna telt alleen het gewicht. De Evolve
+ * EV10765 stuurde het resultaat 16 seconden nadat het gewicht stilstond (eigen opname, 2026-12-04); 15 was te kort.
+ */
+export const FINAL_WAIT_MS = 25000;
+/** Zolang er geen stabiel gewicht is stopt de sessie na deze tijd. */
 export const MEASURE_TIMEOUT_MS = 60000;
 
-/** Namen uit de bronnen: Lefu/JEETIF (fitdays-lefu-scale), MY_SCALE (openScale 1534), Taylor 5331891. */
-const BODY_SCALE_NAMES = ['MY_SCALE', 'JEETI', '5331891'];
+/**
+ * Namen uit de bronnen: Lefu/JEETIF (fitdays-lefu-scale), MY_SCALE (openScale 1534), Taylor 5331891. De Evolve EV10765
+ * adverteert als "e.volve-10765" (eigen opname). De hele naam staat erin: de keukenweegschaal is van hetzelfde merk
+ * en haar naam is nog niet gemeten.
+ */
+const BODY_SCALE_NAMES = ['MY_SCALE', 'JEETI', '5331891', 'E.VOLVE-10765'];
 
 export function hasBodyScaleName(name: string | null): boolean {
   const upper = name?.trim().toUpperCase() ?? '';
@@ -113,6 +120,8 @@ export function bleScale(bt: BluetoothService, log: FrameLog = frameLog): ScaleS
         if (step.result) {
           finish({ value: step.result });
         } else if (!wasStable && state.stableKg !== null) {
+          // Vanaf hier is er een gewicht: de wachttijd op het resultaat neemt het over van de algemene tijdslimiet.
+          clearTimeout(timeout);
           finalTimer = setTimeout(() => {
             const r = stableOnly();
             if (r) finish({ value: r });

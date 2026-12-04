@@ -13,7 +13,7 @@ export interface Food { id: ID; name: string; brand?: string; kcal100: number; p
 export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; foodId?: ID; dishId?: ID } // time 'HH:mm'
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
 export interface Segments { armLeftKg: number; armRightKg: number; trunkKg: number; legLeftKg: number; legRightKg: number }
-export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; segments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
+export interface WeightEntry { id: ID; at: ISODateTime; weightKg: number; fatPct?: number; muscleKg?: number; waterPct?: number; boneKg?: number; bmrKcal?: number; impedanceOhm?: number; impedancesOhm?: number[]; segments?: Segments; source: 'weegschaal' | 'handmatig' | 'health' }
 export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODateTime; minutes: number; source: 'health' | 'handmatig' } // date = dag van opstaan
 export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
 export interface Profile { heightCm: number | null; birthYear: number | null; sex: 'm' | 'v' | null }

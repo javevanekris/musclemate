@@ -15,6 +15,8 @@ export interface SessionState {
 export interface SessionResult {
   weightKg: number;
   impedanceOhm: number | null;
+  /** Acht elektrodes: de tien segmentwaarden in ohm, zoals de weegschaal ze stuurde. */
+  impedancesOhm?: number[];
 }
 
 export interface SessionStep {
@@ -53,7 +55,8 @@ export function sessionStep(state: SessionState, frame: ScaleFrame): SessionStep
 
   if (frame.kind === 'final' && state.stableKg !== null) {
     const impedanceOhm = frame.impedanceOhm ?? wholeBodyImpedance(frame.impedancesOhm);
-    return { state, show: frame, result: { weightKg: frame.weightKg, impedanceOhm } };
+    const segments = frame.impedancesOhm ? { impedancesOhm: frame.impedancesOhm } : {};
+    return { state, show: frame, result: { weightKg: frame.weightKg, impedanceOhm, ...segments } };
   }
 
   return skip;
