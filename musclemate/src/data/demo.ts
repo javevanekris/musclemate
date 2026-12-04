@@ -2,7 +2,7 @@ import { addDays, startOfWeek, toISODate } from '../domain/dates';
 import { sleepMinutes } from '../domain/sleep';
 import type { LoggedSet, MealEntry, PlannedMeal, SleepNight, Supplement, WeightEntry, Workout } from '../domain/types';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
-import { unlockFailedStores, useBody, useNutrition, useSettings, useSleep, useTraining } from './stores';
+import { unlockFailedStores, useBody, useMedical, useNutrition, useSettings, useSleep, useTraining } from './stores';
 
 const at = (d: Date, h: number, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
 
@@ -191,4 +191,5 @@ export function clearAllData(): void {
   useNutrition.setState({ entries: [], foods: [], dishes: [], supplements: [], supplementLog: {}, planned: [] });
   useBody.setState({ weights: [] });
   useSleep.setState({ nights: [] });
+  useMedical.setState({ labs: [], planned: [], pressures: [], compounds: [], intakes: [] });
 }

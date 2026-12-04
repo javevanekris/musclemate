@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { useBody, useNutrition, useSettings, useSleep, useTraining } from '@/data';
+import { useBody, useMedical, useNutrition, useSettings, useSleep, useTraining } from '@/data';
 import { sinceNl } from '@/domain/dates';
 import { bodyKg, decimal, hm, nl } from '@/domain/format';
 import { platesPerSide } from '@/domain/plates';
@@ -12,6 +12,7 @@ import type { Routine, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { Barbell, BigNumber, Button, Cond, EmptyState, ProgressBar, Tap, Txt, Screen, useContentWidth, useFreshNow } from '@/ui';
 
+import { warnings } from '../gezondheid/warnings';
 import { latestEntry } from '../lichaam/body';
 import { activityText, useHealthToday } from '../start/healthSync';
 import { hoursText } from '../slaap/stats';
@@ -34,6 +35,9 @@ export function Vandaag() {
   const weights = useBody((s) => s.weights);
   const settings = useSettings((s) => s.settings);
   const healthToday = useHealthToday();
+  const labs = useMedical((s) => s.labs);
+  const planned = useMedical((s) => s.planned);
+  const pressures = useMedical((s) => s.pressures);
 
   const now = useFreshNow();
   const kcal = kcalSummary(entries, settings.goalKcal, now);
@@ -41,6 +45,8 @@ export function Vandaag() {
   const weight = latestEntry(weights);
   const progress = weightProgress(weights, settings.goalWeightKg);
   const activity = settings.healthEnabled ? activityText(healthToday, now) : null;
+  // Buiten het slot staat alleen dat er iets is, niet wat.
+  const attention = warnings({ labs, planned, pressures }, now).length > 0;
 
   return (
     <Screen tabBar scroll>
@@ -104,6 +110,14 @@ export function Vandaag() {
         <Txt muted size={15} style={styles.activity}>
           {activity}
         </Txt>
+      ) : null}
+      {attention ? (
+        <Tap href="/gezondheid" style={styles.attention}>
+          <View style={styles.attentionDot} />
+          <Txt size={15} style={styles.attentionText}>
+            Gezondheid vraagt je aandacht
+          </Txt>
+        </Tap>
       ) : null}
     </Screen>
   );
@@ -251,4 +265,15 @@ const styles = StyleSheet.create({
   side: { flexShrink: 1, textAlign: 'right' },
   empty: { flexShrink: 1, lineHeight: 40 },
   activity: { paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.line, lineHeight: 22 },
+  attention: {
+    minHeight: space.touch,
+    marginTop: space.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: space.sm,
+  },
+  attentionDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.alert },
+  attentionText: { textDecorationLine: 'underline' },
 });

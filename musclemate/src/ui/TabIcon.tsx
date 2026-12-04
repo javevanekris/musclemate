@@ -1,6 +1,6 @@
 import Svg, { Path, Rect } from 'react-native-svg';
 
-export type TabName = 'vandaag' | 'training' | 'voeding' | 'slaap' | 'gewicht' | 'progressie';
+export type TabName = 'vandaag' | 'training' | 'voeding' | 'slaap' | 'gewicht' | 'progressie' | 'gezondheid';
 
 export type TabIconProps = {
   name: TabName;
@@ -35,6 +35,9 @@ export function TabIcon({ name, color, size = 24 }: TabIconProps) {
         </>
       ) : null}
       {name === 'progressie' ? <Path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L19 8" {...stroke} /> : null}
+      {name === 'gezondheid' ? (
+        <Path d="M12 20s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.4c0 5.2-7 9.6-7 9.6zM8.5 12.5h2l1-2 1.5 3.5 1-1.5h1.5" {...stroke} />
+      ) : null}
     </Svg>
   );
 }

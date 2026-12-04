@@ -5,8 +5,8 @@ import { timeHM, toISODate } from '../domain/dates';
 import { workoutEnd } from '../domain/strength';
 import { plausibleWeight } from '../domain/weight';
 import type {
-  CardioSession, Dish, Exercise, Food, ID, ISODate, LoggedSet, MealEntry, PlannedMeal, Ride, Routine, Settings, SleepNight, Supplement,
-  WeightEntry, Workout,
+  CardioSession, Compound, Dish, Exercise, Food, ID, ISODate, Intake, LabDraw, LoggedSet, MealEntry, PlannedDraw, PlannedMeal, Pressure, Ride,
+  Routine, Settings, SleepNight, Supplement, WeightEntry, Workout,
 } from '../domain/types';
 import { newId, reportStorageError, storageProxy } from './storage';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
@@ -331,18 +331,74 @@ export const createSleepStore = () =>
     (s) => ({ nights: s.nights }),
   );
 
+// Gezondheid
+
+export interface MedicalState {
+  /** Gesorteerd op datum, oudste eerst. */
+  labs: LabDraw[];
+  planned: PlannedDraw[];
+  /** Gesorteerd op tijd, oudste eerst. */
+  pressures: Pressure[];
+  compounds: Compound[];
+  /** Gesorteerd op tijd, oudste eerst. */
+  intakes: Intake[];
+  saveLab: (d: LabDraw) => void;
+  removeLab: (id: ID) => void;
+  savePlanned: (p: PlannedDraw) => void;
+  removePlanned: (id: ID) => void;
+  addPressure: (p: Omit<Pressure, 'id'> & { id?: ID }) => void;
+  removePressure: (id: ID) => void;
+  saveCompound: (c: Compound) => void;
+  /** Haalt ook de innames van het middel weg. */
+  removeCompound: (id: ID) => void;
+  addIntake: (i: Omit<Intake, 'id'> & { id?: ID }) => void;
+  removeIntake: (id: ID) => void;
+}
+
+/**
+ * Bloedwaarden, bloeddruk en kuur. Een eigen store met een eigen sleutel: deze gegevens gaan niet naar Apple Health
+ * en een back-up kan ze overslaan.
+ */
+export const createMedicalStore = () =>
+  makeStore<MedicalState>(
+    'hs.medical',
+    (set) => ({
+      labs: [],
+      planned: [],
+      pressures: [],
+      compounds: [],
+      intakes: [],
+      saveLab: (d) => set((st) => ({ labs: upsertBy(st.labs, d, (x) => x.id).sort((a, b) => a.date.localeCompare(b.date)) })),
+      removeLab: (id) => set((st) => ({ labs: st.labs.filter((d) => d.id !== id) })),
+      savePlanned: (p) =>
+        set((st) => ({ planned: upsertBy(st.planned, p, (x) => x.id).sort((a, b) => a.date.localeCompare(b.date)) })),
+      removePlanned: (id) => set((st) => ({ planned: st.planned.filter((p) => p.id !== id) })),
+      addPressure: (p) =>
+        set((st) => ({ pressures: [...st.pressures, { ...p, id: p.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)) })),
+      removePressure: (id) => set((st) => ({ pressures: st.pressures.filter((p) => p.id !== id) })),
+      saveCompound: (c) => set((st) => ({ compounds: upsertBy(st.compounds, c, (x) => x.id) })),
+      removeCompound: (id) =>
+        set((st) => ({ compounds: st.compounds.filter((c) => c.id !== id), intakes: st.intakes.filter((i) => i.compoundId !== id) })),
+      addIntake: (i) =>
+        set((st) => ({ intakes: [...st.intakes, { ...i, id: i.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)) })),
+      removeIntake: (id) => set((st) => ({ intakes: st.intakes.filter((i) => i.id !== id) })),
+    }),
+    (s) => ({ labs: s.labs, planned: s.planned, pressures: s.pressures, compounds: s.compounds, intakes: s.intakes }),
+  );
+
 export const useSettings = createSettingsStore();
 export const useTraining = createTrainingStore();
 export const useNutrition = createNutritionStore();
 export const useBody = createBodyStore();
 export const useSleep = createSleepStore();
+export const useMedical = createMedicalStore();
 
-const globalStores: object[] = [useSettings, useTraining, useNutrition, useBody, useSleep];
+const globalStores: object[] = [useSettings, useTraining, useNutrition, useBody, useSleep, useMedical];
 
 const trackOf = (store: object): Track => tracks.get(store) as Track;
 
 /**
- * Belofte die klaar is zodra alle gegeven stores (standaard de vijf globale) klaar zijn met herstellen.
+ * Belofte die klaar is zodra alle gegeven stores (standaard de zes globale) klaar zijn met herstellen.
  * Ook na een leesfout wordt ze opgelost; de fout komt via onStorageError binnen.
  */
 export function whenHydrated(stores: object[] = globalStores): Promise<void> {
@@ -362,7 +418,7 @@ const subscribeHydration = (l: () => void) => {
   };
 };
 
-/** True zodra de vijf globale stores klaar zijn met herstellen; wacht hiermee met lezen en schrijven. */
+/** True zodra de zes globale stores klaar zijn met herstellen; wacht hiermee met lezen en schrijven. */
 export function useHydrated(): boolean {
   return useSyncExternalStore(subscribeHydration, allDone, allDone);
 }
@@ -380,5 +436,5 @@ export function unlockFailedStores(stores: object[] = globalStores): void {
 
 /** Leest alle globale stores opnieuw uit de huidige opslag en wacht tot dat klaar is. */
 export async function rehydrateAll(): Promise<void> {
-  await Promise.all([useSettings, useTraining, useNutrition, useBody, useSleep].map((s) => s.persist.rehydrate()));
+  await Promise.all([useSettings, useTraining, useNutrition, useBody, useSleep, useMedical].map((s) => s.persist.rehydrate()));
 }

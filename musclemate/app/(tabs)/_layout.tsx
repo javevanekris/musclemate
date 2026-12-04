@@ -1,5 +1,8 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { useWindowDimensions } from 'react-native';
 
+import { useLockWatch } from '@/features/gezondheid/lock';
+import { isArtifact } from '@/platform/target';
 import { colors } from '@/theme/tokens';
 import { TabIcon, Txt, type TabName } from '@/ui';
 
@@ -10,9 +13,26 @@ const tabs: { name: string; title: string; icon: TabName }[] = [
   { name: 'slaap', title: 'Slaap', icon: 'slaap' },
   { name: 'gewicht', title: 'Gewicht', icon: 'gewicht' },
   { name: 'progressie', title: 'Progressie', icon: 'progressie' },
+  { name: 'gezondheid', title: 'Gezondheid', icon: 'gezondheid' },
 ];
 
+// Gezondheid blijft op het toestel en zit niet in het artifact.
+const hidden = (name: string) => name === 'gezondheid' && isArtifact();
+
+// Zeven labels naast elkaar: op een smal scherm past "Gezondheid" alleen in een kleinere letter. 10 pt is de maat
+// van de tabbalk van iOS zelf.
+const labelSize = (width: number) => (width >= 460 ? 12 : width >= 400 ? 11 : 10);
+// Een tab heeft 5 pt marge aan elke kant die niet in te stellen is; het label mag daar overheen.
+const TAB_PADDING = 5;
+
 export default function TabsLayout() {
+  useLockWatch();
+  const { width } = useWindowDimensions();
+  const size = labelSize(width);
+  const shown = tabs.filter((tab) => !hidden(tab.name)).length;
+  // Het label krijgt de breedte van zijn tab.
+  const tabWidth = Math.floor(width / shown);
+  const labelFrame = { width: tabWidth, maxWidth: tabWidth, marginHorizontal: -TAB_PADDING, textAlign: 'center' as const };
   return (
     <Tabs
       screenOptions={{
@@ -30,10 +50,11 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: tab.title,
+            ...(hidden(tab.name) ? { href: null } : null),
             tabBarButtonTestID: `tab-${tab.name}`,
             tabBarIcon: ({ color }) => <TabIcon name={tab.icon} color={color as string} />,
             tabBarLabel: ({ focused, color, children }) => (
-              <Txt size={12} weight={focused ? 600 : 500} style={{ color: color as string }}>
+              <Txt size={size} weight={focused ? 600 : 500} numberOfLines={1} style={[labelFrame, { color: color as string }]}>
                 {children}
               </Txt>
             ),

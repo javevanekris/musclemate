@@ -7,8 +7,9 @@ import { shortDateNl } from '@/domain/dates';
 import { bodyKg, decimal, kg, nl, signed } from '@/domain/format';
 import { recordsByExercise } from '@/domain/strength';
 import { colors, space } from '@/theme/tokens';
-import { BigNumber, Button, Cond, EmptyState, Header, LineChart, Row, Screen, Tap, Txt, useContentWidth, useFreshNow } from '@/ui';
+import { BigNumber, Button, Cond, EmptyState, Header, Row, Screen, Tap, Txt, useContentWidth, useFreshNow } from '@/ui';
 
+import { CycleChart } from '../gezondheid/CycleChart';
 import { byTime, latestEntry, measuredText, weekDelta } from './body';
 import { ManualWeightForm } from './ManualWeightForm';
 
@@ -72,16 +73,18 @@ export function Gewicht() {
 
           {recent.length >= 2 ? (
             <View style={styles.chart}>
-              <LineChart
+              <CycleChart
+                times={recent.map((w) => Date.parse(w.at))}
                 width={width}
                 height={110}
                 values={recent.map((w) => w.weightKg)}
                 label={`Gewicht van ${bodyKg(recent[0].weightKg)} naar ${bodyKg(latest.weightKg)} kg sinds ${shortDateNl(new Date(recent[0].at))}`}
-              />
-              <View style={styles.axis}>
-                <Txt muted size={12}>{`${shortDateNl(new Date(recent[0].at))}, ${bodyKg(recent[0].weightKg)}`}</Txt>
-                <Txt muted size={12}>{shortDateNl(new Date(latest.at))}</Txt>
-              </View>
+              >
+                <View style={styles.axis}>
+                  <Txt muted size={12}>{`${shortDateNl(new Date(recent[0].at))}, ${bodyKg(recent[0].weightKg)}`}</Txt>
+                  <Txt muted size={12}>{shortDateNl(new Date(latest.at))}</Txt>
+                </View>
+              </CycleChart>
             </View>
           ) : null}
 

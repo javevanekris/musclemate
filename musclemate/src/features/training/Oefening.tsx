@@ -8,8 +8,9 @@ import { platesPerSide } from '@/domain/plates';
 import { bestSet, epley1RM } from '@/domain/strength';
 import type { Exercise, LoggedSet, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
-import { Barbell, BigNumber, Cond, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
+import { Barbell, BigNumber, Cond, EmptyState, Header, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
 
+import { CycleChart } from '../gezondheid/CycleChart';
 import { restSecFor } from './session';
 import { clock, platesLong, weightText } from './text';
 
@@ -60,11 +61,15 @@ export function Oefening() {
 
   // Zwaarste gewicht per week, oudste eerst; weken zonder sessie vallen weg.
   const weekly: number[] = [];
+  const weekTimes: number[] = [];
   for (let i = 0; i < WEEKS; i++) {
     const from = addDays(firstWeek, 7 * i);
     const to = addDays(from, 7);
     const inWeek = recent.filter((s) => s.date >= from && s.date < to);
-    if (inWeek.length) weekly.push(Math.max(...inWeek.map((s) => s.topKg)));
+    if (inWeek.length) {
+      weekly.push(Math.max(...inWeek.map((s) => s.topKg)));
+      weekTimes.push(from.getTime());
+    }
   }
 
   const ratio = heaviest !== null && heaviest > 0 && bodyKg ? `${nl(heaviest / bodyKg, 2)} × lichaamsgewicht` : null;
@@ -103,20 +108,22 @@ export function Oefening() {
 
       {weekly.length > 1 ? (
         <View style={styles.chart}>
-          <LineChart
+          <CycleChart
+            times={weekTimes}
             values={weekly}
             width={width}
             height={94}
             label={`Zwaarste set ${exercise.name.toLowerCase()} van ${weightText(weekly[0])} naar ${weightText(weekly[weekly.length - 1])}`}
-          />
-          <View style={styles.axis}>
-            <Txt muted size={12}>
-              week {isoWeek(firstWeek)}
-            </Txt>
-            <Txt muted size={12}>
-              week {isoWeek(now)}
-            </Txt>
-          </View>
+          >
+            <View style={styles.axis}>
+              <Txt muted size={12}>
+                week {isoWeek(firstWeek)}
+              </Txt>
+              <Txt muted size={12}>
+                week {isoWeek(now)}
+              </Txt>
+            </View>
+          </CycleChart>
         </View>
       ) : null}
 

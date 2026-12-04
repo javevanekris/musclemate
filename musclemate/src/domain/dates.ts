@@ -60,6 +60,38 @@ export function sinceNl(at: Date, now: Date): string {
   return toISODate(at) === toISODate(addDays(now, -1)) ? `gisteren ${time}` : `${shortDateNl(at)} ${time}`;
 }
 
+/** Lokale middernacht van een 'YYYY-MM-DD'. */
+export function fromISODate(iso: ISODate): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** Een datum voor een invoerveld: '3-12-2026'. */
+export function dateNl(iso: ISODate): string {
+  const d = fromISODate(iso);
+  return `${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`;
+}
+
+/** Leest '3-12-2026', '03/12/2026' of '3.12.2026'. Een datum die niet bestaat geeft null. */
+export function parseDateNl(text: string): ISODate | null {
+  const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text.trim());
+  if (!m) return null;
+  const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(year, month - 1, day);
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? toISODate(d) : null;
+}
+
+/** Hele dagen van a naar b; negatief als b eerder is. */
+export function daysBetween(a: ISODate, b: ISODate): number {
+  return Math.round((fromISODate(b).getTime() - fromISODate(a).getTime()) / 86400000);
+}
+
+/** Een dag om te lezen: '3 dec', met het jaar erbij als dat een ander jaar is dan nu. */
+export function dayNl(iso: ISODate, now: Date): string {
+  const d = fromISODate(iso);
+  return d.getFullYear() === now.getFullYear() ? shortDateNl(d) : `${shortDateNl(d)} ${d.getFullYear()}`;
+}
+
 /** Lokale tijd als 'HH:mm'. */
 export function timeHM(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;

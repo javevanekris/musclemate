@@ -7,7 +7,7 @@ export { Cond, type CondProps } from './Cond';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { Field, type FieldProps } from './Field';
 export { Header, type HeaderProps } from './Header';
-export { LineChart, type LineChartProps } from './LineChart';
+export { LineChart, type ChartBand, type LineChartProps } from './LineChart';
 export { PlateChip, type PlateChipProps } from './PlateChip';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
 export { Row, type RowProps } from './Row';

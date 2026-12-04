@@ -11,6 +11,8 @@ export const colors = {
   dark: '#1D1F21',
   yellow: '#F2C230',
   sleep: '#8FB4F7',
+  /** Alleen voor een waarde buiten het bereik en een waarschuwing bij Gezondheid. */
+  alert: '#FF6B5E',
   bar2: '#6E7785',
   stang: '#8E9196',
   kraag: '#B9BCC1',

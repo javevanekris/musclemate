@@ -133,7 +133,7 @@ describe('routes', () => {
     expect(screen).toHavePathname(url);
     expect(screen.getByTestId(`tab-${tab}`)).toBeSelected();
     const others = screen.getAllByTestId(/^tab-/).filter((t) => t.props.testID !== `tab-${tab}`);
-    expect(others).toHaveLength(5);
+    expect(others).toHaveLength(6);
     for (const other of others) expect(other).not.toBeSelected();
   });
 

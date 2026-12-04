@@ -6,8 +6,9 @@ import { addDays, isoWeek, monthNl, shortDateNl, startOfWeek, toISODate } from '
 import { bodyKg, decimal, kg, nl, signed } from '@/domain/format';
 import { forecast, ratePerWeek, weeklyAverages } from '@/domain/weight';
 import { space } from '@/theme/tokens';
-import { BigNumber, Button, Chip, EmptyState, Header, LineChart, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
+import { BigNumber, Button, Chip, EmptyState, Header, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
 
+import { CycleChart } from '../gezondheid/CycleChart';
 import { windowEntries } from './progress';
 
 const PERIODS = [
@@ -99,19 +100,21 @@ export function GewichtVerloop() {
           </View>
 
           <View style={styles.chart}>
-            <LineChart
+            <CycleChart
+              times={entries.map((w) => Date.parse(w.at))}
               width={width}
               height={170}
               values={values}
               goal={goal ?? undefined}
               forecastTo={verdict?.date && goal !== null ? goal : undefined}
               label={`Gewicht ging van ${bodyKg(first.weightKg)} naar ${bodyKg(latest.weightKg)} kg${goal !== null ? `, doel ${decimal(goal, 1)} kg` : ''}`}
-            />
-            <View style={styles.axis}>
-              <Txt muted size={14}>{`week ${isoWeek(new Date(first.at))}`}</Txt>
-              <Txt muted size={14}>{`week ${isoWeek(new Date(latest.at))}`}</Txt>
-              {verdict?.date ? <Txt muted size={14}>{`week ${isoWeek(verdict.date)}`}</Txt> : null}
-            </View>
+            >
+              <View style={styles.axis}>
+                <Txt muted size={14}>{`week ${isoWeek(new Date(first.at))}`}</Txt>
+                <Txt muted size={14}>{`week ${isoWeek(new Date(latest.at))}`}</Txt>
+                {verdict?.date ? <Txt muted size={14}>{`week ${isoWeek(verdict.date)}`}</Txt> : null}
+              </View>
+            </CycleChart>
           </View>
 
           {verdict ? <Txt style={styles.verdict}>{verdict.text}</Txt> : null}

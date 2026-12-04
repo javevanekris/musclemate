@@ -41,6 +41,17 @@ export interface CardioBlock { kind: CardioKind; intensity: Intensity; minutes: 
 export interface CardioSession extends CardioBlock { id: ID; at: ISODateTime; name?: string; counts?: boolean }
 /** Een vaste rit die je met één tik logt. */
 export interface Ride { id: ID; name: string; kind: CardioKind; intensity: Intensity; minutes: number; counts: boolean }
+// Gezondheid: bloedwaarden, bloeddruk en kuur. Deze gegevens staan in een eigen store en gaan nergens anders heen.
+/** Eén waarde van een uitslag, met het referentiebereik dat op die uitslag zelf staat. */
+export interface LabValue { key: string; name: string; value: number; unit: string; low?: number; high?: number }
+export interface LabDraw { id: ID; date: ISODate; lab?: string; values: LabValue[] }
+export interface PlannedDraw { id: ID; date: ISODate; label: string }
+export type Arm = 'links' | 'rechts';
+export interface Pressure { id: ID; at: ISODateTime; systolic: number; diastolic: number; pulse?: number; arm?: Arm }
+export type Phase = 'kuur' | 'pct' | 'cruise';
+/** dose en frequency zijn vrije tekst, zoals je ze zelf noteert. Zonder end loopt het middel door. */
+export interface Compound { id: ID; name: string; dose: string; frequency: string; start: ISODate; end?: ISODate; phase: Phase; injectable: boolean }
+export interface Intake { id: ID; at: ISODateTime; compoundId: ID; site?: string }
 /** Hoe actief het dagelijks leven is, zonder sport. */
 export type ActivityLevel = 'zittend' | 'licht' | 'actief' | 'zwaar';
 /** Een rapport van de app van de fabrikant als ankerpunt voor de berekening, zie domain/calibration.ts. */
