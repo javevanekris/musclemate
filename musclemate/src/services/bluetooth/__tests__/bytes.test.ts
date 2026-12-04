@@ -1,4 +1,4 @@
-import { fromBase64, fromHex, toHex } from '../bytes';
+import { fromBase64, fromHex, toBase64, toHex } from '../bytes';
 import { sameUUID, shortUUID } from '../uuid';
 
 describe('bytes', () => {
@@ -22,6 +22,16 @@ describe('bytes', () => {
     expect(Array.from(fromBase64('rCc='))).toEqual([0xac, 0x27]);
     expect(Array.from(fromBase64('rA=='))).toEqual([0xac]);
     expect(Array.from(fromBase64(''))).toEqual([]);
+  });
+
+  it('toBase64 schrijft bytes zoals fromBase64 ze leest, met opvulling', () => {
+    expect(toBase64(Uint8Array.from([0xac, 0x27, 0x00]))).toBe('rCcA');
+    expect(toBase64(Uint8Array.from([0xac, 0x27]))).toBe('rCc=');
+    expect(toBase64(Uint8Array.from([0xac]))).toBe('rA==');
+    expect(toBase64(new Uint8Array(0))).toBe('');
+    const frame = 'AC 27 00 69 5B 8A 02 00 30 01 00 00 00 00 00 00 00 24 D5 1A';
+    expect(toBase64(fromHex(frame))).toBe('rCcAaVuKAgAwAQAAAAAAAAAk1Ro=');
+    expect(toHex(fromBase64(toBase64(fromHex('FF FE FD FC FB'))))).toBe('FF FE FD FC FB');
   });
 
   it('fromBase64 en toHex samen op een echt frame', () => {

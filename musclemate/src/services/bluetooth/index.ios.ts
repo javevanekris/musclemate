@@ -1,4 +1,4 @@
-// iPhone: Bluetooth LE via react-native-ble-plx. Alleen luisteren, nooit schrijven. Dit bestand geeft alleen de
+// iPhone: Bluetooth LE via react-native-ble-plx. Luisteren, en schrijven alleen via write(). Dit bestand geeft alleen de
 // BleManager aan de adapter; alle beslissingen zitten in adapter.ts en zijn daar getest. Niet uitgevoerd in tests
 // (jest en web gebruiken index.ts).
 import { BleManager } from 'react-native-ble-plx';

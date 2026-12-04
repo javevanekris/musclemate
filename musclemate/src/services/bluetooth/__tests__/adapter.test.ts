@@ -39,7 +39,14 @@ function fakeManager(initial: string) {
   const scanListeners: ((error: BleErrorLike | null, device: BleScannedDeviceLike | null) => void)[] = [];
   const monitors = new Map<string, { listener: MonitorListener; removed: boolean }>();
   const disconnect: (() => void)[] = [];
-  const calls = { scanStarts: 0, scanStops: 0, connects: [] as string[], cancels: [] as string[] };
+  const calls = {
+    scanStarts: 0,
+    scanStops: 0,
+    connects: [] as string[],
+    cancels: [] as string[],
+    writes: [] as { uuid: string; value: string }[],
+  };
+  let writeFailure: BleErrorLike | null = null;
 
   const characteristic = (uuid: string, notifies: boolean): BleCharacteristicLike => ({
     serviceUUID: LONG('FFB0'),
@@ -54,6 +61,10 @@ function fakeManager(initial: string) {
       const entry = { listener, removed: false };
       monitors.set(uuid, entry);
       return { remove: () => (entry.removed = true) };
+    },
+    writeWithResponse: async (value) => {
+      if (writeFailure) throw writeFailure;
+      calls.writes.push({ uuid, value });
     },
   });
 
@@ -109,6 +120,11 @@ function fakeManager(initial: string) {
         manufacturerData: b64('AC 27'),
       }),
     scanError: () => scanListeners[scanListeners.length - 1]?.({ errorCode: 102, message: 'BluetoothLE is powered off' }, null),
+    /** Het apparaat verbreekt de verbinding. */
+    drop: () => disconnect.forEach((l) => l()),
+    failWrites: (error: BleErrorLike | null) => {
+      writeFailure = error;
+    },
   };
 }
 
@@ -367,5 +383,69 @@ describe('createBleAdapter.listen', () => {
     await flush();
     expect(outcome.error).toEqual(new Error('Meldingen van FFB2 mislukt: Encryption is insufficient.'));
     expect(fake.calls.cancels).toEqual(['d1']);
+  });
+});
+
+describe('createBleAdapter.write', () => {
+  const setup = async (services?: string[]) => {
+    const fake = fakeManager('PoweredOn');
+    const adapter = createBleAdapter(() => fake.manager);
+    const events: LinkEvent[] = [];
+    const stop = adapter.listen('d1', (e) => events.push(e), services);
+    await flush();
+    return { fake, adapter, events, stop };
+  };
+
+  it('schrijft de bytes als base64 naar een kenmerk van de open verbinding', async () => {
+    const { fake, adapter, stop } = await setup(['FFB0']);
+    await adapter.write('d1', 'FFB0', LONG('FFB1'), fromHex('AC 42 00 D4'));
+    expect(fake.calls.writes).toEqual([{ uuid: 'FFB1', value: b64('AC 42 00 D4') }]);
+    stop();
+  });
+
+  it('meldt de verbinding pas nadat de abonnementen op meldingen zijn aangevraagd', async () => {
+    const fake = fakeManager('PoweredOn');
+    let monitorsAtConnect = -1;
+    const stop = createBleAdapter(() => fake.manager).listen(
+      'd1',
+      (e) => {
+        if (e.type === 'connected') monitorsAtConnect = fake.monitors.size;
+      },
+      ['FFB0'],
+    );
+    await flush();
+    expect(monitorsAtConnect).toBe(1);
+    stop();
+  });
+
+  it('weigert zonder verbinding, buiten de diensten van de verbinding en bij een kenmerk dat alleen meldt', async () => {
+    const { fake, adapter, stop } = await setup(['FFB0']);
+    const bytes = fromHex('AC 42');
+    await expect(adapter.write('x9', 'FFB0', 'FFB1', bytes)).rejects.toThrow('Schrijven naar FFB1 mislukt: geen verbinding met dit kenmerk');
+    await expect(adapter.write('d1', '180F', '2A19', bytes)).rejects.toThrow('Schrijven naar 2A19 mislukt: geen verbinding met dit kenmerk');
+    await expect(adapter.write('d1', 'FFB0', 'FFB2', bytes)).rejects.toThrow('Schrijven naar FFB2 mislukt: het kenmerk neemt geen berichten aan');
+    expect(fake.calls.writes).toEqual([]);
+    stop();
+  });
+
+  it('schrijft niet meer na stoppen of nadat het apparaat de verbinding verbreekt', async () => {
+    const stopped = await setup(['FFB0']);
+    stopped.stop();
+    await expect(stopped.adapter.write('d1', 'FFB0', 'FFB1', fromHex('AC 42'))).rejects.toThrow('geen verbinding');
+
+    const dropped = await setup(['FFB0']);
+    dropped.fake.drop();
+    await expect(dropped.adapter.write('d1', 'FFB0', 'FFB1', fromHex('AC 42'))).rejects.toThrow('geen verbinding');
+    expect(dropped.events.map((e) => e.type)).toEqual(['connected', 'disconnected']);
+    expect(dropped.fake.calls.writes).toEqual([]);
+  });
+
+  it('geeft de reden van iOS door als het schrijven mislukt', async () => {
+    const { fake, adapter, stop } = await setup(['FFB0']);
+    fake.failWrites({ errorCode: 401, message: 'Characteristic write failed', reason: 'Encryption is insufficient.' });
+    await expect(adapter.write('d1', 'FFB0', 'FFB1', fromHex('AC 42'))).rejects.toThrow(
+      'Schrijven naar FFB1 mislukt: Encryption is insufficient.',
+    );
+    stop();
   });
 });

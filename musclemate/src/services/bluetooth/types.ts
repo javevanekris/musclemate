@@ -24,6 +24,7 @@ export interface GattCharacteristic {
 
 /** Wat er tijdens een verbinding gebeurt, in volgorde. */
 export type LinkEvent =
+  /** De kenmerken zijn bekend en de abonnementen op meldingen zijn aangevraagd; vanaf hier kan `write`. */
   | { type: 'connected'; characteristics: GattCharacteristic[] }
   | { type: 'notification'; at: Date; serviceUUID: string; characteristicUUID: string; bytes: Uint8Array }
   /** Met characteristicUUID: één kenmerk faalt (bijvoorbeeld meldingen aanzetten) en de verbinding blijft. */
@@ -31,8 +32,9 @@ export type LinkEvent =
   | { type: 'disconnected' };
 
 /**
- * Dunne laag over Bluetooth LE. Alleen luisteren: de app schrijft niets naar een apparaat. De iPhone-versie zit in
- * index.ios.ts; overal anders (web, tests) is Bluetooth er niet.
+ * Dunne laag over Bluetooth LE. De app luistert; schrijven gaat alleen via `write`, en alleen de keukenweegschaal
+ * gebruikt dat, voor haar aanmelding. De iPhone-versie zit in index.ios.ts; overal anders (web, tests) is Bluetooth er
+ * niet.
  */
 export interface BluetoothService {
   readonly supported: boolean;
@@ -48,4 +50,9 @@ export interface BluetoothService {
    * die alle abonnementen opzegt en de verbinding verbreekt.
    */
   listen(deviceId: string, onEvent: (event: LinkEvent) => void, serviceUUIDs?: string[]): () => void;
+  /**
+   * Schrijft met bevestiging naar een kenmerk van een verbinding die met listen is opgezet. Faalt zonder verbinding,
+   * bij een kenmerk buiten de diensten van die verbinding en bij een kenmerk dat geen schrijven met bevestiging kent.
+   */
+  write(deviceId: string, serviceUUID: string, characteristicUUID: string, bytes: Uint8Array): Promise<void>;
 }

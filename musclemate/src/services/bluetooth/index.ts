@@ -10,6 +10,7 @@ const none: BluetoothService = {
     onEvent({ type: 'error', message: 'Bluetooth is alleen beschikbaar in de iPhone-app' });
     return () => undefined;
   },
+  write: () => Promise.reject(new Error('Bluetooth is alleen beschikbaar in de iPhone-app')),
 };
 
 const slot = injectable(none);

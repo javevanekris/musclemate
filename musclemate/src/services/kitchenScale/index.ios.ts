@@ -1,4 +1,4 @@
-// iPhone: de keukenweegschaal via Bluetooth LE (zie ble.ts); levert nog geen grammen. Niet uitgevoerd in tests.
+// iPhone: de keukenweegschaal via Bluetooth LE (zie ble.ts): meldt zich aan en levert grammen. Niet uitgevoerd in tests.
 import { bluetooth } from '@/services/bluetooth';
 
 import { bleKitchenScale } from './ble';

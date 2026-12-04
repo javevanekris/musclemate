@@ -36,3 +36,17 @@ export function fromBase64(b64: string): Uint8Array {
   }
   return Uint8Array.from(out);
 }
+
+/** Bytes → base64, zoals react-native-ble-plx een waarde om te schrijven verwacht. */
+export function toBase64(bytes: ArrayLike<number>): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i] & 0xff;
+    const b = i + 1 < bytes.length ? bytes[i + 1] & 0xff : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] & 0xff : 0;
+    out += ALPHABET[a >> 2] + ALPHABET[((a & 3) << 4) | (b >> 4)];
+    out += i + 1 < bytes.length ? ALPHABET[((b & 15) << 2) | (c >> 6)] : '=';
+    out += i + 2 < bytes.length ? ALPHABET[c & 63] : '=';
+  }
+  return out;
+}

@@ -2,7 +2,7 @@
 // react-native-ble-plx aan. Zo zijn de beslissingen (wanneer zoeken, wanneer verbinden, welke fout telt) in jest te
 // testen met een nep-manager. De types hieronder zijn het deel van react-native-ble-plx 3.5 dat de adapter gebruikt;
 // tsc controleert in index.ios.ts dat de echte BleManager eraan voldoet.
-import { fromBase64 } from './bytes';
+import { fromBase64, toBase64 } from './bytes';
 import type { BluetoothService, BluetoothState, GattCharacteristic, LinkEvent, NearbyDevice } from './types';
 import { sameUUID, shortUUID } from './uuid';
 
@@ -36,6 +36,7 @@ export interface BleCharacteristicLike {
   isWritableWithResponse: boolean;
   isWritableWithoutResponse: boolean;
   monitor(listener: (error: BleErrorLike | null, characteristic: BleCharacteristicLike | null) => void): BleSubscription;
+  writeWithResponse(valueBase64: string): Promise<unknown>;
 }
 
 export interface BleServiceLike {
@@ -186,6 +187,8 @@ function watchState(m: BleManagerLike, onState: (s: string) => boolean): () => v
 export function createBleAdapter(manager: () => BleManagerLike): BluetoothService {
   // ble-plx kent één scan tegelijk; een oude scan mag een nieuwere niet starten of stoppen.
   let scanToken = 0;
+  // Kenmerken van elke open verbinding, alleen uit de diensten waar listen om vroeg. Daarbuiten valt niets te schrijven.
+  const open = new Map<string, BleCharacteristicLike[]>();
 
   return {
     supported: true,
@@ -262,7 +265,12 @@ export function createBleAdapter(manager: () => BleManagerLike): BluetoothServic
         try {
           const device = await m.connectToDevice(deviceId, { timeout: CONNECT_TIMEOUT_MS });
           if (abandoned()) return;
-          subs.push(m.onDeviceDisconnected(deviceId, () => emit({ type: 'disconnected' })));
+          subs.push(
+            m.onDeviceDisconnected(deviceId, () => {
+              open.delete(deviceId);
+              emit({ type: 'disconnected' });
+            }),
+          );
           await device.discoverAllServicesAndCharacteristics();
           const services = (await device.services()).filter(
             (s) => !serviceUUIDs || serviceUUIDs.some((u) => sameUUID(u, s.uuid)),
@@ -270,7 +278,7 @@ export function createBleAdapter(manager: () => BleManagerLike): BluetoothServic
           const characteristics: BleCharacteristicLike[] = [];
           for (const s of services) characteristics.push(...(await s.characteristics()));
           if (abandoned()) return;
-          emit({ type: 'connected', characteristics: characteristics.map(gatt) });
+          open.set(deviceId, characteristics);
           for (const c of characteristics) {
             if (!c.isNotifiable && !c.isIndicatable) continue;
             const uuid = shortUUID(c.uuid);
@@ -292,6 +300,8 @@ export function createBleAdapter(manager: () => BleManagerLike): BluetoothServic
               }),
             );
           }
+          // Pas na het aanvragen van de abonnementen: wie hierop schrijft, komt bij het apparaat na die aanvragen aan.
+          emit({ type: 'connected', characteristics: characteristics.map(gatt) });
         } catch (e) {
           emit({ type: 'error', message: `Verbinding mislukt: ${message(e)}` });
         }
@@ -310,9 +320,26 @@ export function createBleAdapter(manager: () => BleManagerLike): BluetoothServic
         if (closed) return;
         closed = true;
         unwatch();
+        open.delete(deviceId);
         subs.forEach((s) => s.remove());
         m.cancelDeviceConnection(deviceId).catch(noop);
       };
+    },
+
+    write: async (deviceId, serviceUUID, characteristicUUID, bytes) => {
+      const name = shortUUID(characteristicUUID);
+      const c = open
+        .get(deviceId)
+        ?.find((x) => sameUUID(x.serviceUUID, serviceUUID) && sameUUID(x.uuid, characteristicUUID));
+      const fail = (why: string) => new Error(`Schrijven naar ${name} mislukt: ${why}`);
+      if (!c) throw fail('geen verbinding met dit kenmerk');
+      if (!c.isWritableWithResponse) throw fail('het kenmerk neemt geen berichten aan');
+      try {
+        await c.writeWithResponse(toBase64(bytes));
+      } catch (e) {
+        // BleError zet de tekst van iOS in reason.
+        throw fail((e as BleErrorLike | null)?.reason || message(e));
+      }
     },
   };
 }

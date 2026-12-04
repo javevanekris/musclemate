@@ -10,6 +10,7 @@ export function injectable(real: BluetoothService) {
     state: () => current.state(),
     scan: (onDevice) => current.scan(onDevice),
     listen: (deviceId, onEvent, serviceUUIDs) => current.listen(deviceId, onEvent, serviceUUIDs),
+    write: (...args) => current.write(...args),
   };
   return {
     service,
