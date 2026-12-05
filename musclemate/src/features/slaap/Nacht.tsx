@@ -13,6 +13,7 @@ import { syncHealth } from '../start/healthSync';
 import { NightTimeline } from './NightTimeline';
 import { SleepForm } from './SleepForm';
 import { bedLabel, dayBars, dayOf, hoursText, nightsIn } from './stats';
+import { HEALTH, PHONE } from '@/platform/names';
 
 /** B-Slaap: de laatste nacht, de tijd in bed op een tijdlijn en de laatste zeven nachten. */
 export function Nacht() {
@@ -41,7 +42,7 @@ export function Nacht() {
             hint={
               isArtifact()
                 ? artifactText('sleepHint')
-                : 'Zet Apple Health aan in Instellingen, of voer een nacht met de hand in. Zonder horloge meet de iPhone alleen je tijd in bed.'
+                : `Zet ${HEALTH} aan in Instellingen, of voer een nacht met de hand in. Zonder horloge meet de ${PHONE} alleen je tijd in bed.`
             }
             action={{ title: 'Handmatig invoeren', onPress: () => setAdding(true) }}
           />
@@ -103,10 +104,10 @@ export function Nacht() {
       <View style={styles.rows}>
         <Row label="Bedtijd, doel" value={settings.bedtimeGoal} muted />
         <Row label={bedLabel(last.bedAt, now)} value={bedText} muted />
-        <Row label="Bron" value={last.source === 'health' ? 'Apple Health, tijd in bed' : 'Handmatig ingevoerd'} muted />
+        <Row label="Bron" value={last.source === 'health' ? (HEALTH === 'Apple Health' ? 'Apple Health, tijd in bed' : HEALTH) : 'Handmatig ingevoerd'} muted />
         {last.source === 'health' ? (
           <Txt muted size={14} style={styles.note}>
-            Zonder horloge meet de iPhone alleen je tijd in bed, geen slaapfases.
+            Zonder horloge meet de {PHONE} alleen je tijd in bed, geen slaapfases.
           </Txt>
         ) : null}
       </View>

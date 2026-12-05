@@ -14,6 +14,7 @@ import {
   BLUETOOTH_STATE, NO_BLUETOOTH, REQUEST_TEXT, WRITE_LABEL, WRITE_TEXT,
   characteristicText, deviceLines, deviceName, entryHead, recordAdvertisements, recordNotifications, upsertDevice,
 } from './diagnoseHelpers';
+import { HEALTH, PHONE } from '@/platform/names';
 
 /** Zoveel berichten staan op het scherm (nieuwste eerst); het log zelf en "Deel log" bevatten er meer. */
 const SHOWN_ENTRIES = 100;
@@ -178,7 +179,7 @@ export function Diagnose() {
           Diagnose
         </Cond>
         <Txt muted size={15} style={styles.text}>
-          Voor het uitzoeken van een weegschaal. Alles blijft op je iPhone, tenzij je zelf het log deelt.
+          Voor het uitzoeken van een weegschaal. Alles blijft op je {PHONE}, tenzij je zelf het log deelt.
         </Txt>
         {build ? (
           <Txt muted size={14} style={styles.note}>
@@ -187,8 +188,8 @@ export function Diagnose() {
         ) : null}
       </View>
 
-      <Section title="Apple Health">
-        <Row label="Apple Health" value={status ? (status.available ? 'Beschikbaar' : 'Niet beschikbaar') : undefined} muted />
+      <Section title={HEALTH}>
+        <Row label={HEALTH} value={status ? (status.available ? 'Beschikbaar' : 'Niet beschikbaar') : undefined} muted />
         {status?.available ? (
           <>
             <Row label="Toegang gevraagd" value={REQUEST_TEXT[status.request]} muted />

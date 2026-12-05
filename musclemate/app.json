@@ -24,7 +24,18 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "nl.musclemate.app",
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_BODY_FAT",
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.health.WRITE_WEIGHT",
+        "android.permission.health.WRITE_BODY_FAT"
+      ]
     },
     "web": {
       "output": "single",
@@ -45,7 +56,8 @@
         {
           "isBackgroundEnabled": false,
           "modes": [],
-          "bluetoothAlwaysPermission": "MuscleMate gebruikt Bluetooth om je weegschaal en keukenweegschaal uit te lezen. De metingen blijven op je iPhone."
+          "bluetoothAlwaysPermission": "MuscleMate gebruikt Bluetooth om je weegschaal en keukenweegschaal uit te lezen. De metingen blijven op je iPhone.",
+          "neverForLocation": true
         }
       ],
       [
@@ -69,6 +81,15 @@
         {
           "calendarPermission": "MuscleMate leest je agenda om fietsritjes uit je afspraken te loggen. Je afspraken blijven op je iPhone.",
           "remindersPermission": false
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
         }
       ]
     ],

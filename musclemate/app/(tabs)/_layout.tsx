@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 
 import { useLockWatch } from '@/features/gezondheid/lock';
 import { isArtifact } from '@/platform/target';
@@ -32,7 +32,12 @@ export default function TabsLayout() {
   const shown = tabs.filter((tab) => !hidden(tab.name)).length;
   // Het label krijgt de breedte van zijn tab.
   const tabWidth = Math.floor(width / shown);
-  const labelFrame = { width: tabWidth, maxWidth: tabWidth, marginHorizontal: -TAB_PADDING, textAlign: 'center' as const };
+  // Android knipt alles af wat buiten de knop van een tab valt: daar blijft het label binnen de tab en krimpt de letter
+  // zo nodig ("Gezondheid" en de V van "Vandaag" vielen er anders half af).
+  const android = Platform.OS === 'android';
+  const labelFrame = android
+    ? { width: tabWidth - 2 * TAB_PADDING, maxWidth: tabWidth - 2 * TAB_PADDING, textAlign: 'center' as const }
+    : { width: tabWidth, maxWidth: tabWidth, marginHorizontal: -TAB_PADDING, textAlign: 'center' as const };
   return (
     <Tabs
       screenOptions={{
@@ -54,7 +59,13 @@ export default function TabsLayout() {
             tabBarButtonTestID: `tab-${tab.name}`,
             tabBarIcon: ({ color }) => <TabIcon name={tab.icon} color={color as string} />,
             tabBarLabel: ({ focused, color, children }) => (
-              <Txt size={size} weight={focused ? 600 : 500} numberOfLines={1} style={[labelFrame, { color: color as string }]}>
+              <Txt
+                size={size}
+                weight={focused ? 600 : 500}
+                numberOfLines={1}
+                adjustsFontSizeToFit={android}
+                minimumFontScale={0.75}
+                style={[labelFrame, { color: color as string }]}>
                 {children}
               </Txt>
             ),

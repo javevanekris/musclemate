@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useSettings } from '@/data';
 import { health, type HealthAccess } from '@/services/health';
@@ -11,12 +11,22 @@ import { CheckIcon } from './CheckIcon';
 import { syncHealth } from './healthSync';
 import { leaveToSettings, useFirstRun } from './flow';
 import { StartFrame } from './StartFrame';
+import { HEALTH, PHONE } from '@/platform/names';
 
 const READ = ['Stappen', 'Actieve energie', 'Slaap, tijd in bed', 'Gewicht en vetpercentage'];
 const WRITE = ['Trainingen', 'Gewicht en vetpercentage, ook met de hand ingevoerd'];
 
+const UNAVAILABLE =
+  Platform.OS === 'android'
+    ? 'Health Connect staat niet op deze telefoon of moet bijgewerkt worden. Installeer of update Health Connect in de Play Store, of voer alles handmatig in.'
+    : 'Apple Health is op dit toestel niet beschikbaar. Je kunt alles handmatig invoeren.';
+const INTRO =
+  Platform.OS === 'android'
+    ? 'De app leest via Health Connect wat Samsung Health en je horloge meten, en schrijft je trainingen terug.'
+    : 'De app leest wat je iPhone al meet en schrijft je trainingen terug.';
+
 const REFUSED: Record<Exclude<HealthAccess, 'granted'>, string> = {
-  unavailable: 'Apple Health is op dit toestel niet beschikbaar. Je kunt alles handmatig invoeren.',
+  unavailable: UNAVAILABLE,
   denied: 'Geen toegang gekregen. Je kunt alles handmatig invoeren, of later toegang geven in Instellingen.',
 };
 
@@ -52,7 +62,7 @@ export function Health() {
   return (
     <StartFrame
       step={3}
-      title="Koppel Apple Health"
+      title={`Koppel ${HEALTH}`}
       back={{ label: 'Terug', firstRunHref: '/start/doel' }}
       footer={
         <>
@@ -68,16 +78,16 @@ export function Health() {
         </>
       }
     >
-      <Txt style={styles.intro}>De app leest wat je iPhone al meet en schrijft je trainingen terug.</Txt>
+      <Txt style={styles.intro}>{INTRO}</Txt>
       {enabled ? (
         <Txt muted size={15} style={styles.status}>
-          Apple Health staat aan.
+          {HEALTH} staat aan.
         </Txt>
       ) : null}
       <Section title="Lezen" items={READ} />
       <Section title="Schrijven" items={WRITE} />
       <Txt muted size={14} style={styles.privacy}>
-        Je gegevens blijven op je iPhone.
+        Je gegevens blijven op je {PHONE}.
       </Txt>
       {refused ? (
         <Txt accessibilityRole="alert" style={styles.refused}>

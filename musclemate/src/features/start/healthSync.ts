@@ -8,6 +8,7 @@ import { nl } from '@/domain/format';
 import type { WeightEntry, Workout } from '@/domain/types';
 import { health } from '@/services/health';
 import { nightsToImport, readHealth, weightsToImport } from '@/services/health/sync';
+import { HEALTH } from '@/platform/names';
 
 /*
  * Apple Health in de app: ophalen na de hydratie, bij terugkeer naar de app en als Health aangaat; trainingen en
@@ -87,5 +88,5 @@ export function activityText(today: HealthToday, now: Date): string | null {
   const parts: string[] = [];
   if (today.steps !== null) parts.push(`${nl(today.steps)} stappen`);
   if (today.activeKcal !== null) parts.push(`${nl(today.activeKcal)} kcal actief`);
-  return parts.length ? `Vandaag ${parts.join(' en ')}, uit Apple Health` : null;
+  return parts.length ? `Vandaag ${parts.join(' en ')}, uit ${HEALTH}` : null;
 }

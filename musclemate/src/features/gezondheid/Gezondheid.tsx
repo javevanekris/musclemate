@@ -14,11 +14,12 @@ import { useLock } from './lock';
 import { shared } from './styles';
 import { isTab, TABS, type Tab } from './text';
 import { warnings } from './warnings';
+import { HEALTH, PHONE } from '@/platform/names';
 
 const UNLOCKED_NOTE =
   Platform.OS === 'web'
     ? 'In de browser zit dit onderdeel niet op slot.'
-    : 'Niet vergrendeld. Stel een toegangscode in op je iPhone, dan gaat dit onderdeel op slot.';
+    : `Niet vergrendeld. Stel een toegangscode in op je ${PHONE}, dan gaat dit onderdeel op slot.`;
 
 /**
  * Gezondheid: bloedwaarden, bloeddruk en kuur als drie tabbladen, met bovenaan wat nu je aandacht vraagt. Alles blijft
@@ -68,7 +69,7 @@ export function Gezondheid() {
         {tab === 'kuur' ? <Kuur /> : null}
 
         <Txt muted size={14} style={styles.privacy}>
-          {`Alles blijft op dit toestel en er gaat niets naar Apple Health.${unprotected ? ` ${UNLOCKED_NOTE}` : ''}`}
+          {`Alles blijft op dit toestel en er gaat niets naar ${HEALTH}.${unprotected ? ` ${UNLOCKED_NOTE}` : ''}`}
         </Txt>
       </Screen>
     </KeyboardView>

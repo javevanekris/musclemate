@@ -6,6 +6,7 @@ import { space } from '@/theme/tokens';
 import { Button, Cond, Screen, Txt } from '@/ui';
 
 import { useLock } from './lock';
+import { PHONE, UNLOCK } from '@/platform/names';
 
 /**
  * Het slot om Gezondheid. Zolang het dicht is staat er niets van de inhoud op het scherm. Bij het openen van het
@@ -47,7 +48,7 @@ export function Slot({ children }: { children: ReactNode }) {
         {status === 'locked' ? (
           <>
             <Txt muted size={16} style={styles.text}>
-              Dit onderdeel zit op slot. Ontgrendel het met Face ID of de toegangscode van je iPhone.
+              Dit onderdeel zit op slot. Ontgrendel het met {UNLOCK} of de toegangscode van je {PHONE}.
             </Txt>
             <View style={styles.action}>
               <Button title="Ontgrendel" disabled={busy} onPress={() => void unlock()} />

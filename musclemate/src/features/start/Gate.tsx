@@ -10,6 +10,7 @@ import { colors, space } from '@/theme/tokens';
 import { Tap, Txt } from '@/ui';
 
 import { useHealthSync } from './healthSync';
+import { PHONE } from '@/platform/names';
 
 /** Of er een opslagfout is gemeld die de gebruiker nog niet heeft weggeklikt. */
 export const useStorageFailure = create<{ failed: boolean }>(() => ({ failed: false }));
@@ -17,7 +18,7 @@ export const useStorageFailure = create<{ failed: boolean }>(() => ({ failed: fa
 // Vanaf het laden van deze module luisteren: ook een fout tijdens het herstellen bij het opstarten telt.
 onStorageError(() => useStorageFailure.setState({ failed: true }));
 
-export const STORAGE_FAILED_TEXT = 'Opslaan is mislukt. Je laatste wijzigingen staan mogelijk niet op je iPhone.';
+export const STORAGE_FAILED_TEXT = `Opslaan is mislukt. Je laatste wijzigingen staan mogelijk niet op je ${PHONE}.`;
 
 /**
  * De poort van de app. Tot de stores hersteld zijn staat er alleen de donkere achtergrond: er wordt niets gelezen of

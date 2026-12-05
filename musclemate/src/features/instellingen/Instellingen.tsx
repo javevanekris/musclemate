@@ -15,6 +15,7 @@ import {
   commitWith, GOAL_WEIGHT_ERROR, parseGoalWeight, parseHours, parseRest, parseTrainingsPerWeek, parseWhole, PER_WEEK_ERROR,
   restText,
 } from './numbers';
+import { HEALTH, PHONE } from '@/platform/names';
 
 const ALL_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
 
@@ -147,13 +148,13 @@ export function Instellingen() {
       {/* Het artifact heeft geen Apple Health en geen Bluetooth: daar is niets te koppelen. */}
       {isArtifact() ? null : (
         <Section title="Koppelingen">
-          <Row label="Apple Health" value={settings.healthEnabled ? 'Aan' : 'Uit'} href="/start/health" />
+          <Row label={HEALTH} value={settings.healthEnabled ? 'Aan' : 'Uit'} href="/start/health" />
           <Row
             label="Weegschaal"
             value={settings.scale ? `${settings.scale.name}, gekoppeld` : 'Niet gekoppeld'}
             href="/start/weegschaal"
           />
-          <Row label="Diagnose" value="Bluetooth en Apple Health nalopen" href="/diagnose" />
+          <Row label="Diagnose" value={`Bluetooth en ${HEALTH} nalopen`} href="/diagnose" />
         </Section>
       )}
 
@@ -237,7 +238,7 @@ export function Instellingen() {
           </View>
         ) : null}
         <Txt muted size={14} style={styles.status}>
-          {isArtifact() ? artifactText('storedInBrowser') : 'Alles blijft op je iPhone.'}
+          {isArtifact() ? artifactText('storedInBrowser') : `Alles blijft op je ${PHONE}.`}
         </Txt>
       </Section>
     </Screen>
