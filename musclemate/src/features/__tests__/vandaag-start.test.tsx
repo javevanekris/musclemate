@@ -390,6 +390,29 @@ describe('Instellingen', () => {
     noNaN();
   });
 
+  it('een ander kcal-doel houdt de verdeling en rekent alle grammen om', async () => {
+    useSettings.getState().update({ goalKcal: 2400, goalProteinG: 160, goalCarbsG: 260, goalFatG: 75 });
+    await open('/instellingen');
+    expect(screen.getByText('27 / 44 / 29')).toBeTruthy();
+    await fireEvent(screen.getByLabelText('Calorieën'), 'focus');
+    await fireEvent.changeText(screen.getByLabelText('Calorieën'), '3000');
+    expect(settings()).toMatchObject({ goalKcal: 3000, goalProteinG: 203, goalCarbsG: 330, goalFatG: 97 });
+    expect(screen.getByText('27 / 44 / 29')).toBeTruthy();
+  });
+
+  it('een ander eiwitdoel houdt de kcal en verdeelt de rest in de koolhydraat- en vetverhouding', async () => {
+    useSettings.getState().update({ goalKcal: 2400, goalProteinG: 160, goalCarbsG: 260, goalFatG: 75 });
+    await open('/instellingen');
+    await fireEvent(screen.getByLabelText('Eiwit'), 'focus');
+    await fireEvent.changeText(screen.getByLabelText('Eiwit'), '200');
+    const s = settings();
+    expect(s.goalKcal).toBe(2400);
+    expect(s.goalProteinG).toBe(200);
+    expect(Math.abs(s.goalProteinG * 4 + s.goalCarbsG * 4 + s.goalFatG * 9 - 2400)).toBeLessThanOrEqual(10);
+    // Koolhydraten en vet blijven in dezelfde verhouding (1040 : 675 kcal).
+    expect((s.goalCarbsG * 4) / (s.goalFatG * 9)).toBeCloseTo(1040 / 675, 1);
+  });
+
   it('een kcal-doel van 2.500 wordt 2500', async () => {
     await open('/instellingen');
     await fireEvent.changeText(screen.getByLabelText('Calorieën'), '2.500');

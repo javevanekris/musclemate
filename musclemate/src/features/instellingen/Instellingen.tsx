@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { clearAllData, loadDemoData, useSettings } from '@/data';
 import { decimal, nl, parseDecimal } from '@/domain/format';
-import { goalSplit, splitText } from '@/domain/macros';
+import { carbsFatWeights, goalSplit, gramsFromProtein, gramsFromSplit, splitText } from '@/domain/macros';
 import { artifactText, isArtifact } from '@/platform/target';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, Header, PlateChip, Row, Screen, Tap, Txt } from '@/ui';
@@ -63,7 +63,11 @@ export function Instellingen() {
           inputMode="numeric"
           value={nl(settings.goalKcal)}
           error="Vul 500 tot 10.000 kcal in"
-          onCommit={whole(500, 10000, (n) => update({ goalKcal: n }))}
+          onCommit={whole(500, 10000, (n) => {
+            // De verdeling blijft: alle grammen gaan mee met het nieuwe kcal-doel.
+            const g = gramsFromSplit(n, goalSplit(settings));
+            update({ goalKcal: n, goalProteinG: g.proteinG, goalCarbsG: g.carbsG, goalFatG: g.fatG });
+          })}
         />
         <NumberRow
           label="Eiwit"
@@ -71,7 +75,11 @@ export function Instellingen() {
           inputMode="numeric"
           value={nl(settings.goalProteinG)}
           error="Vul 20 tot 500 gram in"
-          onCommit={whole(20, 500, (n) => update({ goalProteinG: n }))}
+          onCommit={whole(20, 500, (n) => {
+            // De kcal blijven: koolhydraten en vet delen de rest in hun huidige verhouding.
+            const g = gramsFromProtein(settings.goalKcal, n, carbsFatWeights({ carbsG: settings.goalCarbsG, fatG: settings.goalFatG }));
+            update({ goalProteinG: n, goalCarbsG: g.carbsG, goalFatG: g.fatG });
+          })}
         />
         <Row label="Macroverhouding" value={splitText(goalSplit(settings))} href="/voeding/doelen" />
         <NumberRow
