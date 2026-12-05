@@ -11,6 +11,7 @@ const none: HealthService = {
   sleep: () => Promise.resolve([]),
   weights: () => Promise.resolve([]),
   saveWorkout: () => Promise.resolve(),
+  saveRide: () => Promise.resolve(),
   saveWeight: () => Promise.resolve(),
   status: () => Promise.resolve({ available: false, request: 'unknown', write: [] }),
 };
@@ -20,4 +21,4 @@ const slot = injectable(none);
 export const health: HealthService = slot.service;
 /** Alleen voor tests: vervangt de dienst; null zet de standaard terug. */
 export const setHealth = slot.set;
-export type { HealthAccess, HealthService, HealthStatus, HealthWriteState } from './types';
+export type { HealthAccess, HealthService, RideWorkout, HealthStatus, HealthWriteState } from './types';

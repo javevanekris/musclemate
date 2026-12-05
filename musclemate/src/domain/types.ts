@@ -1,3 +1,5 @@
+import type { Split } from './ride';
+
 export type ID = string;
 export type ISODate = string;      // 'YYYY-MM-DD', lokale tijd
 export type ISODateTime = string;  // Date.toISOString()
@@ -37,11 +39,15 @@ export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODate
 export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
 export type CardioKind = 'wandelen' | 'hardlopen' | 'fietsen' | 'roeien' | 'crosstrainer' | 'zwemmen' | 'traplopen' | 'anders';
 export type Intensity = 'rustig' | 'gemiddeld' | 'zwaar';
+/** Soorten rit die met gps gemeten worden. */
+export type RideKind = Extract<CardioKind, 'wandelen' | 'fietsen'>;
+/** Eén meting van iOS. t in ms sinds epoch, acc in meters, kmh null als iOS geen snelheid gaf. */
+export interface Fix { lat: number; lon: number; t: number; acc: number; kmh: number | null }
 /** Een stuk cardio. `kcal` is het verbruik tijdens het blok: de schatting van toen, of wat je zelf invulde. */
 export interface CardioBlock { kind: CardioKind; intensity: Intensity; minutes: number; distanceKm?: number; kcal: number }
 /** Cardio buiten een training, zoals een fietsrit. `counts: false` is een korte rit die los staat van het weekdoel. */
 /** sourceId: de agenda-afspraak waar de sessie uit komt, zodat dezelfde afspraak niet twee keer wordt gelogd. */
-export interface CardioSession extends CardioBlock { id: ID; at: ISODateTime; name?: string; counts?: boolean; sourceId?: string }
+export interface CardioSession extends CardioBlock { id: ID; at: ISODateTime; name?: string; counts?: boolean; sourceId?: string; routeId?: ID; movingSec?: number; stoppedSec?: number; maxKmh?: number; splits?: Split[] }
 /** Een vaste rit die je met één tik logt. */
 export interface Ride { id: ID; name: string; kind: CardioKind; intensity: Intensity; minutes: number; counts: boolean }
 // Gezondheid: bloedwaarden, bloeddruk en kuur. Deze gegevens staan in een eigen store en gaan nergens anders heen.

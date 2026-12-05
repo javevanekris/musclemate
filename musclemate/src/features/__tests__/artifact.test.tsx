@@ -222,6 +222,7 @@ describe('artifact: opslag', () => {
         throw new Error('opslag geweigerd');
       },
       removeItem: () => undefined,
+      getAllKeys: () => [],
     };
     setStorage(failing);
     await act(async () => {

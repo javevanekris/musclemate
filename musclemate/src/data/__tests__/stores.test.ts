@@ -7,6 +7,7 @@ import {
   createTrainingStore,
   defaultSettings,
   loadDemoData,
+  loadRoute,
   memoryStorage,
   seedRoutines,
   setStorage,
@@ -184,6 +185,16 @@ describe('demo data', () => {
 
   it('macrosFor blijft bruikbaar naast de store', () => {
     expect(macrosFor({ id: 'x', name: 'x', kcal100: 100, protein100: 10, carbs100: 10, fat100: 1, portionG: 100, source: 'eigen' }, 50).kcal).toBe(50);
+  });
+
+  it('de voorbeelddata heeft een fietsrit met route', async () => {
+    loadDemoData(now);
+    const ride = useTraining.getState().cardio.find((c) => c.routeId);
+    expect(ride).toMatchObject({ kind: 'fietsen' });
+    expect(ride!.distanceKm!).toBeGreaterThan(5);
+    expect(ride!.stoppedSec!).toBeGreaterThan(20);
+    await Promise.resolve();
+    expect((await loadRoute(ride!.routeId!))!.length).toBeGreaterThan(1000);
   });
 });
 

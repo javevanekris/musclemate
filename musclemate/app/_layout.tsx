@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { Gate } from '@/features/start/Gate';
+import '@/services/location'; // registreert de achtergrondtaak voor locatie bij het opstarten
 import { colors } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();

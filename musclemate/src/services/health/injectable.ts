@@ -14,6 +14,7 @@ export function injectable(real: HealthService) {
     sleep: (from, to) => current.sleep(from, to),
     weights: (from, to) => current.weights(from, to),
     saveWorkout: (workout) => current.saveWorkout(workout),
+    saveRide: (ride) => current.saveRide(ride),
     saveWeight: (entry) => current.saveWeight(entry),
     status: () => current.status(),
   };

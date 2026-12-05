@@ -1,8 +1,10 @@
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
-import { clearAllData, memoryStorage, setStorage, useBody, useSettings, useTraining } from '@/data';
+import { clearAllData, memoryStorage, saveRoute, setStorage, useBody, useSettings, useTraining } from '@/data';
 import { toISODate } from '@/domain/dates';
 import type { CardioSession, LoggedSet, Routine } from '@/domain/types';
+
+import { trackFixes } from '../../rit/__tests__/helpers';
 
 // Donderdag 3 december 2026, 17:00.
 const NOW = new Date(2026, 11, 3, 17);
@@ -377,5 +379,64 @@ describe('cardio in de opslag', () => {
     expect(sessions().every((s) => typeof s.id === 'string' && s.id.length > 0)).toBe(true);
     useTraining.getState().removeCardio(sessions()[0].id);
     expect(sessions().map((s) => s.kind)).toEqual(['roeien']);
+  });
+});
+
+describe('Cardio met route', () => {
+  const MAP = 'Kaart van de hele route, met start en eind';
+  const ride = {
+    ...run,
+    kind: 'fietsen' as const,
+    distanceKm: 3.33,
+    routeId: 'r1',
+    movingSec: 600,
+    stoppedSec: 0,
+    maxKmh: 20.4,
+    splits: [
+      { km: 1, sec: 180 },
+      { km: 1, sec: 180 },
+      { km: 1, sec: 180 },
+      { km: 0.33, sec: 60 },
+    ],
+  };
+
+  it('een rit opent met kaart, waarden en tussentijden', async () => {
+    await saveRoute('r1', trackFixes('fietsen', 20, 600).map((f) => ({ ...f })));
+    useTraining.getState().addCardio(ride);
+    await open('/training/cardio');
+    expect(screen.queryByLabelText(MAP)).toBeNull();
+    await fireEvent.press(screen.getByLabelText(/^Fietsen, 30 minuten/));
+    expect(await screen.findByLabelText(MAP)).toBeTruthy();
+    expect(screen.getByText('km/u snelste')).toBeTruthy();
+    expect(screen.getByText('Per kilometer')).toBeTruthy();
+    // 3,33 km in 600 s van bewegen is 20 km/u gemiddeld.
+    expect(screen.getByText('20,0')).toBeTruthy();
+  });
+
+  it('een ontbrekende route toont geen kaart, wel de waarden', async () => {
+    useTraining.getState().addCardio(ride);
+    await open('/training/cardio');
+    await fireEvent.press(screen.getByLabelText(/^Fietsen, 30 minuten/));
+    expect(await screen.findByText('km/u snelste')).toBeTruthy();
+    expect(screen.queryByLabelText(MAP)).toBeNull();
+  });
+
+  it('een oude sessie met route maar zonder tijden toont alleen de kaart', async () => {
+    await saveRoute('r1', trackFixes('fietsen', 20, 600).map((f) => ({ ...f })));
+    useTraining.getState().addCardio({ ...run, kind: 'fietsen', routeId: 'r1' });
+    await open('/training/cardio');
+    await fireEvent.press(screen.getByLabelText(/^Fietsen, 30 minuten/));
+    expect(await screen.findByLabelText(MAP)).toBeTruthy();
+    expect(screen.queryByText('km/u snelste')).toBeNull();
+    expect(screen.queryByText('Per kilometer')).toBeNull();
+  });
+
+  it('een sessie zonder route blijft zoals hij was', async () => {
+    useTraining.getState().addCardio(run);
+    await open('/training/cardio');
+    await fireEvent.press(screen.getByLabelText(/^Hardlopen, 30 minuten/));
+    expect(screen.getByText('Verwijderen')).toBeTruthy();
+    expect(screen.queryByLabelText(MAP)).toBeNull();
+    expect(screen.queryByText('km/u snelste')).toBeNull();
   });
 });

@@ -19,6 +19,12 @@ export const eventMinutes = (e: AgendaEvent): number => Math.round((Date.parse(e
 export function rideCandidates(events: AgendaEvent[], keyword: string, sessions: CardioSession[], now: Date): AgendaEvent[] {
   const word = keyword.trim().toLowerCase();
   const logged = new Set(sessions.flatMap((s) => (s.sourceId ? [s.sourceId] : [])));
+  // Een getrackte rit (met route) beslaat een tijdvak; een afspraak die daarin valt is die rit al.
+  const tracked = sessions.flatMap((s) => {
+    if (!s.routeId) return [];
+    const start = Date.parse(s.at);
+    return [{ start, end: start + ((s.movingSec ?? s.minutes * 60) + (s.stoppedSec ?? 0)) * 1000 }];
+  });
   const seen = new Set<string>();
   return events
     .filter((e) => {
@@ -26,13 +32,16 @@ export function rideCandidates(events: AgendaEvent[], keyword: string, sessions:
       if (seen.has(key)) return false;
       seen.add(key);
       const minutes = eventMinutes(e);
+      const startMs = Date.parse(e.start);
+      const endMs = Date.parse(e.end);
       return (
         !e.allDay &&
         minutes >= 1 &&
         minutes <= MAX_MINUTES &&
-        Date.parse(e.start) <= now.getTime() &&
+        startMs <= now.getTime() &&
         (word === '' || e.title.toLowerCase().includes(word)) &&
-        !logged.has(key)
+        !logged.has(key) &&
+        !tracked.some((t) => startMs < t.end && t.start < endMs)
       );
     })
     .sort((a, b) => b.start.localeCompare(a.start));

@@ -139,6 +139,21 @@ const real: HealthService = {
     }
   },
 
+  saveRide: async (ride) => {
+    if (!(await ready()) || writeState(WORKOUT) !== 'authorized') return;
+    try {
+      // Afstand en energie gaan als totalen mee op de workout zelf (meter en kcal). Dat vraagt geen schrijfrecht
+      // op de losse hoeveelheden, dus toShare blijft zoals het was.
+      const type = ride.kind === 'fietsen' ? WorkoutActivityType.cycling : WorkoutActivityType.walking;
+      await saveWorkoutSample(type, [], ride.start, ride.end, {
+        distance: Math.round(ride.distanceKm * 1000),
+        energyBurned: Math.round(ride.kcal),
+      });
+    } catch {
+      // Schrijven is een gemak; de rit staat al in de app.
+    }
+  },
+
   saveWeight: async (entry) => {
     const w = entry.source === 'health' ? null : healthWeight(entry);
     if (!w || !(await ready())) return;
@@ -178,4 +193,4 @@ const slot = injectable(real);
 export const health: HealthService = slot.service;
 /** Alleen voor tests: vervangt de dienst; null zet de standaard terug. */
 export const setHealth = slot.set;
-export type { HealthAccess, HealthService, HealthStatus, HealthWriteState } from './types';
+export type { HealthAccess, HealthService, RideWorkout, HealthStatus, HealthWriteState } from './types';

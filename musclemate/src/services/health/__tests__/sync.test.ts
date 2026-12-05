@@ -2,7 +2,7 @@ import type { SleepNight, WeightEntry } from '@/domain/types';
 
 import { health as fallback } from '..';
 import type { HealthService } from '../types';
-import { SYNC_DAYS, minuteKey, nightsToImport, readHealth, weightsToImport } from '../sync';
+import { SYNC_DAYS, minuteKey, nightsToImport, readHealth, weightDaysFor, weightsToImport } from '../sync';
 
 const night = (date: string, minutes: number, source: SleepNight['source'] = 'health'): SleepNight => ({
   date,
@@ -137,5 +137,20 @@ describe('readHealth met een langere gewichtsgeschiedenis', () => {
     const service: HealthService = { ...fallback, weights: (from, to) => (calls.push([from, to]), Promise.resolve([])) };
     await readHealth(service, NOW, 7);
     expect(calls).toEqual([[new Date(2026, 10, 6), NOW]]);
+  });
+});
+
+describe('weightDaysFor', () => {
+  it('haalt de lange geschiedenis op zolang er nog geen gewicht uit Health is', () => {
+    expect(weightDaysFor([], 3650)).toBe(3650);
+    expect(weightDaysFor([weight('w1', '2026-12-01T07:00:00.000Z', 82, 'weegschaal')], 3650)).toBe(3650);
+  });
+
+  it('daarna alleen de gewone periode', () => {
+    expect(weightDaysFor([weight('h1', '2026-12-01T07:00:00.000Z', 82)], 3650)).toBe(SYNC_DAYS);
+  });
+
+  it('nooit korter dan de gewone periode', () => {
+    expect(weightDaysFor([], 7)).toBe(SYNC_DAYS);
   });
 });

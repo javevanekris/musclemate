@@ -9,6 +9,7 @@ import { artifactText, isArtifact } from '@/platform/target';
 import { colors, space } from '@/theme/tokens';
 import { Tap, Txt } from '@/ui';
 
+import { useRideKeeper } from '../rit/useRideKeeper';
 import { useHealthSync } from './healthSync';
 import { PHONE } from '@/platform/names';
 
@@ -37,6 +38,7 @@ function Open() {
   const navigationKey = useRootNavigationState()?.key;
   const blocked = !onboarded && segments[0] !== 'start';
   useHealthSync();
+  useRideKeeper();
 
   useEffect(() => {
     if (blocked && navigationKey) router.replace('/start/doel');

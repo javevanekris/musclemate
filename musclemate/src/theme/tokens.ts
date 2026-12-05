@@ -8,6 +8,8 @@ export const colors = {
   track: '#4A4E54',
   text: '#F3F3F1',
   muted: '#B9BCC1',
+  /** Een waarde die er niet toe doet, zoals 0,0 bij stilstand. */
+  dim: '#6B6F75',
   dark: '#1D1F21',
   yellow: '#F2C230',
   sleep: '#8FB4F7',

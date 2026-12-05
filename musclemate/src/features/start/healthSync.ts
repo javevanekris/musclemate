@@ -6,9 +6,9 @@ import { useBody, useSettings, useSleep } from '@/data';
 import { toISODate } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import type { WeightEntry, Workout } from '@/domain/types';
-import { health } from '@/services/health';
+import { health, type RideWorkout } from '@/services/health';
 import { WEIGHT_DAYS } from '@/services/health/history';
-import { nightsToImport, readHealth, weightsToImport } from '@/services/health/sync';
+import { nightsToImport, readHealth, weightDaysFor, weightsToImport } from '@/services/health/sync';
 import { HEALTH } from '@/platform/names';
 
 /*
@@ -40,7 +40,7 @@ export function syncHealth(now: Date = new Date()): Promise<void> {
   if (running) return running;
   running = (async () => {
     try {
-      const snapshot = await readHealth(health, now, WEIGHT_DAYS);
+      const snapshot = await readHealth(health, now, weightDaysFor(useBody.getState().weights, WEIGHT_DAYS));
       if (!enabled()) return;
       for (const night of nightsToImport(useSleep.getState().nights, snapshot.nights)) useSleep.getState().upsertNight(night);
       for (const w of weightsToImport(useBody.getState().weights, snapshot.weights, useBody.getState().removedWeights)) {
@@ -76,6 +76,11 @@ export function useHealthSync() {
 /** Een opgeslagen training naar Apple Health, op de achtergrond. */
 export function shareWorkout(workout: Workout) {
   if (enabled()) health.saveWorkout(workout).catch(noop);
+}
+
+/** Een opgeslagen rit naar Apple Health, op de achtergrond. */
+export function shareRide(ride: RideWorkout) {
+  if (enabled()) health.saveRide(ride).catch(noop);
 }
 
 /** Een opgeslagen gewicht naar Apple Health, op de achtergrond. */

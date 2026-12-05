@@ -1,4 +1,4 @@
-import { bodyKg, decimal, hm, kg, nl, parseDecimal, signed } from '../format';
+import { bodyKg, clock, decimal, hm, kg, nl, parseDecimal, signed } from '../format';
 
 describe('format', () => {
   it('nl', () => {
@@ -46,5 +46,8 @@ describe('format', () => {
   it('parseDecimal leest het minteken terug', () => {
     expect(parseDecimal('−1,5')).toBe(-1.5);
     expect(parseDecimal(decimal(-3.7, 1))).toBe(-3.7);
+  });
+  it('clock', () => {
+    expect([0, 220, 2720, 3920].map(clock)).toEqual(['0:00', '3:40', '45:20', '1:05:20']);
   });
 });

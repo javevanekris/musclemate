@@ -25,6 +25,7 @@ function slowStorage(inner: KeyValueStorage, ms: number): KeyValueStorage {
     },
     setItem: (k, v) => inner.setItem(k, v),
     removeItem: (k) => inner.removeItem(k),
+    getAllKeys: () => inner.getAllKeys(),
   };
 }
 
@@ -81,6 +82,7 @@ describe('opslagfouten', () => {
       return inner.setItem(k, v);
     },
     removeItem: (k) => inner.removeItem(k),
+    getAllKeys: () => inner.getAllKeys(),
   });
 
   it('meldt een schrijffout via onStorageError', async () => {
@@ -137,7 +139,7 @@ describe('beschadigde opslag', () => {
   it('een gewone leesfout wordt maar één keer gemeld', async () => {
     const errors: StorageError[] = [];
     const off = onStorageError((e) => errors.push(e));
-    setStorage({ getItem: () => Promise.reject(new Error('lezen mislukt')), setItem: () => undefined, removeItem: () => undefined });
+    setStorage({ getItem: () => Promise.reject(new Error('lezen mislukt')), setItem: () => undefined, removeItem: () => undefined, getAllKeys: () => [] });
     const store = createSettingsStore();
     await whenHydrated([store]);
     off();

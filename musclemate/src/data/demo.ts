@@ -1,8 +1,10 @@
 import { addDays, startOfWeek, toISODate } from '../domain/dates';
+import { addFix, summarize, type RidePoint } from '../domain/ride';
 import { sleepMinutes } from '../domain/sleep';
-import type { LoggedSet, MealEntry, PlannedMeal, SleepNight, Supplement, WeightEntry, Workout } from '../domain/types';
+import type { CardioSession, Fix, LoggedSet, MealEntry, PlannedMeal, SleepNight, Supplement, WeightEntry, Workout } from '../domain/types';
+import { removeAllRoutes, removeRoute, saveRoute } from './routes';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
-import { unlockFailedStores, useBody, useMedical, useNutrition, useSettings, useSleep, useTraining } from './stores';
+import { flushRide, unlockFailedStores, useBody, useMedical, useNutrition, useRide, useSettings, useSleep, useTraining } from './stores';
 
 const at = (d: Date, h: number, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
 
@@ -155,6 +157,75 @@ function demoSleep(now: Date): SleepNight[] {
   return nights;
 }
 
+const RIDE_SIDE_M = 1500;
+const RIDE_MS_PER_S = 5; // 18 km/u
+const RIDE_STOP_AT_M = 2000;
+const RIDE_STOP_S = 40;
+const M_PER_DEG = 111320;
+
+/** Een lus van 6 km op 18 km/u met één stop van 40 s, een punt per seconde, gebouwd zoals de rit zelf: via addFix. */
+export function demoRide(start: Date): RidePoint[] {
+  const lat0 = 52.0;
+  const lon0 = 5.0;
+  const perimeter = RIDE_SIDE_M * 4;
+  // Afstand langs de rechthoek (tegen de klok in vanaf de zuidwesthoek) naar een positie in meters oost/noord.
+  const pos = (d: number): [number, number] => {
+    const s = RIDE_SIDE_M;
+    if (d <= s) return [d, 0];
+    if (d <= 2 * s) return [s, d - s];
+    if (d <= 3 * s) return [3 * s - d, s];
+    return [0, 4 * s - d];
+  };
+  const fix = (d: number, i: number, moving: boolean): Fix => {
+    const [east, north] = pos(d);
+    return {
+      lat: lat0 + north / M_PER_DEG,
+      lon: lon0 + east / (M_PER_DEG * Math.cos((lat0 * Math.PI) / 180)),
+      t: start.getTime() + i * 1000,
+      acc: 5,
+      kmh: moving ? 18 : 0,
+    };
+  };
+  let points: RidePoint[] = [];
+  let i = 0;
+  let d = 0;
+  while (d <= perimeter) {
+    points = addFix('fietsen', points, fix(d, i++, true));
+    if (d === RIDE_STOP_AT_M) {
+      for (let s = 0; s < RIDE_STOP_S; s++) points = addFix('fietsen', points, fix(d, i++, false));
+    }
+    d += RIDE_MS_PER_S;
+  }
+  return points;
+}
+
+const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
+
+/** De fietsrit van gisteren 17:00 als sessie, met de velden die een echte rit opslaat. */
+function demoRideSession(now: Date): { session: CardioSession; points: RidePoint[] } {
+  const start = at(addDays(now, -1), 17);
+  const points = demoRide(start);
+  const summary = summarize('fietsen', points, 75);
+  const id = `demo-ride-${toISODate(start)}`;
+  return {
+    points,
+    session: {
+      id,
+      at: start.toISOString(),
+      kind: 'fietsen',
+      intensity: summary.intensity,
+      minutes: Math.max(1, Math.round(summary.movingSec / 60)),
+      distanceKm: round(summary.distanceKm, 2),
+      kcal: summary.kcal,
+      movingSec: summary.movingSec,
+      stoppedSec: summary.stoppedSec,
+      maxKmh: round(summary.maxKmh, 1),
+      splits: summary.splits,
+      routeId: id,
+    },
+  };
+}
+
 /** Vult alle stores met de voorbeelddata uit de ontwerpen, relatief aan `now`. */
 export function loadDemoData(now: Date): void {
   const current = useSettings.getState().settings;
@@ -171,7 +242,9 @@ export function loadDemoData(now: Date): void {
       healthEnabled: current.healthEnabled,
     },
   });
-  useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: demoWorkouts(now), active: null, cardio: [], rides: [] });
+  const ride = demoRideSession(now);
+  useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: demoWorkouts(now), active: null, cardio: [ride.session], rides: [] });
+  void saveRoute(ride.session.routeId!, ride.points);
   useNutrition.setState({
     entries: demoMeals(now), foods: [], dishes: [],
     supplements: DEMO_SUPPLEMENTS,
@@ -184,12 +257,17 @@ export function loadDemoData(now: Date): void {
 
 /** Wist alle gegevens; instellingen, oefeningen en schema's gaan terug naar de standaard. */
 export function clearAllData(): void {
+  // Routes zijn locatiesporen en staan los van de stores: alle routes gaan weg, ook die geen sessie meer heeft.
+  for (const c of useTraining.getState().cardio) if (c.routeId) void removeRoute(c.routeId);
+  void removeAllRoutes();
   // Na een leesfout schreef een store niets meer weg; een bewuste nieuwe start mag dat wel.
   unlockFailedStores();
+  useRide.setState({ ride: null });
   useSettings.setState({ settings: defaultSettings });
   useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: [], active: null, cardio: [], rides: [] });
   useNutrition.setState({ entries: [], foods: [], dishes: [], supplements: [], supplementLog: {}, planned: [], groups: [] });
   useBody.setState({ weights: [], removedWeights: [] });
   useSleep.setState({ nights: [] });
   useMedical.setState({ labs: [], planned: [], pressures: [], compounds: [], intakes: [] });
+  flushRide();
 }

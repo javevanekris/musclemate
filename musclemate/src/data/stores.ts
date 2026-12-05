@@ -1,14 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import { create, type StateCreator } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { timeHM, toISODate } from '../domain/dates';
 import { workoutEnd } from '../domain/strength';
 import { minuteKey, plausibleWeight } from '../domain/weight';
+import { addFix, type RidePoint } from '../domain/ride';
 import type {
-  CardioSession, Compound, Dish, Exercise, Food, ID, ISODate, Intake, LabDraw, LoggedSet, MealEntry, MealGroup, PlannedDraw, PlannedMeal, Pressure, Ride,
+  CardioSession, Fix, ISODateTime, RideKind, Compound, Dish, Exercise, Food, ID, ISODate, Intake, LabDraw, LoggedSet, MealEntry, MealGroup, PlannedDraw, PlannedMeal, Pressure, Ride,
   Routine, Settings, SleepNight, Supplement, WeightEntry, Workout,
 } from '../domain/types';
 import { newId, reportStorageError, storageProxy } from './storage';
+import { removeRoute } from './routes';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
 
 /*
@@ -21,6 +23,7 @@ import { defaultSettings, seedExercises, seedRoutines } from './seed';
  */
 type Track = { state: 'pending' | 'ready' | 'failed'; waiters: Set<() => void> };
 const tracks = new WeakMap<object, Track>();
+const flushers = new WeakMap<object, () => void>();
 const globalListeners = new Set<() => void>();
 
 function setTrack(t: Track, state: Track['state']) {
@@ -42,17 +45,48 @@ function makeStore<S extends object>(
   init: StateCreator<S, [], []>,
   pick: (s: S) => Partial<S>,
   merge?: (persisted: unknown, current: S) => S,
+  opts?: { writeMs?: number },
 ) {
   const track: Track = { state: 'pending', waiters: new Set() };
+  const write = (k: string, v: string) => (track.state === 'ready' ? storageProxy.setItem(k, v) : undefined);
+  // Met writeMs schrijft de eerste wijziging meteen en daarna hooguit eens per writeMs de laatste stand (trailing).
+  let lastWrite = -Infinity;
+  let pending: { k: string; value: StorageValue<unknown> } | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (!pending) return;
+    const { k, value } = pending;
+    pending = null;
+    lastWrite = Date.now();
+    write(k, JSON.stringify(value)); // pas hier serialiseren: tussentijdse standen kosten niets
+  };
+  const deferred: PersistStorage<unknown> = {
+    getItem: (k) => {
+      const parse = (raw: string | null) => (raw == null ? null : (JSON.parse(raw) as StorageValue<unknown>));
+      const raw = storageProxy.getItem(k);
+      return raw instanceof Promise ? raw.then(parse) : parse(raw);
+    },
+    setItem: (k, value) => {
+      if (!opts?.writeMs) return;
+      pending = { k, value };
+      const wait = lastWrite + opts.writeMs - Date.now();
+      if (wait <= 0) return flush();
+      clearTimeout(timer); // een oude handle (andere klok) mag het plannen niet blokkeren
+      timer = setTimeout(flush, Math.min(wait, opts.writeMs)); // een klok die terugsprong geeft geen uren wachten
+    },
+    removeItem: (k) => void storageProxy.removeItem(k),
+  };
   const gated = {
     getItem: storageProxy.getItem,
-    setItem: (k: string, v: string) => (track.state === 'ready' ? storageProxy.setItem(k, v) : undefined),
+    setItem: write,
     removeItem: storageProxy.removeItem,
   };
   const store = create<S>()(
     persist(init, {
       name,
-      storage: createJSONStorage(() => gated),
+      storage: opts?.writeMs ? deferred : createJSONStorage(() => gated),
       version: STORAGE_VERSION,
       migrate: keepAsIs,
       ...(merge ? { merge: (persisted: unknown, current: S) => merge(persisted, current) } : {}),
@@ -68,6 +102,7 @@ function makeStore<S extends object>(
     }),
   );
   tracks.set(store, track);
+  flushers.set(store, flush);
   return store;
 }
 
@@ -189,7 +224,11 @@ export const createTrainingStore = () =>
       addExercise: (e) => set((st) => ({ exercises: upsertBy(st.exercises, e, (x) => x.id) })),
       addCardio: (c) =>
         set((st) => ({ cardio: [...st.cardio, { ...c, id: c.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)) })),
-      removeCardio: (id) => set((st) => ({ cardio: st.cardio.filter((c) => c.id !== id) })),
+      removeCardio: (id) => {
+        const routeId = get().cardio.find((c) => c.id === id)?.routeId;
+        set((st) => ({ cardio: st.cardio.filter((c) => c.id !== id) }));
+        if (routeId) void removeRoute(routeId);
+      },
       saveRide: (r) => set((st) => ({ rides: upsertBy(st.rides, r, (x) => x.id) })),
       deleteRide: (id) => set((st) => ({ rides: st.rides.filter((r) => r.id !== id) })),
     }),
@@ -478,7 +517,94 @@ export const useBody = createBodyStore();
 export const useSleep = createSleepStore();
 export const useMedical = createMedicalStore();
 
-const globalStores: object[] = [useSettings, useTraining, useNutrition, useBody, useSleep, useMedical];
+// Rit (lopend)
+
+export interface ActiveRide {
+  kind: RideKind;
+  /** Tik op de knop. */
+  startedAt: ISODateTime;
+  paused: boolean;
+  /** Het volgende meetellende punt krijgt brk 'pauze'. */
+  resumePending: boolean;
+  points: RidePoint[];
+  lastFix: Fix | null;
+  /** "De app was gesloten vanaf", ms. */
+  closedAt: number | null;
+}
+
+export interface RideState {
+  ride: ActiveRide | null;
+  /** Doet niets als er al een rit loopt. */
+  startRide: (kind: RideKind, now?: Date) => void;
+  /** lastFix wordt altijd bijgewerkt; punten komen er alleen bij als de rit niet gepauzeerd is. */
+  addFixes: (fixes: Fix[]) => void;
+  pauseRide: () => void;
+  resumeRide: () => void;
+  clearRide: () => void;
+}
+
+/** Hoe vaak de lopende rit hooguit wordt weggeschreven (de eerste wijziging gaat meteen). */
+export const RIDE_WRITE_MS = 30000;
+
+// Staat onderaan: makeStore gebruikt de staat bovenin deze module, een eigen module geeft een kringimport.
+export const useRide = makeStore<RideState>(
+  'hs.rit',
+  (set, get) => ({
+    ride: null,
+    startRide: (kind, now = new Date()) => {
+      if (get().ride) return;
+      set({ ride: { kind, startedAt: now.toISOString(), paused: false, resumePending: false, points: [], lastFix: null, closedAt: null } });
+      flushRide();
+    },
+    addFixes: (fixes) => {
+      const ride = get().ride;
+      if (!ride || !fixes.length) return;
+      let points = ride.points;
+      let resumePending = ride.resumePending;
+      if (!ride.paused) {
+        for (const fix of fixes) {
+          const next = addFix(ride.kind, points, fix, resumePending);
+          // addFix geeft dezelfde lijst terug als het punt niet meetelt: dan blijft de markering wachten.
+          if (next !== points) resumePending = false;
+          points = next;
+        }
+      }
+      set({ ride: { ...ride, points, resumePending, lastFix: fixes[fixes.length - 1] } });
+    },
+    pauseRide: () => {
+      const ride = get().ride;
+      if (!ride) return;
+      set({ ride: { ...ride, paused: true } });
+      flushRide();
+    },
+    resumeRide: () => {
+      const ride = get().ride;
+      if (!ride) return;
+      set({ ride: { ...ride, paused: false, resumePending: ride.points.length > 0, closedAt: null } });
+    },
+    clearRide: () => {
+      set({ ride: null });
+      flushRide();
+    },
+  }),
+  (s) => ({ ride: s.ride }),
+  // Na een herstart weet de rit niet wat er onderweg gebeurde: hij komt gepauzeerd terug met de sluitingstijd.
+  (persisted, current) => {
+    const saved = (persisted as Partial<RideState> | undefined)?.ride;
+    if (!saved) return current;
+    if (saved.paused) return { ...current, ride: saved };
+    const last = saved.points?.[saved.points.length - 1];
+    return { ...current, ride: { ...saved, paused: true, resumePending: true, closedAt: last ? last.t : Date.parse(saved.startedAt) } };
+  },
+  { writeMs: RIDE_WRITE_MS },
+);
+
+/** Schrijft een uitgestelde stand van de lopende rit nu weg. */
+export function flushRide(): void {
+  flushers.get(useRide)?.();
+}
+
+const globalStores: object[] = [useSettings, useTraining, useNutrition, useBody, useSleep, useMedical, useRide];
 
 const trackOf = (store: object): Track => tracks.get(store) as Track;
 
@@ -521,5 +647,5 @@ export function unlockFailedStores(stores: object[] = globalStores): void {
 
 /** Leest alle globale stores opnieuw uit de huidige opslag en wacht tot dat klaar is. */
 export async function rehydrateAll(): Promise<void> {
-  await Promise.all([useSettings, useTraining, useNutrition, useBody, useSleep, useMedical].map((s) => s.persist.rehydrate()));
+  await Promise.all([useSettings, useTraining, useNutrition, useBody, useSleep, useMedical, useRide].map((s) => s.persist.rehydrate()));
 }

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useBody, useMedical, useNutrition, useSettings, useSleep, useTraining } from '@/data';
@@ -46,8 +46,9 @@ export function Vandaag() {
   const weight = latestEntry(weights);
   const progress = weightProgress(weights, settings.goalWeightKg);
   const activity = settings.healthEnabled ? activityText(healthToday, now) : null;
-  // Verbrande calorieën en stappen van vandaag (horloge of telefoon), als eigen rij zodra er iets binnen is.
-  const moved = activity !== null && (healthToday.activeKcal !== null || healthToday.steps !== null) ? healthToday : null;
+  // Android: stappen en verbrande calorieën als eigen rij zodra er iets binnen is. De iPhone houdt de tekstregel.
+  const android = Platform.OS === 'android';
+  const moved = android && activity !== null ? healthToday : null;
   // Buiten het slot staat alleen dat er iets is, niet wat.
   const attention = warnings({ labs, planned, pressures }, now).length > 0;
 
@@ -57,10 +58,12 @@ export function Vandaag() {
         <Txt muted size={16} weight={500}>
           {dateTitle(now)}
         </Txt>
-        <Tap href="/instellingen" accessibilityLabel="Instellingen" style={styles.gear}>
-          <Txt size={15} weight={500}>
-            Instellingen
-          </Txt>
+        <Tap href="/instellingen" accessibilityLabel="Instellingen" style={android ? styles.gearLabelled : styles.gear}>
+          {android ? (
+            <Txt size={15} weight={500}>
+              Instellingen
+            </Txt>
+          ) : null}
           <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.text} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
             <Path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
             <Circle cx={16} cy={7} r={2} />
@@ -114,16 +117,20 @@ export function Vandaag() {
         {moved ? (
           <Metric
             href="/start/health"
-            value={nl(moved.activeKcal ?? moved.steps ?? 0)}
-            unit={moved.activeKcal !== null ? 'kcal verbrand' : 'stappen'}
-            side={moved.activeKcal !== null && moved.steps !== null ? `${nl(moved.steps)} stappen` : `Uit ${HEALTH}`}
-            bar={{ value: (moved.steps ?? 0) / STEP_GOAL, color: colors.bar2 }}
+            value={nl(moved.steps ?? moved.activeKcal ?? 0)}
+            unit={moved.steps !== null ? 'stappen' : 'kcal verbrand'}
+            side={moved.steps !== null && moved.activeKcal !== null ? `${nl(moved.activeKcal)} kcal verbrand` : `Uit ${HEALTH}`}
+            bar={{ value: moved.steps !== null ? moved.steps / STEP_GOAL : 0, color: colors.bar2 }}
           />
         ) : null}
       </View>
       {moved ? (
         <Txt muted size={13} style={styles.source}>
           Beweging van vandaag uit {HEALTH}, balk tot {nl(STEP_GOAL)} stappen
+        </Txt>
+      ) : activity ? (
+        <Txt muted size={15} style={styles.activity}>
+          {activity}
         </Txt>
       ) : null}
       {attention ? (
@@ -269,12 +276,13 @@ function Metric({
   );
 }
 
-/** Richtwaarde voor de balk van beweging. */
+/** Richtwaarde voor de balk van beweging (Android). Instelbaar maken hoort bij de stappenteller op de planning. */
 const STEP_GOAL = 10000;
 
 const styles = StyleSheet.create({
   top: { height: space.touch, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  gear: { height: space.touch, flexDirection: 'row', columnGap: space.sm, alignItems: 'center', justifyContent: 'flex-end' },
+  gear: { width: space.touch, height: space.touch, marginRight: -space.md, alignItems: 'center', justifyContent: 'center' },
+  gearLabelled: { height: space.touch, flexDirection: 'row', columnGap: space.sm, alignItems: 'center', justifyContent: 'flex-end' },
   source: { paddingTop: space.sm },
   block: { paddingTop: space.xs, paddingBottom: 18, rowGap: space.md },
   heading: { rowGap: 6 },
@@ -283,6 +291,7 @@ const styles = StyleSheet.create({
   metricTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md },
   side: { flexShrink: 1, textAlign: 'right' },
   empty: { flexShrink: 1, lineHeight: 40 },
+  activity: { paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.line, lineHeight: 22 },
   attention: {
     minHeight: space.touch,
     marginTop: space.md,

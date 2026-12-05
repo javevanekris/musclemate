@@ -22,7 +22,7 @@ const UNAVAILABLE =
     : 'Apple Health is op dit toestel niet beschikbaar. Je kunt alles handmatig invoeren.';
 const INTRO =
   Platform.OS === 'android'
-    ? 'De app leest via Health Connect wat Samsung Health en je horloge meten, en schrijft je trainingen terug.'
+    ? 'De app leest via Health Connect wat je telefoon, je horloge en apps als Samsung Health of Google Fit meten, en schrijft je trainingen terug.'
     : 'De app leest wat je iPhone al meet en schrijft je trainingen terug.';
 
 const REFUSED: Record<Exclude<HealthAccess, 'granted'>, string> = {

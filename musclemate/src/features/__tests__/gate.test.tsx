@@ -23,6 +23,7 @@ function held(inner: KeyValueStorage) {
     },
     setItem: (k, v) => inner.setItem(k, v),
     removeItem: (k) => inner.removeItem(k),
+    getAllKeys: () => inner.getAllKeys(),
   };
   return { storage, release };
 }
@@ -118,6 +119,7 @@ describe('poort: opslagfouten', () => {
         throw new Error('schijf vol');
       },
       removeItem: (k) => inner.removeItem(k),
+      getAllKeys: () => inner.getAllKeys(),
     };
   };
 

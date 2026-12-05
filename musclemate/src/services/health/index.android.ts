@@ -1,6 +1,7 @@
-// Android: Health Connect via react-native-health-connect. Samsung Health (en de Galaxy Watch) zet stappen, energie,
-// slaap en gewicht in Health Connect; deze dienst leest daar. Niet uitgevoerd in tests (jest en web gebruiken
-// index.ts). De vertaling zit in mapping.ts en connectMapping.ts en is getest. Alles blijft op het toestel.
+// Android: Health Connect via react-native-health-connect. Apps als Samsung Health, Google Fit of een weegschaal-app
+// zetten stappen, energie, slaap en gewicht in Health Connect; deze dienst leest daar. Niet uitgevoerd in tests (jest
+// en web gebruiken index.ts). De vertaling zit in mapping.ts en connectMapping.ts en is getest. Alles blijft op het
+// toestel.
 import {
   ExerciseType,
   SdkAvailabilityStatus,
@@ -12,7 +13,7 @@ import {
   readRecords,
   requestPermission,
 } from 'react-native-health-connect';
-import type { Permission } from 'react-native-health-connect';
+import type { Permission, ReadRecordsOptions, RecordResult, RecordType } from 'react-native-health-connect';
 
 import { sleepSamplesFromSessions } from './connectMapping';
 import { injectable } from './injectable';
@@ -71,6 +72,20 @@ const writeState = (list: Granted, recordType: string): HealthWriteState =>
 
 const range = (from: Date, to: Date) => ({ operator: 'between' as const, startTime: from.toISOString(), endTime: to.toISOString() });
 
+/** Health Connect geeft resultaten per pagina; dit leest ze allemaal, met een grens tegen een eindeloze lus. */
+const MAX_PAGES = 50;
+async function readAll<T extends RecordType>(recordType: T, options: ReadRecordsOptions): Promise<RecordResult<T>[]> {
+  const out: RecordResult<T>[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await readRecords(recordType, { ...options, pageToken });
+    out.push(...result.records);
+    if (!result.pageToken || result.pageToken === pageToken) break;
+    pageToken = result.pageToken;
+  }
+  return out;
+}
+
 const real: HealthService = {
   available,
 
@@ -110,7 +125,7 @@ const real: HealthService = {
   sleep: async (from, to) => {
     if (!has(await granted(), 'read', 'SleepSession')) return [];
     try {
-      const { records } = await readRecords('SleepSession', { timeRangeFilter: range(from, to), ascendingOrder: true });
+      const records = await readAll('SleepSession', { timeRangeFilter: range(from, to), ascendingOrder: true });
       return nightsFromSleep(sleepSamplesFromSessions(records));
     } catch {
       return [];
@@ -123,12 +138,12 @@ const real: HealthService = {
     try {
       const filter = { timeRangeFilter: range(from, to), ascendingOrder: true };
       const [mass, fat] = await Promise.all([
-        readRecords('Weight', filter),
-        has(list, 'read', 'BodyFat') ? readRecords('BodyFat', filter).catch(() => ({ records: [] })) : { records: [] },
+        readAll('Weight', filter),
+        has(list, 'read', 'BodyFat') ? readAll('BodyFat', filter).catch(() => []) : [],
       ]);
       return weightsFromSamples(
-        mass.records.map((m) => ({ id: m.metadata?.id ?? m.time, at: new Date(m.time), kg: m.weight.inKilograms })),
-        fat.records.map((f) => ({ at: new Date(f.time), fraction: f.percentage })),
+        mass.map((m) => ({ id: m.metadata?.id ?? m.time, at: new Date(m.time), kg: m.weight.inKilograms })),
+        fat.map((f) => ({ at: new Date(f.time), fraction: f.percentage })),
       );
     } catch {
       return [];
@@ -150,6 +165,25 @@ const real: HealthService = {
       ]);
     } catch {
       // Schrijven is een gemak; de training staat al in de app.
+    }
+  },
+
+  saveRide: async (ride) => {
+    if (!has(await granted(), 'write', 'ExerciseSession')) return;
+    try {
+      // Alleen de sessie zelf. Afstand en kcal apart wegschrijven zou de energie van een horloge dubbel tellen.
+      const biking = ride.kind === 'fietsen';
+      await insertRecords([
+        {
+          recordType: 'ExerciseSession',
+          exerciseType: biking ? ExerciseType.BIKING : ExerciseType.WALKING,
+          title: biking ? 'Fietsrit' : 'Wandeling',
+          startTime: ride.start.toISOString(),
+          endTime: ride.end.toISOString(),
+        },
+      ]);
+    } catch {
+      // Schrijven is een gemak; de rit staat al in de app.
     }
   },
 

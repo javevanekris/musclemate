@@ -49,6 +49,15 @@ export interface HealthSnapshot {
   activeKcal: number | null;
 }
 
+/**
+ * Hoeveel dagen aan gewichten de sync ophaalt. De lange geschiedenis (historyDays, op Android tien jaar) alleen zolang
+ * er nog geen gewicht uit Health in de app staat; daarna is de gewone periode genoeg en blijft elke sync licht.
+ */
+export function weightDaysFor(existing: WeightEntry[], historyDays: number): number {
+  const imported = existing.some((w) => w.source === 'health');
+  return imported ? SYNC_DAYS : Math.max(historyDays, SYNC_DAYS);
+}
+
 const orNull = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
 
 /**

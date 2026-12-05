@@ -11,6 +11,8 @@ import { setBluetooth } from '@/services/bluetooth';
 import { frameLog } from '@/services/bluetooth/log';
 import { createFakeBluetooth } from '@/services/bluetooth/testing';
 import { health as realHealth, setHealth, type HealthService } from '@/services/health';
+import { setLocation } from '@/services/location';
+import { fakeLocation } from '@/services/location/testing';
 import { setScale } from '@/services/scale';
 import { useHealthToday } from '@/features/start/healthSync';
 
@@ -30,6 +32,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setHealth(null);
+  setLocation(null);
   setScale(null);
   setBluetooth(null);
   jest.restoreAllMocks();
@@ -96,11 +99,9 @@ describe('Apple Health synchroniseren', () => {
       ['2026-12-04', 432],
     ]);
     expect(useBody.getState().weights).toEqual([expect.objectContaining({ id: 'health-u1', weightKg: 82.1 })]);
-    // Beweging staat als eigen rij op Vandaag: verbrande kcal groot, stappen ernaast.
-    expect(screen.getByText('312')).toBeTruthy();
-    expect(screen.getByText('kcal verbrand')).toBeTruthy();
-    expect(screen.getByText('4.210 stappen')).toBeTruthy();
-    expect(screen.getByText(/Beweging van vandaag uit Apple Health/)).toBeTruthy();
+    // De iPhone houdt de tekstregel; de rij met een balk is alleen voor Android.
+    expect(screen.getByText('Vandaag 4.210 stappen en 312 kcal actief, uit Apple Health')).toBeTruthy();
+    expect(screen.queryByText('kcal verbrand')).toBeNull();
     noNaN();
   });
 
@@ -219,6 +220,14 @@ describe('Diagnose', () => {
     expect(screen.getByText('Deel log')).toBeTruthy();
     expect(screen.queryByText('Zoeken')).toBeNull();
     noNaN();
+  });
+
+  it('toont de locatietoestemming en geen locatieproef meer', async () => {
+    setLocation(fakeLocation({ permissionState: 'bij gebruik' }).service);
+    await open('/diagnose');
+    await settle();
+    expect(screen.getByText('Locatie: bij gebruik')).toBeTruthy();
+    expect(screen.queryByText('Start proef')).toBeNull();
   });
 
   it('toont welke build draait, zodat duidelijk is welke versie op de iPhone staat', async () => {
