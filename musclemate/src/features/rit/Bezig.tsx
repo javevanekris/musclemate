@@ -25,7 +25,6 @@ function KeepAwake() {
 
 /** Zo vaak (ms) tekent het scherm opnieuw, voor "Geen GPS" na 15 s zonder punten. */
 const TICK_MS = 1000;
-const DIM = "#6B6F75";
 
 function useTick(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -220,7 +219,7 @@ const styles = StyleSheet.create({
   white: { backgroundColor: colors.text },
   grey: { backgroundColor: colors.raised },
   darkText: { color: colors.dark },
-  dimText: { color: DIM },
+  dimText: { color: colors.dim },
   mutedText: { color: colors.muted, marginBottom: space.sm },
   yellow: { color: colors.yellow },
   footer: { textAlign: "center" },
