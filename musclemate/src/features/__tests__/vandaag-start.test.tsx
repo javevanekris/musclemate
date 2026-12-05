@@ -171,15 +171,15 @@ describe('start', () => {
   it('Doel: een doel kiezen zet ook de koolhydraat- en vetgrammen bij het kcal-doel, ongeacht eerdere keuzes', async () => {
     await open('/start/doel');
     await fireEvent.press(screen.getByText('Spiermassa opbouwen'));
-    expect(settings()).toMatchObject({ goalKcal: 2900, goalProteinG: 160, goalCarbsG: 319, goalFatG: 93 });
+    expect(settings()).toMatchObject({ goalKcal: 2900, goalProteinG: 160, goalCarbsG: 341, goalFatG: 100 });
     await fireEvent.press(screen.getByText('Afvallen en sterker worden'));
-    expect(settings()).toMatchObject({ goalKcal: 2400, goalProteinG: 160, goalCarbsG: 264, goalFatG: 77 });
+    expect(settings()).toMatchObject({ goalKcal: 2400, goalProteinG: 160, goalCarbsG: 265, goalFatG: 78 });
   });
 
   it('Doel: Verder past het voorstel toe op het ongewijzigde standaarddoel', async () => {
     await open('/start/doel');
     await fireEvent.press(screen.getByText('Verder'));
-    expect(settings()).toMatchObject({ goalType: 'behouden', goalKcal: 2650, goalCarbsG: 292, goalFatG: 85 });
+    expect(settings()).toMatchObject({ goalType: 'behouden', goalKcal: 2650, goalCarbsG: 303, goalFatG: 89 });
   });
 
   it('Doel: doelgewicht en trainingen per week zijn te typen', async () => {
