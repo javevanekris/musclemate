@@ -26,11 +26,13 @@ export function Doel() {
 
   const choose = (type: (typeof GOAL_LABELS)[number]['type']) => {
     const p = goalProposal(type);
-    update({ goalType: type, goalKcal: p.kcal, goalProteinG: p.proteinG });
+    update({ goalType: type, goalKcal: p.kcal, goalProteinG: p.proteinG, goalCarbsG: p.carbsG, goalFatG: p.fatG });
   };
 
   const next = () => {
-    update({ goalKcal: proposal.kcal, goalProteinG: proposal.proteinG });
+    update({
+      goalKcal: proposal.kcal, goalProteinG: proposal.proteinG, goalCarbsG: proposal.carbsG, goalFatG: proposal.fatG,
+    });
     // Het artifact heeft geen Apple Health en geen weegschaal: na het doel meteen naar Vandaag.
     if (isArtifact()) {
       update({ onboarded: true });
