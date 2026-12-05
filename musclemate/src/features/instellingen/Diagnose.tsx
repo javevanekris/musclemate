@@ -7,6 +7,7 @@ import { artifactText, isArtifact } from '@/platform/target';
 import { bluetooth, type BluetoothState, type GattCharacteristic, type NearbyDevice } from '@/services/bluetooth';
 import { frameLog, logText, type LogEntry } from '@/services/bluetooth/log';
 import { health, type HealthStatus } from '@/services/health';
+import { location, type LocationPermissionState } from '@/services/location';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, Header, Row, Screen, Tap, Txt } from '@/ui';
 
@@ -14,7 +15,6 @@ import {
   BLUETOOTH_STATE, NO_BLUETOOTH, REQUEST_TEXT, WRITE_LABEL, WRITE_TEXT,
   characteristicText, deviceLines, deviceName, entryHead, recordAdvertisements, recordNotifications, upsertDevice,
 } from './diagnoseHelpers';
-import { LocationTrial } from './LocationTrial';
 
 /** Zoveel berichten staan op het scherm (nieuwste eerst); het log zelf en "Deel log" bevatten er meer. */
 const SHOWN_ENTRIES = 100;
@@ -43,6 +43,7 @@ const LINK_TEXT: Record<Link['status'], (name: string) => string> = {
  */
 export function Diagnose() {
   const [status, setStatus] = useState<HealthStatus | null>(null);
+  const [locationState, setLocationState] = useState<LocationPermissionState>('geen');
   const [btState, setBtState] = useState<BluetoothState | null>(null);
   const [devices, setDevices] = useState<NearbyDevice[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -67,6 +68,10 @@ export function Diagnose() {
       .status()
       .then((s) => alive.current && setStatus(s))
       .catch(() => alive.current && setStatus({ available: false, request: 'unknown', write: [] }));
+    location
+      .permissionState()
+      .then((s) => alive.current && setLocationState(s))
+      .catch(noop);
     if (bluetooth.supported) {
       bluetooth
         .state()
@@ -203,7 +208,11 @@ export function Diagnose() {
         ) : null}
       </Section>
 
-      <LocationTrial />
+      {locationState !== 'geen' ? (
+        <Section title="Locatie">
+          <Txt style={styles.text}>{`Locatie: ${locationState}`}</Txt>
+        </Section>
+      ) : null}
 
       <Section title="Bluetooth">
         {!bluetooth.supported ? (

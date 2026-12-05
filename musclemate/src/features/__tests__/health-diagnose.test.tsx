@@ -11,6 +11,8 @@ import { setBluetooth } from '@/services/bluetooth';
 import { frameLog } from '@/services/bluetooth/log';
 import { createFakeBluetooth } from '@/services/bluetooth/testing';
 import { health as realHealth, setHealth, type HealthService } from '@/services/health';
+import { setLocation } from '@/services/location';
+import { fakeLocation } from '@/services/location/testing';
 import { setScale } from '@/services/scale';
 import { useHealthToday } from '@/features/start/healthSync';
 
@@ -215,6 +217,14 @@ describe('Diagnose', () => {
     expect(screen.getByText('Deel log')).toBeTruthy();
     expect(screen.queryByText('Zoeken')).toBeNull();
     noNaN();
+  });
+
+  it('toont de locatietoestemming en geen locatieproef meer', async () => {
+    setLocation(fakeLocation({ permissionState: 'bij gebruik' }).service);
+    await open('/diagnose');
+    await settle();
+    expect(screen.getByText('Locatie: bij gebruik')).toBeTruthy();
+    expect(screen.queryByText('Start proef')).toBeNull();
   });
 
   it('toont welke build draait, zodat duidelijk is welke versie op de iPhone staat', async () => {
