@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 
-import { useNutrition } from "@/data";
-import type { Dish } from "@/domain/types";
-import { colors, fonts, space } from "@/theme/tokens";
-import { Button, Txt } from "@/ui";
+import { useNutrition } from '@/data';
+import type { Dish } from '@/domain/types';
+import { colors, fonts, space } from '@/theme/tokens';
+import { Button, Txt } from '@/ui';
 
-import { findDishByName } from "./meals";
+import { findDishByName } from './meals';
 
 export const NAME_MAX = 60;
 
@@ -22,8 +22,8 @@ type Props = {
 
 /** Een naamveld met Opslaan en Annuleren, voor een maaltijd of een gerecht. */
 export function NaamVraag({
-  initial = "",
-  label = "Naam",
+  initial = '',
+  label = 'Naam',
   checkDish,
   onSave,
   onCancel,
@@ -41,13 +41,13 @@ export function NaamVraag({
         </Txt>
         <View style={styles.actions}>
           <Button
-            title="Ja, vervang"
-            variant="text"
+            title='Ja, vervang'
+            variant='text'
             onPress={() => onSave(clean, found)}
           />
           <Button
-            title="Andere naam"
-            variant="text"
+            title='Andere naam'
+            variant='text'
             onPress={() => setFound(null)}
           />
         </View>
@@ -61,7 +61,7 @@ export function NaamVraag({
         value={name}
         onChangeText={(t) => setName(t.slice(0, NAME_MAX))}
         maxLength={NAME_MAX}
-        placeholder="Bijvoorbeeld Tosti"
+        placeholder='Bijvoorbeeld Tosti'
         placeholderTextColor={colors.muted}
         accessibilityLabel={label}
         autoFocus
@@ -69,9 +69,9 @@ export function NaamVraag({
       />
       <View style={styles.actions}>
         <Button
-          title="Opslaan"
-          variant="text"
-          disabled={clean === ""}
+          title='Opslaan'
+          variant='text'
+          disabled={clean === ''}
           onPress={() => {
             const existing = checkDish
               ? findDishByName(dishes, clean)
@@ -80,7 +80,7 @@ export function NaamVraag({
             else onSave(clean);
           }}
         />
-        <Button title="Annuleren" variant="text" onPress={onCancel} />
+        <Button title='Annuleren' variant='text' onPress={onCancel} />
       </View>
     </View>
   );
@@ -89,10 +89,10 @@ export function NaamVraag({
 const styles = StyleSheet.create({
   panel: { paddingBottom: space.sm, rowGap: space.xs },
   actions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     columnGap: space.lg,
-    alignItems: "center",
+    alignItems: 'center',
   },
   input: {
     minHeight: space.touch,
