@@ -195,6 +195,15 @@ describe('maaltijden', () => {
     expect(store.getState().groups).toHaveLength(1);
   });
 
+  it('groupEntries behandelt een groupId zonder bestaande groep als los', () => {
+    const store = setup();
+    store.setState({ entries: store.getState().entries.map((e) => (e.id === 'a' ? { ...e, groupId: 'weg' } : e)) });
+    const id = store.getState().groupEntries(['a', 'b'], 'Tosti');
+    expect(id).toEqual(expect.any(String));
+    expect(gid(store, 'a')).toBe(id);
+    expect(gid(store, 'b')).toBe(id);
+  });
+
   it('een groep van één valt weg', () => {
     const store = setup();
     store.getState().groupEntries(['a', 'b'], 'Tosti');

@@ -37,7 +37,7 @@ const per100 = (value: number, grams: number) => (value / grams) * 100;
 /** Het product achter een regel. Zonder bekend product ontstaat er een nieuw uit de waarden van de regel. */
 export function entryFood(entry: MealEntry, foods: Food[], makeId: () => string): Food {
   const known = entry.foodId ? foods.find((f) => f.id === entry.foodId) : undefined;
-  if (known) return known;
+  if (known && (known.unit ?? 'g') === (entry.unit ?? 'g')) return known;
   const food: Food = {
     id: makeId(),
     name: entry.name,

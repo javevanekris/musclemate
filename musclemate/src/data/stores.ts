@@ -317,7 +317,7 @@ export const createNutritionStore = () =>
         const clean = groupName(name);
         if (!clean || new Set(ids).size < 2) return null;
         const found = ids.map((id) => st.entries.find((e) => e.id === id)).filter((e): e is MealEntry => !!e);
-        if (found.length !== ids.length || found.some((e) => e.groupId || e.date !== found[0].date)) return null;
+        if (found.length !== ids.length || found.some((e) => (e.groupId && st.groups.some((g) => g.id === e.groupId)) || e.date !== found[0].date)) return null;
         const id = newId();
         set({
           groups: [...st.groups, { id, date: found[0].date, name: clean }],

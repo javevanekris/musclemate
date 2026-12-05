@@ -52,6 +52,19 @@ describe('entryFood', () => {
   it('met bekend product wordt dat product gebruikt', () => {
     expect(entryFood(broodRegel, [brood], id)).toBe(brood);
   });
+
+  it('met een product in een andere eenheid komt het product uit de regel', () => {
+    const food = entryFood(broodRegel, [{ ...brood, unit: 'ml' }], id);
+    expect(food.unit).toBeUndefined();
+    expect(food.id).toMatch(/^nieuw-/);
+    expect(macrosFor(food, 70)).toMatchObject({ kcal: 175 });
+  });
+
+  it('met een ml-regel en een g-product komt het product uit de regel', () => {
+    const food = entryFood({ ...broodRegel, unit: 'ml' }, [brood], id);
+    expect(food.unit).toBe('ml');
+    expect(food.id).toMatch(/^nieuw-/);
+  });
 });
 
 describe('dishFromEntries', () => {
