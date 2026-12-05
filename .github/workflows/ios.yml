@@ -191,11 +191,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Een push naar main zet de IPA in een nieuwe release, zodat iedereen hem
+      # Een build op main zet de IPA in een nieuwe release, zodat iedereen hem
       # zonder GitHub-account kan downloaden (zie README.md). De IPA bevat geen
       # persoonlijke gegevens: een ijking plakt de gebruiker zelf in de app.
       - name: Release maken
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
