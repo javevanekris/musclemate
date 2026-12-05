@@ -46,6 +46,16 @@ describe('Knoppen Wandelen en Fietsen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Wandelen' }));
     expect(screen.getByText('Een rit volgen kan alleen in de iPhone-app.')).toBeTruthy();
   });
+  it('als de metingen niet starten staat er een eigen melding met de instellingen', async () => {
+    const fake = fakeLocation();
+    setLocation({ ...fake.service, start: () => Promise.reject(new Error('uit')) });
+    await open('/training');
+    await fireEvent.press(screen.getByRole('button', { name: 'Wandelen' }));
+    expect(screen.getByText('De metingen starten niet. Staat Locatievoorzieningen aan?')).toBeTruthy();
+    expect(screen.queryByText('Een rit volgen kan alleen in de iPhone-app.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Instellingen' })).toBeTruthy();
+    expect(useRide.getState().ride).toBeNull();
+  });
   it('een lopende rit geeft Ga verder met je rit', async () => {
     useRide.getState().startRide('wandelen');
     await open('/training');
@@ -81,7 +91,7 @@ describe('Knoppen Wandelen en Fietsen', () => {
     setLocation({ ...fakeLocation().service, requestPermission: () => Promise.reject(new Error('kapot')) });
     await open('/training');
     await fireEvent.press(screen.getByRole('button', { name: 'Fietsen' }));
-    expect(screen.getByText('Een rit volgen kan alleen in de iPhone-app.')).toBeTruthy();
+    expect(screen.getByText('De metingen starten niet. Staat Locatievoorzieningen aan?')).toBeTruthy();
     expect(useRide.getState().ride).toBeNull();
   });
 });

@@ -39,12 +39,16 @@ const real: LocationService = {
     try {
       const fg = await Location.requestForegroundPermissionsAsync();
       if (!fg.granted) return 'denied';
-      // Zonder "altijd" meet hij alleen met het scherm aan; dat is geen reden om te weigeren.
-      await Location.requestBackgroundPermissionsAsync();
-      return 'granted';
     } catch {
       return 'unavailable';
     }
+    try {
+      // Zonder "altijd" meet hij alleen met het scherm aan; een fout of weigering hier is geen reden om te weigeren.
+      await Location.requestBackgroundPermissionsAsync();
+    } catch {
+      // Bij gebruik is al gegeven.
+    }
+    return 'granted';
   },
   async permissionState(): Promise<LocationPermissionState> {
     try {

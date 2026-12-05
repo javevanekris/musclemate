@@ -81,7 +81,7 @@ describe('metingen die niet starten', () => {
 
   it('start geen rit als de metingen niet starten', async () => {
     setLocation(failing());
-    expect(await startRide('fietsen')).toBe('unsupported');
+    expect(await startRide('fietsen')).toBe('failed');
     expect(useRide.getState().ride).toBeNull();
   });
 

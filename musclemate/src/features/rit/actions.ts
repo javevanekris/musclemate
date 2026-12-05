@@ -14,14 +14,14 @@ import { shareRide } from '../start/healthSync';
  * useRide.getState() aangeroepen; schermen importeren de acties uit dit bestand.
  */
 
-export type StartResult = 'started' | 'denied' | 'unsupported';
+export type StartResult = 'started' | 'denied' | 'unsupported' | 'failed';
 
-/** Vraagt toestemming en start rit en metingen. Zonder toestemming of locatiedienst start er niets. */
+/** Vraagt toestemming en start rit en metingen. Zonder toestemming of locatiedienst start er niets; 'failed' is een locatiedienst die er wel is maar niet start. */
 export async function startRide(kind: RideKind, now: Date = new Date()): Promise<StartResult> {
   if (!location.supported()) return 'unsupported';
   const permission = await location.requestPermission();
   if (permission === 'denied') return 'denied';
-  if (permission === 'unavailable') return 'unsupported';
+  if (permission === 'unavailable') return 'failed';
   const had = useRide.getState().ride !== null;
   useRide.getState().startRide(kind, now);
   try {
@@ -29,7 +29,7 @@ export async function startRide(kind: RideKind, now: Date = new Date()): Promise
   } catch {
     // Zonder metingen is een rit zinloos: niet laten staan (een rit die er al was blijft).
     if (!had) useRide.getState().clearRide();
-    return 'unsupported';
+    return 'failed';
   }
   return 'started';
 }

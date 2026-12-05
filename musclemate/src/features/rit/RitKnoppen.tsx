@@ -13,6 +13,7 @@ import { startRide, type StartResult } from "./actions";
 const MESSAGE: Record<Exclude<StartResult, "started">, string> = {
   denied: "Zonder toegang tot je locatie kan MuscleMate je rit niet volgen.",
   unsupported: "Een rit volgen kan alleen in de iPhone-app.",
+  failed: "De metingen starten niet. Staat Locatievoorzieningen aan?",
 };
 
 /** Lijnicoon in de stijl van de tabbalk. */
@@ -71,7 +72,7 @@ export function RitKnoppen() {
         setProblem(result);
       }
     } catch {
-      setProblem('unsupported');
+      setProblem('failed');
     } finally {
       busy.current = false;
     }
@@ -112,7 +113,7 @@ export function RitKnoppen() {
               <Txt size={15} accessibilityRole="alert">
                 {MESSAGE[problem]}
               </Txt>
-              {problem === "denied" ? (
+              {problem === "denied" || problem === "failed" ? (
                 <Button
                   title="Instellingen"
                   variant="text"
