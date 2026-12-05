@@ -6,7 +6,7 @@ import { useBody, useSettings, useSleep } from '@/data';
 import { toISODate } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import type { WeightEntry, Workout } from '@/domain/types';
-import { health } from '@/services/health';
+import { health, type RideWorkout } from '@/services/health';
 import { nightsToImport, readHealth, weightsToImport } from '@/services/health/sync';
 
 /*
@@ -72,6 +72,11 @@ export function useHealthSync() {
 /** Een opgeslagen training naar Apple Health, op de achtergrond. */
 export function shareWorkout(workout: Workout) {
   if (enabled()) health.saveWorkout(workout).catch(noop);
+}
+
+/** Een opgeslagen rit naar Apple Health, op de achtergrond. */
+export function shareRide(ride: RideWorkout) {
+  if (enabled()) health.saveRide(ride).catch(noop);
 }
 
 /** Een opgeslagen gewicht naar Apple Health, op de achtergrond. */

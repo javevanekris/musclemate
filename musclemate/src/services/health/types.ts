@@ -1,4 +1,4 @@
-import type { SleepNight, WeightEntry, Workout } from '@/domain/types';
+import type { RideKind, SleepNight, WeightEntry, Workout } from '@/domain/types';
 
 /** Uitkomst van toegang vragen: gegeven, geweigerd, of Apple Health bestaat hier niet (web, tests, geen HealthKit). */
 export type HealthAccess = 'granted' | 'denied' | 'unavailable';
@@ -14,6 +14,9 @@ export interface HealthStatus {
   write: { kind: 'workout' | 'bodyMass' | 'bodyFat'; state: HealthWriteState }[];
 }
 
+/** Een afgeronde wandel- of fietsrit voor Apple Health. */
+export interface RideWorkout { kind: RideKind; start: Date; end: Date; distanceKm: number; kcal: number }
+
 /** Apple Health. Alles blijft ook met de hand in te voeren; deze dienst is het gemak. */
 export interface HealthService {
   /** True als Apple Health op dit toestel bestaat. */
@@ -26,6 +29,7 @@ export interface HealthService {
   sleep(from: Date, to: Date): Promise<SleepNight[]>;
   weights(from: Date, to: Date): Promise<WeightEntry[]>;
   saveWorkout(workout: Workout): Promise<void>;
+  saveRide(ride: RideWorkout): Promise<void>;
   saveWeight(entry: WeightEntry): Promise<void>;
   status(): Promise<HealthStatus>;
 }
