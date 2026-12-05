@@ -5,14 +5,15 @@ import { useNutrition, useSettings } from '@/data';
 import { monthNl, timeHM, toISODate, weekdayLongNl } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { sumMacros } from '@/domain/nutrition';
-import type { MealEntry } from '@/domain/types';
 import { colors, radius, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, ProgressBar, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { entriesOn } from './day';
 import { amountText } from './food';
-import { NutrientTable } from './NutrientTable';
+import { Maaltijd } from './Maaltijd';
+import { dayItems } from './meals';
 import { plannedOn } from './plan';
+import { Regel } from './Regel';
 import { SupplementChecklist } from './SupplementChecklist';
 
 const COUNT = ['Nul', 'Een', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen', 'Tien'];
@@ -29,6 +30,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function Dag() {
   const all = useNutrition((s) => s.entries);
   const removeEntry = useNutrition((s) => s.removeEntry);
+  const groups = useNutrition((s) => s.groups);
   const planned = useNutrition((s) => s.planned);
   const eatPlanned = useNutrition((s) => s.eatPlanned);
   const settings = useSettings((s) => s.settings);
@@ -37,6 +39,7 @@ export function Dag() {
   const now = useFreshNow();
   const today = toISODate(now);
   const entries = entriesOn(all, today);
+  const items = dayItems(all, groups, today);
   const plannedToday = plannedOn(planned, today);
   const total = sumMacros(entries);
   const goal = settings.goalKcal;
@@ -73,12 +76,16 @@ export function Dag() {
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={barLabel(entries.length, share)}
+        accessibilityLabel={barLabel(items.length, share)}
         style={styles.bar}
       >
-        {entries.map((e) => (
-          <View key={e.id} style={[styles.block, { flexGrow: Math.max(e.kcal, 0) }]} />
-        ))}
+        {items.map((it) =>
+          it.kind === 'group' ? (
+            <View key={it.group.id} style={[styles.block, { flexGrow: Math.max(it.total.kcal, 0) }]} />
+          ) : (
+            <View key={it.entry.id} style={[styles.block, { flexGrow: Math.max(it.entry.kcal, 0) }]} />
+          ),
+        )}
         <View style={[styles.rest, { flexGrow: Math.max(goal - total.kcal, 0) }]} />
       </View>
 
@@ -117,22 +124,26 @@ export function Dag() {
         </View>
       ) : null}
 
-      {entries.length === 0 ? (
+      {items.length === 0 ? (
         <EmptyState title="Nog niets gegeten vandaag" hint="Voeg je eerste maaltijd toe met Eten toevoegen. Zoek een product, scan een barcode of voer het zelf in." />
       ) : (
         <View style={styles.list}>
-          {entries.map((e) => (
-            <Entry
-              key={e.id}
-              entry={e}
-              open={open === e.id}
-              onToggle={() => setOpen(open === e.id ? null : e.id)}
-              onRemove={() => {
-                setOpen(null);
-                removeEntry(e.id);
-              }}
-            />
-          ))}
+          {items.map((it) =>
+            it.kind === 'group' ? (
+              <Maaltijd key={it.group.id} group={it.group} entries={it.entries} time={it.time} total={it.total} />
+            ) : (
+              <Regel
+                key={it.entry.id}
+                entry={it.entry}
+                open={open === it.entry.id}
+                onToggle={() => setOpen(open === it.entry.id ? null : it.entry.id)}
+                onRemove={() => {
+                  setOpen(null);
+                  removeEntry(it.entry.id);
+                }}
+              />
+            ),
+          )}
         </View>
       )}
 
@@ -162,36 +173,6 @@ function Macro({ label, value, goal }: { label: string; value: number; goal: num
   );
 }
 
-function Entry({ entry, open, onToggle, onRemove }: { entry: MealEntry; open: boolean; onToggle: () => void; onRemove: () => void }) {
-  return (
-    <View style={styles.entry}>
-      <Tap
-        onPress={onToggle}
-        accessibilityLabel={`${entry.name}, ${nl(entry.kcal)} kcal`}
-        accessibilityState={{ expanded: open }}
-        style={styles.entryRow}
-      >
-        <Txt muted size={15} style={styles.time}>
-          {entry.time}
-        </Txt>
-        <Txt numberOfLines={1} style={styles.name}>
-          {entry.name}
-        </Txt>
-        <Cond size={22} weight={600}>
-          {nl(entry.kcal)}
-        </Cond>
-      </Tap>
-      {open ? (
-        <View style={styles.detail}>
-          <Txt muted size={14}>{amountText(entry.grams, entry.unit)}</Txt>
-          <NutrientTable macros={entry} />
-          <Button title="Verwijderen" variant="text" onPress={onRemove} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.sm },
   links: { flexDirection: 'row', columnGap: 14 },
@@ -210,10 +191,5 @@ const styles = StyleSheet.create({
   plannedText: { flex: 1, minWidth: 0 },
   eaten: { height: space.touch, paddingHorizontal: space.md, borderRadius: radius.chip, backgroundColor: colors.raised, justifyContent: 'center' },
   list: { paddingTop: 14 },
-  entry: { borderTopWidth: 1, borderTopColor: colors.line },
-  entryRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center' },
-  time: { width: 56 },
-  name: { flex: 1, minWidth: 0 },
-  detail: { paddingBottom: space.sm, alignItems: 'flex-start', rowGap: space.xs },
   spacer: { flex: 1, minHeight: space.lg },
 });
