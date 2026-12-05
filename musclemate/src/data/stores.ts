@@ -3,7 +3,7 @@ import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { timeHM, toISODate } from '../domain/dates';
 import { workoutEnd } from '../domain/strength';
-import { plausibleWeight } from '../domain/weight';
+import { minuteKey, plausibleWeight } from '../domain/weight';
 import type {
   CardioSession, Compound, Dish, Exercise, Food, ID, ISODate, Intake, LabDraw, LoggedSet, MealEntry, PlannedDraw, PlannedMeal, Pressure, Ride,
   Routine, Settings, SleepNight, Supplement, WeightEntry, Workout,
@@ -297,15 +297,21 @@ export const createNutritionStore = () =>
 export interface BodyState {
   /** Gesorteerd op tijdstip, oudste eerst. */
   weights: WeightEntry[];
+  /** Ids en minuutsleutels van verwijderde metingen, zodat een Health-sync ze niet terugzet. Recentste achteraan. */
+  removedWeights: string[];
   addWeight: (e: Omit<WeightEntry, 'id'> & { id?: string }) => void;
   removeWeight: (id: string) => void;
 }
+
+/** Zoveel verwijderde metingen (ids en minuutsleutels) onthoudt de body-store. */
+const MAX_REMOVED_WEIGHTS = 200;
 
 export const createBodyStore = () =>
   makeStore<BodyState>(
     'hs.body',
     (set) => ({
       weights: [],
+      removedWeights: [],
       // Een gewicht dat niet kan kloppen komt er niet in, waar het ook vandaan komt (weegschaal, hand of Apple Health).
       addWeight: (e) =>
         set((st) =>
@@ -313,15 +319,24 @@ export const createBodyStore = () =>
             ? { weights: [...st.weights, { ...e, id: e.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)) }
             : st,
         ),
-      removeWeight: (id) => set((st) => ({ weights: st.weights.filter((w) => w.id !== id) })),
+      removeWeight: (id) =>
+        set((st) => {
+          const gone = st.weights.find((w) => w.id === id);
+          const keys = gone ? [id, minuteKey(gone.at)] : [id];
+          const removedWeights = [...st.removedWeights.filter((k) => !keys.includes(k)), ...keys].slice(-MAX_REMOVED_WEIGHTS);
+          return { weights: st.weights.filter((w) => w.id !== id), removedWeights };
+        }),
     }),
-    (s) => ({ weights: s.weights }),
+    (s) => ({ weights: s.weights, removedWeights: s.removedWeights }),
     // Een eerdere build las de weegschaal verkeerd uit en bewaarde duizenden kilo's. Zo'n meting verdwijnt bij het laden.
     (persisted, current) => {
-      const saved = (persisted as Partial<BodyState> | undefined)?.weights;
+      const state = persisted as Partial<BodyState> | undefined;
+      const saved = state?.weights;
       if (saved === undefined) return current;
       const weights = Array.isArray(saved) ? saved.filter((w) => plausibleWeight(w?.weightKg)) : [];
-      return { ...current, weights };
+      const removed = state?.removedWeights;
+      const removedWeights = Array.isArray(removed) ? removed.filter((k) => typeof k === 'string') : [];
+      return { ...current, weights, removedWeights };
     },
   );
 
