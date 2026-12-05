@@ -1,4 +1,5 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { clearAllData, flushRide, memoryStorage, setStorage, useRide, useSettings, useTraining } from '@/data';
 import { setLocation } from '@/services/location';
@@ -58,5 +59,29 @@ describe('Knoppen Wandelen en Fietsen', () => {
     await open('/training');
     expect(screen.getByText('Ga verder met training')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ga verder met je rit' })).toBeTruthy();
+  });
+  it('een tweede tik tijdens de toestemmingsvraag start geen tweede rit', async () => {
+    let grant: (p: 'granted') => void = () => {};
+    const permission = new Promise<'granted'>((r) => (grant = r));
+    const fake = fakeLocation();
+    const start = jest.spyOn(fake.service, 'start');
+    setLocation({ ...fake.service, requestPermission: () => permission });
+    await open('/training');
+    const push = jest.spyOn(router, 'push');
+    await fireEvent.press(screen.getByRole('button', { name: 'Fietsen' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Wandelen' }));
+    await act(async () => grant('granted'));
+    expect(useRide.getState().ride?.kind).toBe('fietsen');
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(fake.running()).toBe('fietsen');
+    expect(screen).toHavePathname('/rit/bezig');
+    expect(push.mock.calls.filter(([to]) => to === '/rit/bezig')).toHaveLength(1);
+  });
+  it('een fout bij de toestemming geeft een melding', async () => {
+    setLocation({ ...fakeLocation().service, requestPermission: () => Promise.reject(new Error('kapot')) });
+    await open('/training');
+    await fireEvent.press(screen.getByRole('button', { name: 'Fietsen' }));
+    expect(screen.getByText('Een rit volgen kan alleen in de iPhone-app.')).toBeTruthy();
+    expect(useRide.getState().ride).toBeNull();
   });
 });

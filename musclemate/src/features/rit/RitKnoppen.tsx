@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -56,13 +56,24 @@ export function RitKnoppen() {
     "started"
   > | null>(null);
 
+  // Een ref: twee tikken in hetzelfde moment mogen niet allebei langs de controle komen.
+  const busy = useRef(false);
+
   const start = async (kind: RideKind) => {
-    const result = await startRide(kind);
-    if (result === "started") {
-      setProblem(null);
-      router.push("/rit/bezig");
-    } else {
-      setProblem(result);
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const result = await startRide(kind);
+      if (result === 'started') {
+        setProblem(null);
+        router.push('/rit/bezig');
+      } else {
+        setProblem(result);
+      }
+    } catch {
+      setProblem('unsupported');
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -85,7 +96,7 @@ export function RitKnoppen() {
                 <Tap
                   key={kind}
                   accessibilityLabel={title}
-                  onPress={() => start(kind)}
+                  onPress={() => void start(kind)}
                   style={styles.big}
                 >
                   <RideIcon kind={kind} />
