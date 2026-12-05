@@ -239,6 +239,16 @@ describe('Gezondheid', () => {
 });
 
 describe('het slot', () => {
+  it('blijft dicht als de toestelcontrole een fout geeft', async () => {
+    jest.spyOn(lock, 'level').mockRejectedValue(new Error('native fout'));
+    jest.spyOn(lock, 'authenticate').mockResolvedValue(false);
+    useMedical.setState({ labs: [hematocrit(0.53)] });
+    await open('/gezondheid');
+    await act(async () => {});
+    expect(useLock.getState().status).toBe('locked');
+    expect(screen.queryByText('Hematocriet boven het bereik')).toBeNull();
+  });
+
   it('houdt de inhoud verborgen tot Face ID lukt en gaat dicht op de achtergrond', async () => {
     jest.spyOn(lock, 'level').mockResolvedValue('biometrie');
     const authenticate = jest.spyOn(lock, 'authenticate').mockResolvedValue(false);

@@ -25,7 +25,8 @@ export const useLock = create<LockStore>()((set, get) => ({
   status: 'checking',
   busy: false,
   check: async () => {
-    const level = await lock.level().catch(() => 'geen' as const);
+    // Een fout is geen "geen toegangscode": dan blijft het dicht en kan de gebruiker nog steeds ontgrendelen.
+    const level = await lock.level().catch(() => 'toegangscode' as const);
     if (get().status === 'checking') set({ status: level === 'geen' ? 'unprotected' : 'locked' });
   },
   unlock: async () => {
