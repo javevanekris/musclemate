@@ -32,6 +32,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setHealth(null);
+  setLocation(null);
   setScale(null);
   setBluetooth(null);
   jest.restoreAllMocks();
