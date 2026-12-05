@@ -65,6 +65,13 @@ describe('bloedwaarden', () => {
     expect(markerSeries(labs, 'psa')).toEqual([]);
   });
 
+  it('geeft elk punt het id van zijn afname, ook bij twee afnames op dezelfde dag', () => {
+    const same = [draw('x', '2026-12-03', [value('hematocriet', 0.45)]), draw('y', '2026-12-03', [value('hematocriet', 0.47)])];
+    const ids = markerSeries(same, 'hematocriet').map((p) => p.drawId);
+    expect(new Set(ids)).toEqual(new Set(['x', 'y']));
+    expect(ids).toHaveLength(2);
+  });
+
   it('vat samen in de volgorde van de vaste lijst, eigen waarden achteraan', () => {
     const list = markerSummaries(labs);
     expect(list.map((m) => m.key)).toEqual(['hematocriet', 'alt', 'eigen:vitamine-d']);

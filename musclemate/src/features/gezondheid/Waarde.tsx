@@ -94,7 +94,7 @@ export function Waarde() {
           const pointOut = outOfRange(p.value);
           const pointRange = rangeText(p.value);
           return (
-            <View key={p.date} style={[shared.entry, shared.entryRow]}>
+            <View key={p.drawId} style={[shared.entry, shared.entryRow]}>
               <View style={shared.entryText}>
                 <Txt numberOfLines={1}>{dayNl(p.date, now)}</Txt>
                 <Txt muted={!pointOut} size={14} numberOfLines={1} style={pointOut ? shared.alert : null}>
