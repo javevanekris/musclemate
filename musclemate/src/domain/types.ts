@@ -22,7 +22,9 @@ export interface Macros { kcal: number; protein: number; carbs: number; fat: num
 /** Eenheid van een hoeveelheid eten. Zonder eenheid is het gram. Bij 'ml' gelden de waarden per 100 ml en staat in `grams` en `portionG` het aantal milliliter. */
 export type AmountUnit = 'g' | 'ml';
 export interface Food { id: ID; name: string; brand?: string; kcal100: number; protein100: number; carbs100: number; fat100: number; sugar100?: number; satFat100?: number; fiber100?: number; salt100?: number; portionG: number; unit?: AmountUnit; barcode?: string; source: 'eigen' | 'openfoodfacts' }
-export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; unit?: AmountUnit; foodId?: ID; dishId?: ID } // time 'HH:mm'
+export interface MealEntry extends Macros { id: ID; date: ISODate; time: string; name: string; grams: number; unit?: AmountUnit; foodId?: ID; dishId?: ID; groupId?: ID } // time 'HH:mm'
+/** Een naam voor regels van één dag die samen één maaltijd zijn. De regels wijzen er met `groupId` naar. */
+export interface MealGroup { id: ID; date: ISODate; name: string }
 export interface Dish { id: ID; name: string; favorite: boolean; ingredients: { food: Food; grams: number }[] }
 /** Een maaltijd die voor een dag is ingepland: dezelfde vorm als MealEntry, zonder tijd. */
 export interface PlannedMeal extends Macros { id: ID; date: ISODate; name: string; grams: number; unit?: AmountUnit; foodId?: ID; dishId?: ID }

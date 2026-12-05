@@ -176,7 +176,7 @@ export function loadDemoData(now: Date): void {
     entries: demoMeals(now), foods: [], dishes: [],
     supplements: DEMO_SUPPLEMENTS,
     supplementLog: { [toISODate(now)]: ['demo-s-creatine', 'demo-s-vitamine-d'] },
-    planned: demoPlanned(now),
+    planned: demoPlanned(now), groups: [],
   });
   useBody.setState({ weights: demoWeights(now) });
   useSleep.setState({ nights: demoSleep(now) });
@@ -188,7 +188,7 @@ export function clearAllData(): void {
   unlockFailedStores();
   useSettings.setState({ settings: defaultSettings });
   useTraining.setState({ exercises: seedExercises, routines: seedRoutines, workouts: [], active: null, cardio: [], rides: [] });
-  useNutrition.setState({ entries: [], foods: [], dishes: [], supplements: [], supplementLog: {}, planned: [] });
+  useNutrition.setState({ entries: [], foods: [], dishes: [], supplements: [], supplementLog: {}, planned: [], groups: [] });
   useBody.setState({ weights: [] });
   useSleep.setState({ nights: [] });
   useMedical.setState({ labs: [], planned: [], pressures: [], compounds: [], intakes: [] });
