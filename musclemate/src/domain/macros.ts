@@ -18,6 +18,15 @@ export function gramsFromSplit(kcal: number, split: MacroSplit): MacroGrams {
   };
 }
 
+/** Alle grammen met dezelfde factor, elk afgerond: zo blijft de verhouding zo precies als hele grammen toelaten. */
+export function scaleGrams(grams: MacroGrams, factor: number): MacroGrams {
+  return {
+    proteinG: Math.round(grams.proteinG * factor),
+    carbsG: Math.round(grams.carbsG * factor),
+    fatG: Math.round(grams.fatG * factor),
+  };
+}
+
 /** Hoe de calorieën naast het eiwit over koolhydraten en vet gaan: gewichten naar kcal-aandeel, niet naar gram. */
 export interface CarbsFatWeights { carbs: number; fat: number }
 

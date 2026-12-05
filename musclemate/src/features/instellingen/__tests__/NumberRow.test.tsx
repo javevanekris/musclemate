@@ -137,6 +137,38 @@ describe('ongeldige eindtekst', () => {
   });
 });
 
+describe('terugzetten', () => {
+  /** Slaapdoel: opgeslagen 465 minuten (7,75 uur), getoond als "7,8". */
+  function Sleep({ log }: { log: { min: number } }) {
+    const [min, setMin] = useState(log.min);
+    return (
+      <NumberRow
+        label="Slaap"
+        value={(min / 60).toFixed(1).replace('.', ',')}
+        error={ERROR}
+        onCommit={(text) => {
+          const n = Number(text.replace(',', '.'));
+          if (!(n > 0 && n <= 16)) return false;
+          log.min = Math.round(n * 10) * 6;
+          setMin(log.min);
+          return true;
+        }}
+      />
+    );
+  }
+
+  it('zet niets terug als er tijdens het typen niets is bewaard: 465 minuten blijft 465', async () => {
+    const log = { min: 465 };
+    await render(<Sleep log={log} />);
+    const input = screen.getByLabelText('Slaap');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, 'veel');
+    await fireEvent(input, 'blur');
+    expect(log.min).toBe(465);
+    expect(screen.getByText(ERROR)).toBeTruthy();
+  });
+});
+
 describe('gevonden bugs', () => {
   it('aantikken en weer verlaten zonder te typen bewaart niets', async () => {
     const onCommit = jest.fn(() => false);

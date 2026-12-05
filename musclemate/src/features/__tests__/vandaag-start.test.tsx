@@ -396,7 +396,7 @@ describe('Instellingen', () => {
     expect(screen.getByText('27 / 44 / 29')).toBeTruthy();
     await fireEvent(screen.getByLabelText('Calorieën'), 'focus');
     await fireEvent.changeText(screen.getByLabelText('Calorieën'), '3000');
-    expect(settings()).toMatchObject({ goalKcal: 3000, goalProteinG: 203, goalCarbsG: 330, goalFatG: 97 });
+    expect(settings()).toMatchObject({ goalKcal: 3000, goalProteinG: 200, goalCarbsG: 325, goalFatG: 94 });
     expect(screen.getByText('27 / 44 / 29')).toBeTruthy();
   });
 
@@ -411,6 +411,45 @@ describe('Instellingen', () => {
     expect(Math.abs(s.goalProteinG * 4 + s.goalCarbsG * 4 + s.goalFatG * 9 - 2400)).toBeLessThanOrEqual(10);
     // Koolhydraten en vet blijven in dezelfde verhouding (1040 : 675 kcal).
     expect((s.goalCarbsG * 4) / (s.goalFatG * 9)).toBeCloseTo(1040 / 675, 1);
+  });
+
+  describe('macrodoelen blijven exact bij het typen', () => {
+    const grams = () => {
+      const s = settings();
+      return [s.goalKcal, s.goalProteinG, s.goalCarbsG, s.goalFatG];
+    };
+    beforeEach(() => useSettings.getState().update({ goalKcal: 2400, goalProteinG: 160, goalCarbsG: 260, goalFatG: 75 }));
+
+    it('hetzelfde kcal-doel nog eens typen verandert niets', async () => {
+      await open('/instellingen');
+      await fireEvent(screen.getByLabelText('Calorieën'), 'focus');
+      await fireEvent.changeText(screen.getByLabelText('Calorieën'), '2400');
+      await fireEvent(screen.getByLabelText('Calorieën'), 'blur');
+      expect(grams()).toEqual([2400, 160, 260, 75]);
+    });
+
+    it('een afgebroken invoer (2500, 25000, verlaten) eindigt precies op de oude doelen', async () => {
+      await open('/instellingen');
+      await fireEvent(screen.getByLabelText('Calorieën'), 'focus');
+      for (const text of ['2500', '25000']) await fireEvent.changeText(screen.getByLabelText('Calorieën'), text);
+      await fireEvent(screen.getByLabelText('Calorieën'), 'blur');
+      expect(grams()).toEqual([2400, 160, 260, 75]);
+    });
+
+    it('hetzelfde eiwitdoel nog eens typen verandert niets', async () => {
+      await open('/instellingen');
+      await fireEvent(screen.getByLabelText('Eiwit'), 'focus');
+      await fireEvent.changeText(screen.getByLabelText('Eiwit'), '160');
+      await fireEvent(screen.getByLabelText('Eiwit'), 'blur');
+      expect(grams()).toEqual([2400, 160, 260, 75]);
+    });
+
+    it('een ander kcal-doel schaalt elk gewicht precies mee', async () => {
+      await open('/instellingen');
+      await fireEvent(screen.getByLabelText('Calorieën'), 'focus');
+      await fireEvent.changeText(screen.getByLabelText('Calorieën'), '3000');
+      expect(grams()).toEqual([3000, 200, 325, 94]);
+    });
   });
 
   it('een kcal-doel van 2.500 wordt 2500', async () => {

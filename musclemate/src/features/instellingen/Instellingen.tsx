@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { clearAllData, loadDemoData, useSettings } from '@/data';
 import { decimal, nl, parseDecimal } from '@/domain/format';
-import { carbsFatWeights, goalSplit, gramsFromProtein, gramsFromSplit, splitText } from '@/domain/macros';
+import { carbsFatWeights, gramsFromProtein, gramsFromSplit, goalSplit, scaleGrams, splitText } from '@/domain/macros';
 import { artifactText, isArtifact } from '@/platform/target';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, Header, PlateChip, Row, Screen, Tap, Txt } from '@/ui';
@@ -64,8 +64,12 @@ export function Instellingen() {
           value={nl(settings.goalKcal)}
           error="Vul 500 tot 10.000 kcal in"
           onCommit={whole(500, 10000, (n) => {
-            // De verdeling blijft: alle grammen gaan mee met het nieuwe kcal-doel.
-            const g = gramsFromSplit(n, goalSplit(settings));
+            // Hetzelfde doel nog eens typen verandert niets (ook niet door afronden).
+            if (n === settings.goalKcal) return;
+            // Alle grammen schalen exact mee met het nieuwe kcal-doel.
+            const g = settings.goalKcal > 0
+              ? scaleGrams({ proteinG: settings.goalProteinG, carbsG: settings.goalCarbsG, fatG: settings.goalFatG }, n / settings.goalKcal)
+              : gramsFromSplit(n, goalSplit(settings));
             update({ goalKcal: n, goalProteinG: g.proteinG, goalCarbsG: g.carbsG, goalFatG: g.fatG });
           })}
         />
@@ -76,7 +80,8 @@ export function Instellingen() {
           value={nl(settings.goalProteinG)}
           error="Vul 20 tot 500 gram in"
           onCommit={whole(20, 500, (n) => {
-            // De kcal blijven: koolhydraten en vet delen de rest in hun huidige verhouding.
+            if (n === settings.goalProteinG) return;
+            // De kcal blijven: koolhydraten en vet delen de rest in hun huidige (exacte) verhouding.
             const g = gramsFromProtein(settings.goalKcal, n, carbsFatWeights({ carbsG: settings.goalCarbsG, fatG: settings.goalFatG }));
             update({ goalProteinG: n, goalCarbsG: g.carbsG, goalFatG: g.fatG });
           })}

@@ -39,6 +39,9 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
   const done = useRef(false);
   // De tekst die tijdens het typen al is bewaard, en de waarde van bij het aantikken om naar terug te gaan.
   const saved = useRef<string | null>(null);
+  // Is er sinds het aantikken iets bewaard? Alleen dan valt er iets terug te zetten; een afgeronde weergave ("7,8" voor
+  // 465 minuten) mag een nauwkeuriger bewaarde waarde nooit overschrijven.
+  const wrote = useRef(false);
   const focusValue = useRef(value);
   const latest = useRef({ draft, onCommit });
   latest.current = { draft, onCommit };
@@ -47,7 +50,7 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
   useEffect(
     () => () => {
       const { draft: text, onCommit: commitText } = latest.current;
-      if (text !== null && !done.current && saved.current !== text && text !== focusValue.current) commitText(focusValue.current);
+      if (text !== null && !done.current && saved.current !== text && text !== focusValue.current) { if (wrote.current) commitText(focusValue.current); }
     },
     [],
   );
@@ -57,7 +60,7 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
     done.current = true;
     // Aantikken en weer verlaten zonder te typen is geen invoer; een bewaarde tekst is al verwerkt.
     const ok = saved.current === draft || draft === focusValue.current;
-    if (!ok) onCommit(focusValue.current);
+    if (!ok && wrote.current) onCommit(focusValue.current);
     setInvalid(!ok);
     setDraft(null);
   };
@@ -78,13 +81,16 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
               if (draft === null) {
                 focusValue.current = value;
                 saved.current = null;
+                wrote.current = false;
               }
               setDraft(text);
               saved.current = onCommit(text) ? text : null;
+              if (saved.current !== null) wrote.current = true;
             }}
             onFocus={() => {
               done.current = false;
               saved.current = null;
+              wrote.current = false;
               focusValue.current = value;
               setDraft(value);
             }}
