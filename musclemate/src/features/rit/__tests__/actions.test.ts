@@ -34,6 +34,21 @@ async function ride(kind: 'fietsen' | 'wandelen', kmh: number, sec: number) {
   return fake;
 }
 
+describe('rit opslaan mislukt', () => {
+  it('zet de rit terug als bewaren faalt', async () => {
+    await ride('fietsen', 20, 60);
+    flushRide();
+    const original = useRide.getState().ride;
+    const add = jest.spyOn(useTraining.getState(), 'addCardio').mockImplementation(() => {
+      throw new Error('vol');
+    });
+    await expect(saveRide(true)).rejects.toThrow('vol');
+    add.mockRestore();
+    expect(useRide.getState().ride).toEqual(original);
+    expect(useTraining.getState().cardio).toHaveLength(0);
+  });
+});
+
 describe('rit starten', () => {
   it('zonder locatiedienst start er geen rit', async () => {
     setLocation(null);

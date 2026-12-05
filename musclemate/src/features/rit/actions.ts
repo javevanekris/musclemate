@@ -77,33 +77,43 @@ const round = (value: number, decimals: number) => Math.round(value * 10 ** deci
 export async function saveRide(counts: boolean, now: Date = new Date()): Promise<ID | null> {
   const ride = useRide.getState().ride;
   if (!ride) return null;
+  let savedId: ID;
   // Meteen leeg: een tweede tik vindt geen rit meer en kan niets dubbel opslaan.
   useRide.getState().clearRide();
-  const { kg } = rideWeight();
-  const summary = summarize(ride.kind, ride.points, kg);
-  const span = rideSpan(ride, now);
-  const id = newId();
-  // Zonder punten is er geen route om te bewaren.
-  const routeId = ride.points.length ? newId() : undefined;
-  useTraining.getState().addCardio({
-    id,
-    at: span.start.toISOString(),
-    kind: ride.kind,
-    intensity: summary.intensity,
-    minutes: Math.max(1, Math.round(summary.movingSec / 60)),
-    distanceKm: round(summary.distanceKm, 2),
-    kcal: summary.kcal,
-    movingSec: summary.movingSec,
-    stoppedSec: summary.stoppedSec,
-    maxKmh: round(summary.maxKmh, 1),
-    splits: summary.splits,
-    ...(routeId ? { routeId } : {}),
-    ...(counts ? {} : { counts: false }),
-  });
+  let summary: ReturnType<typeof summarize>;
+  let span: { start: Date; end: Date };
+  let routeId: ID | undefined;
+  try {
+    summary = summarize(ride.kind, ride.points, rideWeight().kg);
+    span = rideSpan(ride, now);
+    const id = newId();
+    // Zonder punten is er geen route om te bewaren.
+    routeId = ride.points.length ? newId() : undefined;
+    useTraining.getState().addCardio({
+      id,
+      at: span.start.toISOString(),
+      kind: ride.kind,
+      intensity: summary.intensity,
+      minutes: Math.max(1, Math.round(summary.movingSec / 60)),
+      distanceKm: round(summary.distanceKm, 2),
+      kcal: summary.kcal,
+      movingSec: summary.movingSec,
+      stoppedSec: summary.stoppedSec,
+      maxKmh: round(summary.maxKmh, 1),
+      splits: summary.splits,
+      ...(routeId ? { routeId } : {}),
+      ...(counts ? {} : { counts: false }),
+    });
+    savedId = id;
+  } catch (e) {
+    // Er is niets bewaard: de rit terug, zodat de gebruiker het opnieuw kan proberen.
+    useRide.setState({ ride });
+    throw e;
+  }
   // De sessie staat er eerst: wordt de app tijdens het wegschrijven van de route gestopt, dan is de rit niet kwijt
   // (een ontbrekende route laadt als null).
   if (routeId) await saveRoute(routeId, ride.points);
   shareRide({ kind: ride.kind, start: span.start, end: span.end, distanceKm: summary.distanceKm, kcal: summary.kcal });
   await location.stop();
-  return id;
+  return savedId;
 }

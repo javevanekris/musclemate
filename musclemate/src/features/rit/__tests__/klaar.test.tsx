@@ -4,6 +4,7 @@ import { clearAllData, flushRide, memoryStorage, setStorage, useRide, useSetting
 import { setLocation } from '@/services/location';
 import { fakeLocation } from '@/services/location/testing';
 
+import * as actions from '../actions';
 import { startRide } from '../actions';
 import { NOW, trackFixes, weigh } from './helpers';
 
@@ -70,21 +71,31 @@ describe('Scherm Rit klaar', () => {
     expect(screen).toHavePathname('/training/cardio');
   });
 
-  it('tweede tik op Opslaan slaat niets dubbel op', async () => {
-    const fake = fakeLocation();
-    setLocation(fake.service);
-    await startRide('fietsen');
-    useRide.getState().addFixes(trackFixes('fietsen', 20, 600));
-    // Het stoppen van de metingen hangt: de eerste tik is nog bezig als de tweede komt.
-    let release: () => void = () => {};
-    const stop = jest.spyOn(fake.service, 'stop').mockImplementation(() => new Promise<void>((r) => (release = r)));
+  it('tweede tik op Opslaan start geen tweede opslag', async () => {
+    await rideWith('fietsen', 20, 600);
+    // De eerste opslag hangt; de tweede tik moet langs de busy-controle worden tegengehouden.
+    const save = jest.spyOn(actions, 'saveRide').mockImplementation(() => new Promise(() => {}));
     await open('/rit/klaar');
-    const save = screen.getByText('Opslaan');
-    await fireEvent.press(save);
-    await fireEvent.press(save);
-    await act(async () => release());
-    expect(stop).toHaveBeenCalledTimes(1);
-    expect(useTraining.getState().cardio).toHaveLength(1);
+    const button = screen.getByText('Opslaan');
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+    expect(save).toHaveBeenCalledTimes(1);
+    save.mockRestore();
+  });
+
+  it('bij een fout blijft de rit staan en komt er een foutregel', async () => {
+    await rideWith('fietsen', 20, 600);
+    const before = useRide.getState().ride;
+    const add = jest.spyOn(useTraining.getState(), 'addCardio').mockImplementation(() => {
+      throw new Error('vol');
+    });
+    await open('/rit/klaar');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(screen.getByText('Het lukt nu niet. Je rit is nog niet weg, probeer het opnieuw.')).toBeTruthy();
+    expect(screen.getByText('Fietsrit klaar')).toBeTruthy();
+    expect(useRide.getState().ride).toEqual(before);
+    expect(screen).toHavePathname('/rit/klaar');
+    add.mockRestore();
   });
 
   it('Weggooien vraagt eerst', async () => {

@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useRide } from '@/data';
+import type { ActiveRide } from '@/data';
 import { monthNl, timeHM, weekdayLongNl } from '@/domain/dates';
 import { summarize } from '@/domain/ride';
 import { colors, space } from '@/theme/tokens';
@@ -17,7 +18,10 @@ import { Tussentijden } from './Tussentijden';
 
 /** Rit klaar: samenvatting van de lopende rit. Opslaan bewaart hem als cardiosessie, weggooien vraagt eerst. */
 export function Klaar() {
-  const ride = useRide((s) => s.ride);
+  const live = useRide((s) => s.ride);
+  // Bij Opslaan en Weggooien leegt de store de rit meteen; het scherm tekent dan verder vanuit deze kopie.
+  const [snapshot, setSnapshot] = useState<ActiveRide | null>(null);
+  const ride = snapshot ?? live;
   const [counts, setCounts] = useState(true);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [problem, setProblem] = useState(false);
@@ -49,12 +53,22 @@ export function Klaar() {
     if (busy.current) return;
     busy.current = true;
     setProblem(false);
+    setSnapshot(ride);
     try {
       const id = await saveRide(counts);
-      if (id === null) setProblem(true);
-      else router.replace('/training/cardio');
+      if (id === null) {
+        setSnapshot(null);
+        setProblem(true);
+      } else router.replace('/training/cardio');
     } catch {
-      setProblem(true);
+      if (useRide.getState().ride) {
+        // Er is niets bewaard en de rit staat er nog: opnieuw proberen kan.
+        setSnapshot(null);
+        setProblem(true);
+      } else {
+        // De sessie staat er al; alleen de route of het stoppen van de metingen mislukte.
+        router.replace('/training/cardio');
+      }
     } finally {
       busy.current = false;
     }
@@ -63,12 +77,13 @@ export function Klaar() {
   const discard = async () => {
     if (busy.current) return;
     busy.current = true;
+    setSnapshot(ride);
     try {
       await discardRide();
-      router.dismissTo('/training');
     } catch {
-      setProblem(true);
+      // De rit is al weg; alleen het stoppen van de metingen mislukte.
     } finally {
+      router.dismissTo('/training');
       busy.current = false;
     }
   };
