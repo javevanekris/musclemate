@@ -3,6 +3,7 @@ export interface KeyValueStorage {
   getItem(key: string): string | null | Promise<string | null>;
   setItem(key: string, value: string): void | Promise<void>;
   removeItem(key: string): void | Promise<void>;
+  getAllKeys(): string[] | Promise<string[]>;
 }
 
 /** Opslag in het geheugen (tests, terugval). Synchroon, dus stores herstellen direct. */
@@ -16,6 +17,7 @@ export function memoryStorage(): KeyValueStorage {
     removeItem: (key) => {
       map.delete(key);
     },
+    getAllKeys: () => [...map.keys()],
   };
 }
 
@@ -23,6 +25,7 @@ type AsyncStorageLike = {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
+  getAllKeys(): Promise<readonly string[]>;
 };
 
 const fallback = memoryStorage();
@@ -60,6 +63,10 @@ export const deviceStorage: KeyValueStorage = {
     const s = device();
     if (s) await s.removeItem(key);
     else await fallback.removeItem(key);
+  },
+  getAllKeys: async () => {
+    const s = device();
+    return s ? [...(await s.getAllKeys())] : fallback.getAllKeys();
   },
 };
 
@@ -122,6 +129,7 @@ export const storageProxy: KeyValueStorage = {
   getItem: (key) => guarded('read', key, true, () => current.getItem(key)) as string | null | Promise<string | null>,
   setItem: (key, value) => guarded('write', key, false, () => current.setItem(key, value)) as void | Promise<void>,
   removeItem: (key) => guarded('remove', key, false, () => current.removeItem(key)) as void | Promise<void>,
+  getAllKeys: async () => ((await guarded('read', '*', false, () => current.getAllKeys())) ?? []) as string[],
 };
 
 /** Korte unieke id: tijd plus willekeur. */

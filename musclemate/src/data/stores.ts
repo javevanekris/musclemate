@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { create, type StateCreator } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { timeHM, toISODate } from '../domain/dates';
 import { workoutEnd } from '../domain/strength';
 import { plausibleWeight } from '../domain/weight';
@@ -51,33 +51,42 @@ function makeStore<S extends object>(
   const write = (k: string, v: string) => (track.state === 'ready' ? storageProxy.setItem(k, v) : undefined);
   // Met writeMs schrijft de eerste wijziging meteen en daarna hooguit eens per writeMs de laatste stand (trailing).
   let lastWrite = -Infinity;
-  let pending: { k: string; v: string } | null = null;
+  let pending: { k: string; value: StorageValue<unknown> } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
     clearTimeout(timer);
     timer = undefined;
     if (!pending) return;
-    const { k, v } = pending;
+    const { k, value } = pending;
     pending = null;
     lastWrite = Date.now();
-    write(k, v);
+    write(k, JSON.stringify(value)); // pas hier serialiseren: tussentijdse standen kosten niets
   };
-  const gated = {
-    getItem: storageProxy.getItem,
-    setItem: (k: string, v: string) => {
-      if (!opts?.writeMs) return write(k, v);
-      pending = { k, v };
+  const deferred: PersistStorage<unknown> = {
+    getItem: (k) => {
+      const parse = (raw: string | null) => (raw == null ? null : (JSON.parse(raw) as StorageValue<unknown>));
+      const raw = storageProxy.getItem(k);
+      return raw instanceof Promise ? raw.then(parse) : parse(raw);
+    },
+    setItem: (k, value) => {
+      if (!opts?.writeMs) return;
+      pending = { k, value };
       const wait = lastWrite + opts.writeMs - Date.now();
       if (wait <= 0) return flush();
       clearTimeout(timer); // een oude handle (andere klok) mag het plannen niet blokkeren
       timer = setTimeout(flush, wait);
     },
+    removeItem: (k) => void storageProxy.removeItem(k),
+  };
+  const gated = {
+    getItem: storageProxy.getItem,
+    setItem: write,
     removeItem: storageProxy.removeItem,
   };
   const store = create<S>()(
     persist(init, {
       name,
-      storage: createJSONStorage(() => gated),
+      storage: opts?.writeMs ? deferred : createJSONStorage(() => gated),
       version: STORAGE_VERSION,
       migrate: keepAsIs,
       ...(merge ? { merge: (persisted: unknown, current: S) => merge(persisted, current) } : {}),

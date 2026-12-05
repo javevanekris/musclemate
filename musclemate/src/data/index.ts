@@ -8,4 +8,4 @@ export {
 export type { ActiveRide, BodyState, MedicalState, NutritionState, RideState, SettingsState, SleepState, TrainingState } from './stores';
 export { clearAllData, loadDemoData } from './demo';
 export { activeReference, builtinReference, setBuiltinReference } from './builtinReference';
-export { loadRoute, removeRoute, routeKey, saveRoute } from './routes';
+export { loadRoute, removeAllRoutes, removeRoute, routeKey, saveRoute } from './routes';

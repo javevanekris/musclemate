@@ -26,6 +26,13 @@ export async function loadRoute(id: ID): Promise<RidePoint[] | null> {
   }
 }
 
+/** Haalt elke bewaarde route weg, ook als er geen sessie meer naar verwijst. */
+export async function removeAllRoutes(): Promise<void> {
+  const prefix = routeKey('');
+  const keys = await storageProxy.getAllKeys();
+  await Promise.all(keys.filter((k) => k.startsWith(prefix)).map((k) => storageProxy.removeItem(k)));
+}
+
 export async function removeRoute(id: ID): Promise<void> {
   try {
     await storageProxy.removeItem(routeKey(id));

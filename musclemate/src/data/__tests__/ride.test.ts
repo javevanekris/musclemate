@@ -60,6 +60,43 @@ describe('Lopende rit', () => {
   });
 });
 
+describe('Wegschrijven en wissen', () => {
+  it('serialiseert pas bij het wegschrijven: binnen het venster een keer, met de laatste punten', () => {
+    const setItem = jest.spyOn(storage, 'setItem');
+    useRide.getState().startRide('fietsen');
+    expect(setItem).toHaveBeenCalledTimes(1);
+    const stringify = jest.spyOn(JSON, 'stringify');
+    useRide.getState().addFixes(fixes(2));
+    useRide.getState().addFixes(fixes(2, 3));
+    useRide.getState().addFixes(fixes(2, 6));
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(stringify).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(RIDE_WRITE_MS);
+    expect(setItem).toHaveBeenCalledTimes(2);
+    expect(stringify).toHaveBeenCalledTimes(1);
+    expect(storedPoints()).toHaveLength(6);
+    stringify.mockRestore();
+  });
+
+  it('clearAllData wist de bewaarde rit ook als het lezen ervan mislukte', async () => {
+    const errors: unknown[] = [];
+    const stop = onStorageError((e) => errors.push(e));
+    await storage.setItem('hs.rit', '{');
+    await rehydrateAll();
+    clearAllData();
+    stop();
+    expect(errors.length).toBeGreaterThan(0);
+    expect(JSON.parse(storage.getItem('hs.rit') as string).state.ride).toBeNull();
+  });
+
+  it('clearAllData wist ook routes waar geen sessie meer naar verwijst', async () => {
+    await saveRoute('wees', fixes(2));
+    clearAllData();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(await loadRoute('wees')).toBeNull();
+  });
+});
+
 describe('Routes', () => {
   it('removeCardio verwijdert ook de route', async () => {
     await saveRoute('r1', fixes(2));
