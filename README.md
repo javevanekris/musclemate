@@ -1,6 +1,6 @@
 # MuscleMate
 
-Een iPhone-app voor krachttraining, voeding, cardio en lichaamsgewicht. Gemaakt door [@javevanekris](https://github.com/javevanekris).
+Een app voor iPhone en Android voor krachttraining, voeding, cardio en lichaamsgewicht. Gemaakt door [@javevanekris](https://github.com/javevanekris).
 
 De app is gebouwd met Expo (React Native) en draait zonder Mac en zonder betaald Apple Developer-account. Je zet hem zelf op je iPhone met iTunes en Impactor.
 
@@ -43,6 +43,17 @@ De app is gebouwd met Expo (React Native) en draait zonder Mac en zonder betaald
 
 Met een gratis Apple ID verloopt de installatie na 7 dagen. De app opent dan niet meer. Installeer dezelfde of een nieuwere IPA opnieuw met Impactor, over de bestaande app heen. Een gratis Apple ID mag maximaal 3 apps tegelijk op deze manier geïnstalleerd hebben.
 
+## MuscleMate op Android
+
+De Android-versie is gemaakt op basis van een fork van [@JavaDi1236](https://github.com/JavaDi1236). Hij leest stappen, slaap en gewicht via Health Connect.
+
+1. Open de [nieuwste release](https://github.com/javevanekris/musclemate/releases/latest) op je telefoon en download `MuscleMate.apk`.
+2. Open het bestand. Vraagt Android om apps uit onbekende bronnen toe te staan, sta dat dan toe voor je browser of bestandsbeheer.
+3. Tik op Installeren en open MuscleMate.
+4. Wil je Health Connect koppelen, installeer of update dan Health Connect in de Play Store (op Android 14 en nieuwer zit het er al in).
+
+De APK draait op Android 8 en nieuwer, op telefoons met een 64-bits processor (arm64). Een nieuwe versie installeer je over de oude heen; je gegevens blijven staan. Op Android ontbreekt de kaart bij een rit nog.
+
 ## Meer lezen
 
 - [SIDELOAD.md](SIDELOAD.md): de uitgebreide gids, met wat je controleert na de eerste installatie.
@@ -51,7 +62,7 @@ Met een gratis Apple ID verloopt de installatie na 7 dagen. De app opent dan nie
 
 ## Zelf bouwen
 
-De IPA komt uit de workflow `.github/workflows/ios.yml` in GitHub Actions. Elke push naar `main` die iets in `musclemate/` wijzigt, bouwt de app en zet de IPA in een nieuwe release. Lokaal draait de web-versie met `npm --prefix musclemate run web`, en de tests met `npm --prefix musclemate test`.
+De IPA komt uit de workflow `.github/workflows/ios.yml` in GitHub Actions. Elke push naar `main` die iets in `musclemate/` wijzigt, bouwt de app en zet de IPA in een nieuwe release. De workflow `.github/workflows/android.yml` zet de APK erbij. Lokaal draait de web-versie met `npm --prefix musclemate run web`, en de tests met `npm --prefix musclemate test`.
 
 ## Licentie
 

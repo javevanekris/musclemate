@@ -7,6 +7,7 @@ on:
     paths:
       - "musclemate/**"
       - ".github/workflows/ios.yml"
+      - ".github/scripts/release-upload.sh"
 
 permissions:
   contents: write
@@ -191,22 +192,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Een build op main zet de IPA in een nieuwe release, zodat iedereen hem
-      # zonder GitHub-account kan downloaden (zie README.md). De IPA bevat geen
+      # Een build op main zet de IPA in de release van deze commit (de Android-build
+      # zet de APK erbij), zodat iedereen hem zonder GitHub-account kan downloaden. De IPA bevat geen
       # persoonlijke gegevens: een ijking plakt de gebruiker zelf in de app.
       - name: Release maken
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          TAG="build-${GITHUB_SHA::7}"
-          gh release create "$TAG" "$GITHUB_WORKSPACE/build/MuscleMate.ipa" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "MuscleMate $TAG" \
-            --notes "Installeer met iTunes en Impactor, zie README.md." \
-            --latest
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/release-upload.sh" "$GITHUB_WORKSPACE/build/MuscleMate.ipa"
 
       - name: Bouwlog uploaden bij een fout
         if: failure()
