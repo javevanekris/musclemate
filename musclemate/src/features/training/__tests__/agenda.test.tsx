@@ -2,6 +2,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { clearAllData, memoryStorage, setStorage, useSettings, useTraining } from '@/data';
 import { eventKey, rideCandidates, type AgendaEvent } from '@/domain/agenda';
+import type { CardioSession } from '@/domain/types';
 import { agenda } from '@/services/agenda';
 
 // Donderdag 3 december 2026, 17:00.
@@ -59,6 +60,18 @@ describe('rideCandidates', () => {
   it('laat weg wat al gelogd is', () => {
     const logged = [{ id: 'x', at: at(3, 9), kind: 'fietsen' as const, intensity: 'gemiddeld' as const, minutes: 20, kcal: 100, sourceId: eventKey(events[1]) }];
     expect(rideCandidates(events, 'fiets', logged, NOW).map((e) => e.start)).toEqual([at(2, 9)]);
+  });
+
+  it('een getrackte rit die overlapt verbergt de afspraak', () => {
+    const tracked: CardioSession = { id: 't', at: at(2, 9, 5), kind: 'fietsen', intensity: 'gemiddeld', minutes: 20, kcal: 150, routeId: 'r', movingSec: 1200, stoppedSec: 60 };
+    const ids = rideCandidates(events, 'fiets', [tracked], NOW).map((e) => e.start);
+    expect(ids).not.toContain(at(2, 9)); // 9:00-9:20 overlapt 9:05-9:26
+    expect(ids).toContain(at(3, 9)); // andere dag blijft
+  });
+
+  it('een handmatige sessie zonder route verbergt niets op tijd', () => {
+    const manual: CardioSession = { id: 'm', at: at(2, 9, 5), kind: 'fietsen', intensity: 'gemiddeld', minutes: 20, kcal: 150 };
+    expect(rideCandidates(events, 'fiets', [manual], NOW).map((e) => e.start)).toContain(at(2, 9));
   });
 });
 
