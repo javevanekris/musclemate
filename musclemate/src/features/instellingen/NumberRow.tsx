@@ -13,9 +13,9 @@ export type NumberRowProps = {
   /** Wat er onder de rij staat als de invoer niet klopt. */
   error: string;
   /**
-   * Verwerkt de getypte tekst en meldt of die klopte. Dit gebeurt al tijdens het typen zodra de tekst klopt
-   * (een cijfertoetsenbord heeft geen klaar-toets); bij false bewaart de aanroeper niets en zet de rij bij verlaten
-   * de oude waarde terug.
+   * Verwerkt de getypte tekst en meldt of die klopte. Dit gebeurt één keer, bij klaar op het toetsenbord of bij verlaten
+   * van het veld, nooit per toets (een tussenstand als "250" van "25000" mag geen instelling worden); bij false bewaart
+   * de aanroeper niets en toont de rij weer de opgeslagen waarde.
    */
   onCommit: (text: string) => boolean;
   inputMode?: ComponentProps<typeof TextInput>['inputMode'];
@@ -26,8 +26,8 @@ export type NumberRowProps = {
 };
 
 /**
- * Regel zoals Row, met een getal dat je op de plek zelf typt. Een tekst die klopt wordt meteen bewaard; de foutmelding
- * komt pas bij klaar op het toetsenbord of verlaten.
+ * Regel zoals Row, met een getal dat je op de plek zelf typt. De tekst wordt bewaard bij klaar op het toetsenbord of
+ * verlaten van het veld; klopt hij niet, dan komt de foutmelding en blijft de oude waarde staan.
  */
 export function NumberRow({ label, value, unit, placeholder, error, onCommit, inputMode = 'decimal', keyboardType, mutedLabel = false }: NumberRowProps) {
   // null: niet aan het typen.
@@ -35,14 +35,12 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
   const [invalid, setInvalid] = useState(false);
   // Klaar op het toetsenbord laat het veld daarna ook nog vervagen: één keer verwerken.
   const done = useRef(false);
-  // De tekst die tijdens het typen al is bewaard, zodat verlaten hem niet nog een keer verwerkt.
-  const saved = useRef<string | null>(null);
 
   const commit = () => {
     if (draft === null || done.current) return;
     done.current = true;
     // Aantikken en weer verlaten zonder te typen is geen invoer: de getoonde waarde ("2.400") gaat niet opnieuw door de controle.
-    setInvalid(saved.current === draft || draft === value ? false : !onCommit(draft));
+    setInvalid(draft === value ? false : !onCommit(draft));
     setDraft(null);
   };
 
@@ -59,11 +57,9 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
               done.current = false;
               setInvalid(false);
               setDraft(text);
-              saved.current = onCommit(text) ? text : null;
             }}
             onFocus={() => {
               done.current = false;
-              saved.current = null;
               setDraft(value);
             }}
             onBlur={commit}
