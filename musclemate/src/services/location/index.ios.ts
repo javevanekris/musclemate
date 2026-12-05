@@ -5,7 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 
 import { fanout } from './fanout';
 import { injectable } from './injectable';
-import type { Fix, LocationPermission, LocationService, RideKind } from './types';
+import type { Fix, LocationPermission, LocationPermissionState, LocationService, RideKind } from './types';
 
 const TASK = 'musclemate-rit';
 
@@ -46,6 +46,17 @@ const real: LocationService = {
       return 'unavailable';
     }
   },
+  async permissionState(): Promise<LocationPermissionState> {
+    try {
+      const bg = await Location.getBackgroundPermissionsAsync();
+      if (bg.granted) return 'altijd';
+      const fg = await Location.getForegroundPermissionsAsync();
+      if (fg.granted) return 'bij gebruik';
+      return fg.status === Location.PermissionStatus.UNDETERMINED ? 'nog niet gevraagd' : 'geweigerd';
+    } catch {
+      return 'geen';
+    }
+  },
   async start(kind: RideKind) {
     if (await Location.hasStartedLocationUpdatesAsync(TASK)) return;
     await Location.startLocationUpdatesAsync(TASK, {
@@ -68,4 +79,4 @@ const slot = injectable(real);
 export const location: LocationService = slot.service;
 /** Alleen voor tests: vervangt de dienst; null zet de standaard terug. */
 export const setLocation = slot.set;
-export type { Fix, LocationPermission, LocationService, RideKind } from './types';
+export type { Fix, LocationPermission, LocationPermissionState, LocationService, RideKind } from './types';

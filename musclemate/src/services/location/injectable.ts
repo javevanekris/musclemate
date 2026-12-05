@@ -6,6 +6,7 @@ export function injectable(real: LocationService) {
   const service: LocationService = {
     supported: () => current.supported(),
     requestPermission: () => current.requestPermission(),
+    permissionState: () => current.permissionState(),
     start: (kind) => current.start(kind),
     stop: () => current.stop(),
     subscribe: (onFixes) => current.subscribe(onFixes),

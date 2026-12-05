@@ -16,7 +16,7 @@ const MESSAGE: Record<Exclude<StartResult, "started">, string> = {
 };
 
 /** Lijnicoon in de stijl van de tabbalk. */
-function RideIcon({ kind }: { kind: RideKind }) {
+export function RideIcon({ kind }: { kind: RideKind }) {
   const stroke = {
     stroke: colors.text,
     strokeWidth: 1.8,
