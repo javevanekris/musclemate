@@ -10,6 +10,9 @@ export const MAX_WEIGHT_KG = 400;
 export function plausibleWeight(weightKg: unknown): weightKg is number {
   return typeof weightKg === 'number' && Number.isFinite(weightKg) && weightKg >= MIN_WEIGHT_KG && weightKg <= MAX_WEIGHT_KG;
 }
+/** Sleutel voor "een meting in deze minuut" ('m:<minuten sinds 1970>'); NaN bij een onleesbaar tijdstip. */
+export const minuteKey = (iso: string) => `m:${Math.floor(Date.parse(iso) / 60000)}`;
+
 /** Korter dan dit zegt een trendlijn niets: twee metingen op één ochtend gaven anders honderden kilo's per week. */
 const MIN_TREND_DAYS = 6;
 

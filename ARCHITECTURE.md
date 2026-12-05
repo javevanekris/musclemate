@@ -107,6 +107,9 @@ export interface Settings {
 
 - `useRide` (store `hs.rit`, onderaan `stores.ts`): de lopende rit, los van de training. `ride: ActiveRide | null` met soort, `startedAt`, `paused`, `resumePending`, `points`, `lastFix` en `closedAt`; acties `startRide(kind)` (doet niets als er al een rit loopt), `addFixes(fixes)`, `pauseRide`, `resumeRide`, `clearRide`. Een punt in een pauze telt niet, `lastFix` wel. Weggeschreven met `writeMs: RIDE_WRITE_MS` (30 s): de eerste wijziging meteen, daarna hooguit eens per 30 s de laatste stand. `flushRide()` schrijft meteen weg; dat gebeurt bij start, pauze, wissen en als de app naar de achtergrond gaat. Bij het herstellen komt een lopende rit gepauzeerd terug met `closedAt` (tijd van het laatste punt).
 - `routes.ts`: elke route onder een eigen sleutel `hs.route.<id>` (`routeKey`), los van de stores: `saveRoute(id, points)`, `loadRoute(id): RidePoint[] | null`, `removeRoute(id)`, `removeAllRoutes()`. `removeCardio` verwijdert de route van die sessie, `clearAllData` wist alle routes en de lopende rit.
+### Voeding: maaltijden
+
+Een maaltijd is een `MealGroup` (`id`, `date`, `name`) in `useNutrition.groups`; de regels (`MealEntry`) wijzen er met `groupId` naar. Store-acties: `groupEntries(ids, name)`, `renameGroup`, `ungroup`, `removeGroup` en `convertToDish(ids, dish, entry)` (bewaart het gerecht, haalt de regels weg, zet één gerechtregel terug). Namen zijn maximaal 60 tekens. `features/voeding/meals.ts` bevat de afleiding voor het scherm: `dayItems` (losse regels en groepen op tijd), `entryFood`, `dishFromEntries` en `findDishByName`. Een groep met minder dan twee regels toont `dayItems` weer als losse regel. Schermdelen: `Dag` (kiesmodus), `Regel`, `Maaltijd` (uitklapbare rij) en `NaamVraag` (naamveld met de vraag bij een bestaande gerechtnaam).
 
 ## Diensten (`src/services/`)
 

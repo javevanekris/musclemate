@@ -367,6 +367,20 @@ describe('met demodata', () => {
     expect(screen.getByText('Laagste meting')).toBeTruthy();
   });
 
+  it('GewichtVerloop toont het teken van het tempo: min bij afvallen, plus bij aankomen', async () => {
+    await open('/progressie/gewicht');
+    expect(screen.getByText(/^−\d,\d kg per week$/)).toBeTruthy();
+  });
+
+  it('GewichtVerloop toont +0,4 kg per week als je aankomt', async () => {
+    const week = (n: number, kg: number) => ({
+      id: `w${n}`, at: new Date(2026, 11, 3 - 7 * (4 - n), 7).toISOString(), weightKg: kg, source: 'handmatig' as const,
+    });
+    useBody.setState({ weights: [week(0, 80), week(1, 80.4), week(2, 80.8), week(3, 81.2), week(4, 81.6)] });
+    await open('/progressie/gewicht');
+    expect(screen.getByText('+0,4 kg per week')).toBeTruthy();
+  });
+
   it('GewichtVerloop kent de periodes 4 weken, 12 weken en Jaar', async () => {
     await open('/progressie/gewicht');
     await fireEvent.press(screen.getByText('4 weken'));

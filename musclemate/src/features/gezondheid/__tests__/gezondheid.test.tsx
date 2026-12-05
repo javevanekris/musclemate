@@ -154,6 +154,15 @@ describe('Gezondheid', () => {
     expect(screen.getByText('binnen het bereik, 0,4 tot 0,5')).toBeTruthy();
   });
 
+  it('twee afnames op dezelfde dag geven twee rijen zonder dubbele key', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    useMedical.setState({ labs: [{ ...hematocrit(0.46), id: 'l1' }, { ...hematocrit(0.48), id: 'l2' }] });
+    await open('/gezondheid/waarde?key=hematocriet');
+    expect(screen.getAllByText('binnen het bereik, 0,4 tot 0,5')).toHaveLength(2);
+    const keyWarnings = error.mock.calls.filter((c) => String(c[0]).includes('same key'));
+    expect(keyWarnings).toEqual([]);
+  });
+
   it('logt een bloeddrukmeting en weigert onzin', async () => {
     await open('/gezondheid?tab=bloeddruk');
     await fireEvent.changeText(screen.getByLabelText('Bovendruk'), '82');
@@ -230,6 +239,16 @@ describe('Gezondheid', () => {
 });
 
 describe('het slot', () => {
+  it('blijft dicht als de toestelcontrole een fout geeft', async () => {
+    jest.spyOn(lock, 'level').mockRejectedValue(new Error('native fout'));
+    jest.spyOn(lock, 'authenticate').mockResolvedValue(false);
+    useMedical.setState({ labs: [hematocrit(0.53)] });
+    await open('/gezondheid');
+    await act(async () => {});
+    expect(useLock.getState().status).toBe('locked');
+    expect(screen.queryByText('Hematocriet boven het bereik')).toBeNull();
+  });
+
   it('houdt de inhoud verborgen tot Face ID lukt en gaat dicht op de achtergrond', async () => {
     jest.spyOn(lock, 'level').mockResolvedValue('biometrie');
     const authenticate = jest.spyOn(lock, 'authenticate').mockResolvedValue(false);

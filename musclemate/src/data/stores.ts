@@ -3,10 +3,10 @@ import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { timeHM, toISODate } from '../domain/dates';
 import { workoutEnd } from '../domain/strength';
-import { plausibleWeight } from '../domain/weight';
+import { minuteKey, plausibleWeight } from '../domain/weight';
 import { addFix, type RidePoint } from '../domain/ride';
 import type {
-  CardioSession, Fix, ISODateTime, RideKind, Compound, Dish, Exercise, Food, ID, ISODate, Intake, LabDraw, LoggedSet, MealEntry, PlannedDraw, PlannedMeal, Pressure, Ride,
+  CardioSession, Fix, ISODateTime, RideKind, Compound, Dish, Exercise, Food, ID, ISODate, Intake, LabDraw, LoggedSet, MealEntry, MealGroup, PlannedDraw, PlannedMeal, Pressure, Ride,
   Routine, Settings, SleepNight, Supplement, WeightEntry, Workout,
 } from '../domain/types';
 import { newId, reportStorageError, storageProxy } from './storage';
@@ -254,6 +254,8 @@ export interface NutritionState {
   /** Per dag de ids van de supplementen die die dag zijn genomen; een dag zonder vinkjes staat er niet in. */
   supplementLog: Record<ISODate, ID[]>;
   planned: PlannedMeal[];
+  /** Namen van maaltijden die uit meerdere regels van één dag bestaan. Een groep heeft altijd minstens twee regels. */
+  groups: MealGroup[];
   addEntry: (e: Omit<MealEntry, 'id'> & { id?: string }) => void;
   removeEntry: (id: string) => void;
   saveFood: (f: Food) => void;
@@ -270,6 +272,15 @@ export interface NutritionState {
   eatPlanned: (id: string, now: Date) => void;
   /** Voegt kopieën (met nieuwe ids) van de planning van `from` toe aan `to`. */
   copyPlannedDay: (from: ISODate, to: ISODate) => void;
+  /** Groepeert minstens twee regels van één dag onder een naam. Geeft de id van de groep, of null als het niet mag. */
+  groupEntries: (ids: ID[], name: string) => ID | null;
+  renameGroup: (id: ID, name: string) => void;
+  /** Maakt de regels los en haalt de groep weg. */
+  ungroup: (id: ID) => void;
+  /** Haalt de groep en zijn regels weg. */
+  removeGroup: (id: ID) => void;
+  /** Bewaart het gerecht, haalt de regels weg en zet `entry` in het logboek. */
+  convertToDish: (ids: ID[], dish: Dish, entry: Omit<MealEntry, 'id'>) => void;
 }
 
 // Een dag zonder vinkjes valt uit het logboek, zodat het niet blijft groeien met lege dagen.
@@ -280,20 +291,36 @@ function withDay(log: Record<ISODate, ID[]>, date: ISODate, ids: ID[]): Record<I
   return next;
 }
 
+const GROUP_NAME_MAX = 60;
+const groupName = (name: string) => name.trim().slice(0, GROUP_NAME_MAX);
+
+// Haalt regels weg. Een groep met minder dan twee regels valt weg en een overgebleven regel verliest zijn groupId.
+function withoutEntries(st: Pick<NutritionState, 'entries' | 'groups'>, drop: (e: MealEntry) => boolean) {
+  const entries = st.entries.filter((e) => !drop(e));
+  const size = new Map<ID, number>();
+  for (const e of entries) if (e.groupId) size.set(e.groupId, (size.get(e.groupId) ?? 0) + 1);
+  const alive = (id: ID | undefined) => !!id && (size.get(id) ?? 0) >= 2;
+  return {
+    entries: entries.map((e) => (e.groupId && !alive(e.groupId) ? { ...e, groupId: undefined } : e)),
+    groups: st.groups.filter((g) => alive(g.id)),
+  };
+}
+
 export const createNutritionStore = () =>
   makeStore<NutritionState>(
     'hs.nutrition',
-    // Oude bewaarde gegevens missen supplements, supplementLog en planned: de standaard samenvoeging van zustand
+    // Oude bewaarde gegevens missen supplements, supplementLog, planned en groups: de standaard samenvoeging van zustand
     // houdt dan deze lege beginwaarden.
-    (set) => ({
+    (set, get) => ({
       entries: [],
       foods: [],
       dishes: [],
       supplements: [],
       supplementLog: {},
       planned: [],
+      groups: [],
       addEntry: (e) => set((st) => ({ entries: [...st.entries, { ...e, id: e.id ?? newId() }] })),
-      removeEntry: (id) => set((st) => ({ entries: st.entries.filter((e) => e.id !== id) })),
+      removeEntry: (id) => set((st) => withoutEntries(st, (e) => e.id === id)),
       saveFood: (f) => set((st) => ({ foods: upsertBy(st.foods, f, (x) => x.id) })),
       saveDish: (d) => set((st) => ({ dishes: upsertBy(st.dishes, d, (x) => x.id) })),
       deleteDish: (id) => set((st) => ({ dishes: st.dishes.filter((d) => d.id !== id) })),
@@ -324,10 +351,38 @@ export const createNutritionStore = () =>
         set((st) => ({
           planned: [...st.planned, ...st.planned.filter((p) => p.date === from).map((p) => ({ ...p, id: newId(), date: to }))],
         })),
+      groupEntries: (ids, name) => {
+        const st = get();
+        const clean = groupName(name);
+        if (!clean || new Set(ids).size < 2) return null;
+        const found = ids.map((id) => st.entries.find((e) => e.id === id)).filter((e): e is MealEntry => !!e);
+        if (found.length !== ids.length || found.some((e) => (e.groupId && st.groups.some((g) => g.id === e.groupId)) || e.date !== found[0].date)) return null;
+        const id = newId();
+        set({
+          groups: [...st.groups, { id, date: found[0].date, name: clean }],
+          entries: st.entries.map((e) => (ids.includes(e.id) ? { ...e, groupId: id } : e)),
+        });
+        return id;
+      },
+      renameGroup: (id, name) => {
+        const clean = groupName(name);
+        if (clean) set((st) => ({ groups: st.groups.map((g) => (g.id === id ? { ...g, name: clean } : g)) }));
+      },
+      ungroup: (id) =>
+        set((st) => ({
+          groups: st.groups.filter((g) => g.id !== id),
+          entries: st.entries.map((e) => (e.groupId === id ? { ...e, groupId: undefined } : e)),
+        })),
+      removeGroup: (id) => set((st) => withoutEntries(st, (e) => e.groupId === id)),
+      convertToDish: (ids, dish, entry) =>
+        set((st) => {
+          const rest = withoutEntries(st, (e) => ids.includes(e.id));
+          return { dishes: upsertBy(st.dishes, dish, (x) => x.id), groups: rest.groups, entries: [...rest.entries, { ...entry, id: newId() }] };
+        }),
     }),
     (s) => ({
       entries: s.entries, foods: s.foods, dishes: s.dishes,
-      supplements: s.supplements, supplementLog: s.supplementLog, planned: s.planned,
+      supplements: s.supplements, supplementLog: s.supplementLog, planned: s.planned, groups: s.groups,
     }),
   );
 
@@ -336,15 +391,21 @@ export const createNutritionStore = () =>
 export interface BodyState {
   /** Gesorteerd op tijdstip, oudste eerst. */
   weights: WeightEntry[];
+  /** Ids en minuutsleutels van verwijderde metingen, zodat een Health-sync ze niet terugzet. Recentste achteraan. */
+  removedWeights: string[];
   addWeight: (e: Omit<WeightEntry, 'id'> & { id?: string }) => void;
   removeWeight: (id: string) => void;
 }
+
+/** Zoveel verwijderde metingen (ids en minuutsleutels) onthoudt de body-store. */
+const MAX_REMOVED_WEIGHTS = 200;
 
 export const createBodyStore = () =>
   makeStore<BodyState>(
     'hs.body',
     (set) => ({
       weights: [],
+      removedWeights: [],
       // Een gewicht dat niet kan kloppen komt er niet in, waar het ook vandaan komt (weegschaal, hand of Apple Health).
       addWeight: (e) =>
         set((st) =>
@@ -352,15 +413,24 @@ export const createBodyStore = () =>
             ? { weights: [...st.weights, { ...e, id: e.id ?? newId() }].sort((a, b) => a.at.localeCompare(b.at)) }
             : st,
         ),
-      removeWeight: (id) => set((st) => ({ weights: st.weights.filter((w) => w.id !== id) })),
+      removeWeight: (id) =>
+        set((st) => {
+          const gone = st.weights.find((w) => w.id === id);
+          const keys = gone ? [id, minuteKey(gone.at)] : [id];
+          const removedWeights = [...st.removedWeights.filter((k) => !keys.includes(k)), ...keys].slice(-MAX_REMOVED_WEIGHTS);
+          return { weights: st.weights.filter((w) => w.id !== id), removedWeights };
+        }),
     }),
-    (s) => ({ weights: s.weights }),
+    (s) => ({ weights: s.weights, removedWeights: s.removedWeights }),
     // Een eerdere build las de weegschaal verkeerd uit en bewaarde duizenden kilo's. Zo'n meting verdwijnt bij het laden.
     (persisted, current) => {
-      const saved = (persisted as Partial<BodyState> | undefined)?.weights;
+      const state = persisted as Partial<BodyState> | undefined;
+      const saved = state?.weights;
       if (saved === undefined) return current;
       const weights = Array.isArray(saved) ? saved.filter((w) => plausibleWeight(w?.weightKg)) : [];
-      return { ...current, weights };
+      const removed = state?.removedWeights;
+      const removedWeights = Array.isArray(removed) ? removed.filter((k) => typeof k === 'string') : [];
+      return { ...current, weights, removedWeights };
     },
   );
 

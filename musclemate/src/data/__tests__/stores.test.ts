@@ -1,3 +1,4 @@
+import { minuteKey } from '../../services/health/sync';
 import { toISODate } from '../../domain/dates';
 import { macrosFor, sumMacros } from '../../domain/nutrition';
 import { sleepMinutes } from '../../domain/sleep';
@@ -206,6 +207,29 @@ describe('gevonden bugs', () => {
     expect(useBody.getState().weights).toEqual([]);
     useBody.getState().addWeight({ at, weightKg: 82.4, source: 'health' });
     expect(useBody.getState().weights).toHaveLength(1);
+  });
+
+  it('removeWeight onthoudt de verwijderde meting; clearAllData vergeet dat weer', () => {
+    clearAllData();
+    const at = new Date(2026, 11, 3, 7).toISOString();
+    useBody.getState().addWeight({ id: 'h1', at, weightKg: 82.4, source: 'health' });
+    useBody.getState().removeWeight('h1');
+    expect(useBody.getState().weights).toEqual([]);
+    expect(useBody.getState().removedWeights).toContain('h1');
+    expect(useBody.getState().removedWeights).toContain(minuteKey(at));
+    clearAllData();
+    expect(useBody.getState().removedWeights).toEqual([]);
+  });
+
+  it('de lijst met verwijderde metingen blijft begrensd', () => {
+    clearAllData();
+    for (let i = 0; i < 150; i++) {
+      const at = new Date(2026, 0, 1, 0, i).toISOString();
+      useBody.getState().addWeight({ id: `w${i}`, at, weightKg: 80, source: 'handmatig' });
+      useBody.getState().removeWeight(`w${i}`);
+    }
+    expect(useBody.getState().removedWeights.length).toBeLessThanOrEqual(200);
+    expect(useBody.getState().removedWeights).toContain('w149');
   });
 
   it('loadDemoData laat de gekoppelde weegschaal, de ijking, Apple Health en je eigen profiel staan', () => {

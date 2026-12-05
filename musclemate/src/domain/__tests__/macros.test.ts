@@ -1,4 +1,28 @@
-import { goalSplit, gramsFromSplit, splitFromGrams, splitText, stepPercent } from '../macros';
+import { carbsFatWeights, DEFAULT_CARBS_FAT, goalSplit, gramsFromProtein, gramsFromSplit, splitFromGrams, splitText, stepPercent } from '../macros';
+
+const kcalOf = (g: { proteinG: number; carbsG: number; fatG: number }) => g.proteinG * 4 + g.carbsG * 4 + g.fatG * 9;
+
+describe('gramsFromProtein', () => {
+  it('houdt het eiwit en verdeelt de rest van de kcal over koolhydraten en vet', () => {
+    const g = gramsFromProtein(2900, 160, DEFAULT_CARBS_FAT);
+    expect(g).toEqual({ proteinG: 160, carbsG: 341, fatG: 100 });
+    expect(Math.abs(kcalOf(g) - 2900)).toBeLessThanOrEqual(10);
+  });
+
+  it('volgt de verhouding van koolhydraten en vet die je meegeeft', () => {
+    const g = gramsFromProtein(2400, 180, carbsFatWeights({ carbsG: 200, fatG: 100 }));
+    expect(g.carbsG * 4).toBeCloseTo((g.fatG * 9 * 800) / 900, -1);
+    expect(Math.abs(kcalOf(g) - 2400)).toBeLessThanOrEqual(10);
+  });
+
+  it('geeft nul gram als het eiwit alle kcal al opmaakt', () => {
+    expect(gramsFromProtein(500, 200, DEFAULT_CARBS_FAT)).toEqual({ proteinG: 200, carbsG: 0, fatG: 0 });
+  });
+
+  it('valt terug op de standaardverhouding zonder koolhydraten en vet', () => {
+    expect(gramsFromProtein(2900, 160, carbsFatWeights({ carbsG: 0, fatG: 0 }))).toEqual({ proteinG: 160, carbsG: 341, fatG: 100 });
+  });
+});
 
 describe('gramsFromSplit', () => {
   it('rekent met 4 kcal per gram eiwit en koolhydraten en 9 per gram vet', () => {

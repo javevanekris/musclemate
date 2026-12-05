@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useBody, useSettings } from '@/data';
 import { addDays, isoWeek, monthNl, shortDateNl, startOfWeek, toISODate } from '@/domain/dates';
-import { bodyKg, decimal, kg, nl, signed } from '@/domain/format';
+import { bodyKg, decimal, kg, signed } from '@/domain/format';
 import { forecast, ratePerWeek, weeklyAverages } from '@/domain/weight';
 import { space } from '@/theme/tokens';
 import { BigNumber, Button, Chip, EmptyState, Header, Row, Screen, Txt, useContentWidth, useFreshNow } from '@/ui';
@@ -125,7 +125,7 @@ export function GewichtVerloop() {
           ) : null}
 
           <View style={styles.rows}>
-            <Row label="Tempo" value={rate === null ? '-' : `${nl(Math.abs(rate), 1)} kg per week`} muted />
+            <Row label="Tempo" value={rate === null ? '-' : `${signed(rate, 1)} kg per week`} muted />
             <Row label="Deze week, gemiddeld" value={thisWeek === undefined ? '-' : `${bodyKg(thisWeek)} kg`} muted />
             <Row label="Vorige week, gemiddeld" value={lastWeek === undefined ? '-' : `${bodyKg(lastWeek)} kg`} muted />
             {lowest ? <Row label="Laagste meting" value={`${bodyKg(lowest.weightKg)} kg, ${lowestWhen}`} muted /> : null}

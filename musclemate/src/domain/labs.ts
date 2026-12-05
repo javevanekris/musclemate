@@ -53,7 +53,8 @@ export const outOfRange = (v: Pick<LabValue, 'value' | 'low' | 'high'>): boolean
   return state === 'laag' || state === 'hoog';
 };
 
-export type MarkerPoint = { date: ISODate; value: LabValue; state: RangeState };
+/** `drawId` is de afname waar het punt uit komt; twee afnames op één dag hebben dezelfde `date`. */
+export type MarkerPoint = { drawId: string; date: ISODate; value: LabValue; state: RangeState };
 
 const byDate = (labs: LabDraw[]) => [...labs].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -61,7 +62,7 @@ const byDate = (labs: LabDraw[]) => [...labs].sort((a, b) => a.date.localeCompar
 export function markerSeries(labs: LabDraw[], key: string): MarkerPoint[] {
   return byDate(labs).flatMap((draw) => {
     const value = draw.values.find((v) => v.key === key);
-    return value ? [{ date: draw.date, value, state: rangeState(value) }] : [];
+    return value ? [{ drawId: draw.id, date: draw.date, value, state: rangeState(value) }] : [];
   });
 }
 

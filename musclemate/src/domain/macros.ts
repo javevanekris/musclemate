@@ -18,6 +18,42 @@ export function gramsFromSplit(kcal: number, split: MacroSplit): MacroGrams {
   };
 }
 
+/** Alle grammen met dezelfde factor, elk afgerond: zo blijft de verhouding zo precies als hele grammen toelaten. */
+export function scaleGrams(grams: MacroGrams, factor: number): MacroGrams {
+  return {
+    proteinG: Math.round(grams.proteinG * factor),
+    carbsG: Math.round(grams.carbsG * factor),
+    fatG: Math.round(grams.fatG * factor),
+  };
+}
+
+/** Hoe de calorieën naast het eiwit over koolhydraten en vet gaan: gewichten naar kcal-aandeel, niet naar gram. */
+export interface CarbsFatWeights { carbs: number; fat: number }
+
+/** De standaardverdeling 27 / 44 / 29 zonder het eiwit: 44 deel koolhydraten tegen 29 deel vet. */
+export const DEFAULT_CARBS_FAT: CarbsFatWeights = { carbs: 44, fat: 29 };
+
+/** De kcal-verhouding van koolhydraten en vet in deze grammen; zonder beide de standaardverhouding. */
+export function carbsFatWeights(grams: Pick<MacroGrams, 'carbsG' | 'fatG'>): CarbsFatWeights {
+  const carbs = grams.carbsG * KCAL_PER_G.carbs;
+  const fat = grams.fatG * KCAL_PER_G.fat;
+  return carbs + fat > 0 ? { carbs, fat } : DEFAULT_CARBS_FAT;
+}
+
+/**
+ * Grammen bij een kcal-doel met een vast eiwit: de kcal die na het eiwit overblijven gaan over koolhydraten en vet in
+ * de gegeven verhouding. Is er niets over, dan zijn koolhydraten en vet nul gram.
+ */
+export function gramsFromProtein(kcal: number, proteinG: number, weights: CarbsFatWeights): MacroGrams {
+  const rest = Math.max(0, kcal - proteinG * KCAL_PER_G.protein);
+  const total = weights.carbs + weights.fat;
+  return {
+    proteinG,
+    carbsG: Math.round((rest * weights.carbs) / total / KCAL_PER_G.carbs),
+    fatG: Math.round((rest * weights.fat) / total / KCAL_PER_G.fat),
+  };
+}
+
 /**
  * Het deel van de calorieën uit deze grammen, in hele procenten. Gewoon afronden kan op 99 of 101 uitkomen; daarom
  * wordt elk deel eerst naar beneden afgerond en gaan de procenten die dan overblijven naar de grootste resten.

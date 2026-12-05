@@ -2,7 +2,7 @@ import type { SleepNight, WeightEntry } from '@/domain/types';
 
 import { health as fallback } from '..';
 import type { HealthService } from '../types';
-import { SYNC_DAYS, nightsToImport, readHealth, weightsToImport } from '../sync';
+import { SYNC_DAYS, minuteKey, nightsToImport, readHealth, weightsToImport } from '../sync';
 
 const night = (date: string, minutes: number, source: SleepNight['source'] = 'health'): SleepNight => ({
   date,
@@ -52,6 +52,16 @@ describe('weightsToImport', () => {
       weight('health-c', '2026-12-04T06:01:00.000Z', 81.8),
     ];
     expect(weightsToImport(existing, incoming).map((w) => w.id)).toEqual(['health-c']);
+  });
+
+  it('neemt een verwijderde meting niet opnieuw over, op id of op minuut', () => {
+    const incoming = [
+      weight('health-a', `${base}:10.000Z`, 82.4),
+      weight('health-b', '2026-12-04T06:00:00.000Z', 81.9),
+      weight('health-c', '2026-12-05T06:00:00.000Z', 81.5),
+    ];
+    const removed = ['health-a', minuteKey('2026-12-04T06:00:30.000Z')];
+    expect(weightsToImport([], incoming, removed).map((w) => w.id)).toEqual(['health-c']);
   });
 
   it('van twee bronnen in dezelfde minuut komt er één binnen', () => {

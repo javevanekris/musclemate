@@ -1,4 +1,5 @@
 import { addDays, toISODate } from '@/domain/dates';
+import { minuteKey } from '@/domain/weight';
 import type { SleepNight, WeightEntry } from '@/domain/types';
 
 import type { HealthService } from './types';
@@ -20,22 +21,22 @@ export function nightsToImport(existing: SleepNight[], incoming: SleepNight[]): 
   });
 }
 
-const minute = (iso: string) => Math.floor(Date.parse(iso) / 60000);
+export { minuteKey };
 
 /**
  * Gewichten om over te nemen: niet als ze er al zijn (zelfde id) en niet in dezelfde minuut als een gewicht dat er al
  * staat. Zo komt een meting die de app zelf naar Health schreef niet dubbel terug, en blijft een eigen meting of
- * handmatige invoer leidend.
+ * handmatige invoer leidend. `removed` zijn de ids en minuutsleutels van metingen die de gebruiker verwijderde: die
+ * komen nooit terug.
  */
-export function weightsToImport(existing: WeightEntry[], incoming: WeightEntry[]): WeightEntry[] {
-  const ids = new Set(existing.map((w) => w.id));
-  const minutes = new Set(existing.map((w) => minute(w.at)));
+export function weightsToImport(existing: WeightEntry[], incoming: WeightEntry[], removed: string[] = []): WeightEntry[] {
+  const seen = new Set<string>([...existing.map((w) => w.id), ...existing.map((w) => minuteKey(w.at)), ...removed]);
   const out: WeightEntry[] = [];
   for (const w of incoming) {
-    const m = minute(w.at);
-    if (ids.has(w.id) || minutes.has(m) || !Number.isFinite(m)) continue;
-    ids.add(w.id);
-    minutes.add(m);
+    const m = minuteKey(w.at);
+    if (seen.has(w.id) || seen.has(m) || m === 'm:NaN') continue;
+    seen.add(w.id);
+    seen.add(m);
     out.push(w);
   }
   return out;

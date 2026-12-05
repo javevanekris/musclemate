@@ -13,10 +13,15 @@ export function parseWhole(text: string): number | null {
   return null;
 }
 
-/** Uren met komma of punt ("7,5") naar minuten; 0 tot en met 24 uur is te veel of te weinig voor een doel. */
+/**
+ * Uren met komma of punt ("7,5") naar minuten, afgerond op 0,1 uur (6 minuten): zo is de bewaarde waarde dezelfde als
+ * de getoonde ("7,8"). Meer dan 16 uur of minder dan 0,05 uur is geen doel.
+ */
 export function parseHours(text: string): number | null {
   const hours = parseDecimal(text);
-  return hours !== null && hours > 0 && hours <= 16 ? Math.round(hours * 60) : null;
+  if (hours === null || hours > 16) return null;
+  const minutes = Math.round(hours * 10) * 6;
+  return minutes > 0 ? minutes : null;
 }
 
 /** Rusttijd als "2:30" of als seconden ("90"); 10 tot 900 seconden. */

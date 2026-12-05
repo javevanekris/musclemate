@@ -4,6 +4,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useSettings, useTraining } from '@/data';
+import { applyDays } from '@/domain/agenda';
 import { DEFAULT_CARDIO_MIN, isCardioItem } from '@/domain/cardio';
 import { decimal, parseDecimal } from '@/domain/format';
 import type { Exercise, Routine, RoutineItem } from '@/domain/types';
@@ -60,6 +61,14 @@ export function SchemaBewerken() {
   }
 
   const save = (patch: Partial<Routine>) => saveRoutine({ ...routine, ...patch });
+  // Een dag heeft één schema: wie de gekozen dag had, verliest hem (dezelfde regel als bij de agenda).
+  const chooseDay = (weekday: Routine['weekday']) => {
+    if (weekday === null) return save({ weekday });
+    const routines = useTraining.getState().routines;
+    applyDays(routines, [{ routineId: routine.id, to: weekday }])
+      .filter((r, i) => r.weekday !== routines[i].weekday)
+      .forEach(saveRoutine);
+  };
   const setItem = (index: number, patch: Partial<RoutineItem>) =>
     save({ items: routine.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
   const moveUp = (index: number) => {
@@ -113,7 +122,7 @@ export function SchemaBewerken() {
                 label={label}
                 accessibilityLabel={routineDay(i + 1)}
                 selected={selected}
-                onPress={() => save({ weekday: selected ? null : day })}
+                onPress={() => chooseDay(selected ? null : day)}
               />
             </View>
           );

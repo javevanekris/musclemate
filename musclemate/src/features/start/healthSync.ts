@@ -41,7 +41,9 @@ export function syncHealth(now: Date = new Date()): Promise<void> {
       const snapshot = await readHealth(health, now);
       if (!enabled()) return;
       for (const night of nightsToImport(useSleep.getState().nights, snapshot.nights)) useSleep.getState().upsertNight(night);
-      for (const w of weightsToImport(useBody.getState().weights, snapshot.weights)) useBody.getState().addWeight(w);
+      for (const w of weightsToImport(useBody.getState().weights, snapshot.weights, useBody.getState().removedWeights)) {
+        useBody.getState().addWeight(w);
+      }
       const today = { date: toISODate(now), steps: snapshot.steps, activeKcal: snapshot.activeKcal };
       const current = useHealthToday.getState();
       if (current.date !== today.date || current.steps !== today.steps || current.activeKcal !== today.activeKcal) {
