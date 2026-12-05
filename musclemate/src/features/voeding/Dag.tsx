@@ -1,18 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useNutrition, useSettings } from '@/data';
+import { newId, useNutrition, useSettings } from '@/data';
 import { monthNl, timeHM, toISODate, weekdayLongNl } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { sumMacros } from '@/domain/nutrition';
-import type { MealEntry } from '@/domain/types';
+import type { Dish } from '@/domain/types';
 import { colors, radius, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, ProgressBar, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { entriesOn } from './day';
-import { amountText } from './food';
-import { NutrientTable } from './NutrientTable';
+import { amountText, dishEntryAt } from './food';
+import { Maaltijd } from './Maaltijd';
+import { dayItems, dishFromEntries } from './meals';
+import { NaamVraag } from './NaamVraag';
 import { plannedOn } from './plan';
+import { Regel } from './Regel';
 import { SupplementChecklist } from './SupplementChecklist';
 
 const COUNT = ['Nul', 'Een', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen', 'Tien'];
@@ -29,14 +32,50 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function Dag() {
   const all = useNutrition((s) => s.entries);
   const removeEntry = useNutrition((s) => s.removeEntry);
+  const groups = useNutrition((s) => s.groups);
   const planned = useNutrition((s) => s.planned);
   const eatPlanned = useNutrition((s) => s.eatPlanned);
+  const foods = useNutrition((s) => s.foods);
+  const groupEntries = useNutrition((s) => s.groupEntries);
+  const convertToDish = useNutrition((s) => s.convertToDish);
   const settings = useSettings((s) => s.settings);
   const [open, setOpen] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [naamFor, setNaamFor] = useState<'maaltijd' | 'gerecht' | null>(null);
 
   const now = useFreshNow();
   const today = toISODate(now);
   const entries = entriesOn(all, today);
+  const items = dayItems(all, groups, today);
+  const loose = items.flatMap((it) => (it.kind === 'entry' ? [it.entry] : []));
+  const chosen = loose.filter((e) => picked.includes(e.id));
+  const stopPicking = () => {
+    setPicking(false);
+    setPicked([]);
+    setNaamFor(null);
+  };
+  const toggle = (id: string) => {
+    const ids = chosen.map((e) => e.id);
+    setPicked(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  };
+  // Er blijven minstens twee regels over: anders is er niets meer om te groeperen.
+  useEffect(() => {
+    if (picking && loose.length < 2) stopPicking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picking, loose.length]);
+  const makeMeal = (name: string) => {
+    if (chosen.length < 2) return;
+    groupEntries(chosen.map((e) => e.id), name);
+    stopPicking();
+  };
+  const makeDish = (name: string, existing?: Dish) => {
+    if (chosen.length < 2) return;
+    const dish = dishFromEntries(name, chosen, foods, newId, existing);
+    const first = chosen.reduce((min, e) => (e.time < min ? e.time : min), chosen[0].time);
+    convertToDish(chosen.map((e) => e.id), dish, dishEntryAt(dish, today, first));
+    stopPicking();
+  };
   const plannedToday = plannedOn(planned, today);
   const total = sumMacros(entries);
   const goal = settings.goalKcal;
@@ -73,12 +112,16 @@ export function Dag() {
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={barLabel(entries.length, share)}
+        accessibilityLabel={barLabel(items.length, share)}
         style={styles.bar}
       >
-        {entries.map((e) => (
-          <View key={e.id} style={[styles.block, { flexGrow: Math.max(e.kcal, 0) }]} />
-        ))}
+        {items.map((it) =>
+          it.kind === 'group' ? (
+            <View key={it.group.id} style={[styles.block, { flexGrow: Math.max(it.total.kcal, 0) }]} />
+          ) : (
+            <View key={it.entry.id} style={[styles.block, { flexGrow: Math.max(it.entry.kcal, 0) }]} />
+          ),
+        )}
         <View style={[styles.rest, { flexGrow: Math.max(goal - total.kcal, 0) }]} />
       </View>
 
@@ -117,29 +160,58 @@ export function Dag() {
         </View>
       ) : null}
 
-      {entries.length === 0 ? (
+      {items.length === 0 ? (
         <EmptyState title="Nog niets gegeten vandaag" hint="Voeg je eerste maaltijd toe met Eten toevoegen. Zoek een product, scan een barcode of voer het zelf in." />
       ) : (
         <View style={styles.list}>
-          {entries.map((e) => (
-            <Entry
-              key={e.id}
-              entry={e}
-              open={open === e.id}
-              onToggle={() => setOpen(open === e.id ? null : e.id)}
-              onRemove={() => {
-                setOpen(null);
-                removeEntry(e.id);
-              }}
-            />
-          ))}
+          {loose.length >= 2 && !picking ? (
+            <View style={styles.selectRow}>
+              <Button title="Selecteren" variant="text" onPress={() => setPicking(true)} />
+            </View>
+          ) : null}
+          {items.map((it) =>
+            it.kind === 'group' ? (
+              <Maaltijd key={it.group.id} group={it.group} entries={it.entries} time={it.time} total={it.total} />
+            ) : (
+              <Regel
+                key={it.entry.id}
+                entry={it.entry}
+                open={open === it.entry.id}
+                select={picking ? { checked: picked.includes(it.entry.id), onToggle: () => toggle(it.entry.id), disabled: naamFor !== null } : undefined}
+                onToggle={() => setOpen(open === it.entry.id ? null : it.entry.id)}
+                onRemove={() => {
+                  setOpen(null);
+                  removeEntry(it.entry.id);
+                }}
+              />
+            ),
+          )}
         </View>
       )}
 
       <SupplementChecklist date={today} />
 
       <View style={styles.spacer} />
-      <Button title="Eten toevoegen" href="/voeding/toevoegen" />
+      {picking ? (
+        naamFor ? (
+          <NaamVraag
+            checkDish={naamFor === 'gerecht'}
+            onSave={naamFor === 'gerecht' ? makeDish : makeMeal}
+            onCancel={() => setNaamFor(null)}
+          />
+        ) : (
+          <View style={styles.pickBar}>
+            <Txt muted size={15}>
+              {`${chosen.length} gekozen`}
+            </Txt>
+            <Button title="Maaltijd maken" disabled={chosen.length < 2} onPress={() => setNaamFor('maaltijd')} />
+            <Button title="Gerecht maken" variant="secondary" disabled={chosen.length < 2} onPress={() => setNaamFor('gerecht')} />
+            <Button title="Annuleren" variant="text" onPress={stopPicking} />
+          </View>
+        )
+      ) : (
+        <Button title="Eten toevoegen" href="/voeding/toevoegen" />
+      )}
     </Screen>
   );
 }
@@ -162,36 +234,6 @@ function Macro({ label, value, goal }: { label: string; value: number; goal: num
   );
 }
 
-function Entry({ entry, open, onToggle, onRemove }: { entry: MealEntry; open: boolean; onToggle: () => void; onRemove: () => void }) {
-  return (
-    <View style={styles.entry}>
-      <Tap
-        onPress={onToggle}
-        accessibilityLabel={`${entry.name}, ${nl(entry.kcal)} kcal`}
-        accessibilityState={{ expanded: open }}
-        style={styles.entryRow}
-      >
-        <Txt muted size={15} style={styles.time}>
-          {entry.time}
-        </Txt>
-        <Txt numberOfLines={1} style={styles.name}>
-          {entry.name}
-        </Txt>
-        <Cond size={22} weight={600}>
-          {nl(entry.kcal)}
-        </Cond>
-      </Tap>
-      {open ? (
-        <View style={styles.detail}>
-          <Txt muted size={14}>{amountText(entry.grams, entry.unit)}</Txt>
-          <NutrientTable macros={entry} />
-          <Button title="Verwijderen" variant="text" onPress={onRemove} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.sm },
   links: { flexDirection: 'row', columnGap: 14 },
@@ -210,10 +252,7 @@ const styles = StyleSheet.create({
   plannedText: { flex: 1, minWidth: 0 },
   eaten: { height: space.touch, paddingHorizontal: space.md, borderRadius: radius.chip, backgroundColor: colors.raised, justifyContent: 'center' },
   list: { paddingTop: 14 },
-  entry: { borderTopWidth: 1, borderTopColor: colors.line },
-  entryRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center' },
-  time: { width: 56 },
-  name: { flex: 1, minWidth: 0 },
-  detail: { paddingBottom: space.sm, alignItems: 'flex-start', rowGap: space.xs },
+  selectRow: { alignItems: 'flex-end' },
+  pickBar: { rowGap: space.sm },
   spacer: { flex: 1, minHeight: space.lg },
 });
