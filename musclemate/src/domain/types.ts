@@ -35,6 +35,10 @@ export interface SleepNight { date: ISODate; bedAt: ISODateTime; wakeAt: ISODate
 export type GoalType = 'afvallen' | 'opbouwen' | 'behouden';
 export type CardioKind = 'wandelen' | 'hardlopen' | 'fietsen' | 'roeien' | 'crosstrainer' | 'zwemmen' | 'traplopen' | 'anders';
 export type Intensity = 'rustig' | 'gemiddeld' | 'zwaar';
+/** Soorten rit die met gps gemeten worden. */
+export type RideKind = Extract<CardioKind, 'wandelen' | 'fietsen'>;
+/** Eén meting van iOS. t in ms sinds epoch, acc in meters, kmh null als iOS geen snelheid gaf. */
+export interface Fix { lat: number; lon: number; t: number; acc: number; kmh: number | null }
 /** Een stuk cardio. `kcal` is het verbruik tijdens het blok: de schatting van toen, of wat je zelf invulde. */
 export interface CardioBlock { kind: CardioKind; intensity: Intensity; minutes: number; distanceKm?: number; kcal: number }
 /** Cardio buiten een training, zoals een fietsrit. `counts: false` is een korte rit die los staat van het weekdoel. */

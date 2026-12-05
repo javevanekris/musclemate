@@ -65,6 +65,15 @@
       ],
       "expo-font",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "MuscleMate gebruikt je locatie om je wandeling of fietsrit op de kaart te zetten en je afstand en snelheid te meten. Je route blijft op je iPhone.",
+          "locationAlwaysAndWhenInUsePermission": "MuscleMate meet je rit door als je telefoon op slot gaat. Daarvoor is locatie op de achtergrond nodig. Je route blijft op je iPhone.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
         "expo-calendar",
         {
           "calendarPermission": "MuscleMate leest je agenda om fietsritjes uit je afspraken te loggen. Je afspraken blijven op je iPhone.",

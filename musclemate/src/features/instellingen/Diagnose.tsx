@@ -14,6 +14,7 @@ import {
   BLUETOOTH_STATE, NO_BLUETOOTH, REQUEST_TEXT, WRITE_LABEL, WRITE_TEXT,
   characteristicText, deviceLines, deviceName, entryHead, recordAdvertisements, recordNotifications, upsertDevice,
 } from './diagnoseHelpers';
+import { LocationTrial } from './LocationTrial';
 
 /** Zoveel berichten staan op het scherm (nieuwste eerst); het log zelf en "Deel log" bevatten er meer. */
 const SHOWN_ENTRIES = 100;
@@ -201,6 +202,8 @@ export function Diagnose() {
           </>
         ) : null}
       </Section>
+
+      <LocationTrial />
 
       <Section title="Bluetooth">
         {!bluetooth.supported ? (
