@@ -52,3 +52,7 @@ Met een gratis Apple ID verloopt de installatie na 7 dagen. De app opent dan nie
 ## Zelf bouwen
 
 De IPA komt uit de workflow `.github/workflows/ios.yml` in GitHub Actions. Elke push naar `main` die iets in `musclemate/` wijzigt, bouwt de app en zet de IPA in een nieuwe release. Lokaal draait de web-versie met `npm --prefix musclemate run web`, en de tests met `npm --prefix musclemate test`.
+
+## Licentie
+
+MIT, zie [LICENSE](LICENSE). Je mag de code gebruiken, aanpassen en verspreiden, zolang de vermelding van de maker (@javevanekris) erbij blijft.
