@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useNutrition, useSettings } from '@/data';
+import { newId, useNutrition, useSettings } from '@/data';
 import { monthNl, timeHM, toISODate, weekdayLongNl } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import { sumMacros } from '@/domain/nutrition';
+import type { Dish } from '@/domain/types';
 import { colors, radius, space } from '@/theme/tokens';
 import { BigNumber, Button, Cond, EmptyState, ProgressBar, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
 import { entriesOn } from './day';
-import { amountText } from './food';
+import { amountText, dishEntryAt } from './food';
 import { Maaltijd } from './Maaltijd';
-import { dayItems } from './meals';
+import { dayItems, dishFromEntries } from './meals';
+import { NaamVraag } from './NaamVraag';
 import { plannedOn } from './plan';
 import { Regel } from './Regel';
 import { SupplementChecklist } from './SupplementChecklist';
@@ -33,13 +35,37 @@ export function Dag() {
   const groups = useNutrition((s) => s.groups);
   const planned = useNutrition((s) => s.planned);
   const eatPlanned = useNutrition((s) => s.eatPlanned);
+  const foods = useNutrition((s) => s.foods);
+  const groupEntries = useNutrition((s) => s.groupEntries);
+  const convertToDish = useNutrition((s) => s.convertToDish);
   const settings = useSettings((s) => s.settings);
   const [open, setOpen] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [naamFor, setNaamFor] = useState<'maaltijd' | 'gerecht' | null>(null);
 
   const now = useFreshNow();
   const today = toISODate(now);
   const entries = entriesOn(all, today);
   const items = dayItems(all, groups, today);
+  const loose = items.flatMap((it) => (it.kind === 'entry' ? [it.entry] : []));
+  const chosen = loose.filter((e) => picked.includes(e.id));
+  const stopPicking = () => {
+    setPicking(false);
+    setPicked([]);
+    setNaamFor(null);
+  };
+  const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  const makeMeal = (name: string) => {
+    groupEntries(chosen.map((e) => e.id), name);
+    stopPicking();
+  };
+  const makeDish = (name: string, existing?: Dish) => {
+    const dish = dishFromEntries(name, chosen, foods, newId, existing);
+    const first = chosen.reduce((min, e) => (e.time < min ? e.time : min), chosen[0].time);
+    convertToDish(chosen.map((e) => e.id), dish, dishEntryAt(dish, today, first));
+    stopPicking();
+  };
   const plannedToday = plannedOn(planned, today);
   const total = sumMacros(entries);
   const goal = settings.goalKcal;
@@ -128,6 +154,11 @@ export function Dag() {
         <EmptyState title="Nog niets gegeten vandaag" hint="Voeg je eerste maaltijd toe met Eten toevoegen. Zoek een product, scan een barcode of voer het zelf in." />
       ) : (
         <View style={styles.list}>
+          {loose.length >= 2 && !picking ? (
+            <View style={styles.selectRow}>
+              <Button title="Selecteren" variant="text" onPress={() => setPicking(true)} />
+            </View>
+          ) : null}
           {items.map((it) =>
             it.kind === 'group' ? (
               <Maaltijd key={it.group.id} group={it.group} entries={it.entries} time={it.time} total={it.total} />
@@ -136,6 +167,7 @@ export function Dag() {
                 key={it.entry.id}
                 entry={it.entry}
                 open={open === it.entry.id}
+                select={picking ? { checked: picked.includes(it.entry.id), onToggle: () => toggle(it.entry.id) } : undefined}
                 onToggle={() => setOpen(open === it.entry.id ? null : it.entry.id)}
                 onRemove={() => {
                   setOpen(null);
@@ -150,7 +182,26 @@ export function Dag() {
       <SupplementChecklist date={today} />
 
       <View style={styles.spacer} />
-      <Button title="Eten toevoegen" href="/voeding/toevoegen" />
+      {picking ? (
+        naamFor ? (
+          <NaamVraag
+            checkDish={naamFor === 'gerecht'}
+            onSave={naamFor === 'gerecht' ? makeDish : makeMeal}
+            onCancel={() => setNaamFor(null)}
+          />
+        ) : (
+          <View style={styles.pickBar}>
+            <Txt muted size={15}>
+              {`${chosen.length} gekozen`}
+            </Txt>
+            <Button title="Maaltijd maken" disabled={chosen.length < 2} onPress={() => setNaamFor('maaltijd')} />
+            <Button title="Gerecht maken" variant="secondary" disabled={chosen.length < 2} onPress={() => setNaamFor('gerecht')} />
+            <Button title="Annuleren" variant="text" onPress={stopPicking} />
+          </View>
+        )
+      ) : (
+        <Button title="Eten toevoegen" href="/voeding/toevoegen" />
+      )}
     </Screen>
   );
 }
@@ -191,5 +242,7 @@ const styles = StyleSheet.create({
   plannedText: { flex: 1, minWidth: 0 },
   eaten: { height: space.touch, paddingHorizontal: space.md, borderRadius: radius.chip, backgroundColor: colors.raised, justifyContent: 'center' },
   list: { paddingTop: 14 },
+  selectRow: { alignItems: 'flex-end' },
+  pickBar: { rowGap: space.sm },
   spacer: { flex: 1, minHeight: space.lg },
 });

@@ -10,16 +10,22 @@ import { NutrientTable } from './NutrientTable';
 
 /** Eén regel van de daglijst. Met `indent` staat hij in een uitgeklapte maaltijd. */
 export function Regel({
-  entry, open, onToggle, onRemove, indent,
-}: { entry: MealEntry; open: boolean; onToggle: () => void; onRemove: () => void; indent?: boolean }) {
+  entry, open, onToggle, onRemove, indent, select,
+}: {
+  entry: MealEntry; open: boolean; onToggle: () => void; onRemove: () => void; indent?: boolean;
+  /** In de kiesmodus: de rij is een vinkvak in plaats van uit te klappen. */
+  select?: { checked: boolean; onToggle: () => void };
+}) {
   return (
     <View style={[rowStyles.entry, indent && styles.indent]}>
       <Tap
-        onPress={onToggle}
+        onPress={select ? select.onToggle : onToggle}
         accessibilityLabel={`${entry.name}, ${nl(entry.kcal)} kcal`}
-        accessibilityState={{ expanded: open }}
+        accessibilityRole={select ? 'checkbox' : undefined}
+        accessibilityState={select ? { checked: select.checked } : { expanded: open }}
         style={rowStyles.entryRow}
       >
+        {select ? <View style={[styles.box, select.checked && styles.boxOn]} /> : null}
         <Txt muted size={15} style={rowStyles.time}>
           {entry.time}
         </Txt>
@@ -30,7 +36,7 @@ export function Regel({
           {nl(entry.kcal)}
         </Cond>
       </Tap>
-      {open ? (
+      {open && !select ? (
         <View style={rowStyles.detail}>
           <Txt muted size={14}>{amountText(entry.grams, entry.unit)}</Txt>
           <NutrientTable macros={entry} />
@@ -52,4 +58,6 @@ export const rowStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   indent: { marginLeft: space.lg },
+  box: { width: 22, height: 22, marginRight: space.md, borderWidth: 2, borderColor: colors.text, borderRadius: 4 },
+  boxOn: { backgroundColor: colors.text },
 });
