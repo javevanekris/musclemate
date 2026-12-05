@@ -11,6 +11,7 @@ import type { Routine, RoutineItem, Workout } from '@/domain/types';
 import { colors, space } from '@/theme/tokens';
 import { Button, Cond, EmptyState, Row, Screen, Tap, Txt, useFreshNow } from '@/ui';
 
+import { RitKnoppen } from '../rit/RitKnoppen';
 import { AgendaSportdagen } from './AgendaSportdagen';
 import { cardioGoalText } from './cardioText';
 import { nameOf } from './hooks';
@@ -51,79 +52,82 @@ export function Overzicht() {
   };
 
   return (
-    <Screen tabBar scroll>
-      <View style={styles.top}>
-        <Txt muted size={16} weight={500}>
-          Week {isoWeek(now)}, {workoutsThisWeek(now, workouts)} van {settings.workoutsPerWeek} gedaan
-        </Txt>
-        <View style={styles.links}>
-          <TextLink title="Geschiedenis" href="/training/historie" />
-          <TextLink title="Records" href="/training/records" />
-        </View>
-      </View>
-      <Cond size={64} accessibilityRole="header">
-        Training
-      </Cond>
-
-      <Week days={days} />
-
-      {active ? (
-        <Card
-          title={active.name}
-          subtitle={`Bezig sinds ${sinceNl(new Date(active.startedAt), now)}`}
-          items={routines.find((r) => r.id === active.routineId)?.items ?? []}
-          exerciseName={(id) => nameOf(exercises, id)}
-          action={<Button title="Ga verder met training" onPress={() => router.push('/training/sessie')} />}
-        />
-      ) : today ? (
-        <TodayCard workout={today} next={nextRoutine(routines, now, workouts)?.routine ?? null} onStart={start} />
-      ) : featured ? (
-        <Card
-          title={featured.routine.name}
-          subtitle={duration(featured.when, estimateMinutes(featured.routine, restSecFor(featured.routine, settings.restSec)))}
-          items={featured.routine.items}
-          exerciseName={(id) => nameOf(exercises, id)}
-          action={
-            <Button
-              title="Start training"
-              disabled={featured.routine.items.length === 0}
-              onPress={() => start(featured.routine)}
-            />
-          }
-        />
-      ) : null}
-
-      {routines.length === 0 ? (
-        <EmptyState
-          title="Nog geen schema's"
-          hint="Maak een schema met je oefeningen, sets en gewichten. Daarna start je hier je training."
-          action={{ title: 'Schema maken', onPress: createRoutine }}
-        />
-      ) : (
-        <View style={styles.list}>
-          <View style={styles.listHead}>
-            <Txt muted size={15} accessibilityRole="header">
-              {"Schema's"}
-            </Txt>
-            <TextLink title="Schema maken" onPress={createRoutine} />
+    <View style={styles.root}>
+      <Screen tabBar scroll>
+        <View style={styles.top}>
+          <Txt muted size={16} weight={500}>
+            Week {isoWeek(now)}, {workoutsThisWeek(now, workouts)} van {settings.workoutsPerWeek} gedaan
+          </Txt>
+          <View style={styles.links}>
+            <TextLink title="Geschiedenis" href="/training/historie" />
+            <TextLink title="Records" href="/training/records" />
           </View>
-          {routines.map((r) => (
-            <Row
-              key={r.id}
-              label={r.name || 'Naamloos schema'}
-              value={`${routineDay(r.weekday)}, ${exerciseCount(r.items.length)}`}
-              href={`/training/schema/${r.id}`}
-            />
-          ))}
         </View>
-      )}
+        <Cond size={64} accessibilityRole="header">
+          Training
+        </Cond>
 
-      <AgendaSportdagen />
+        <Week days={days} />
 
-      <View style={styles.cardio}>
-        <Row label="Cardio deze week" value={cardioGoalText(week, settings.cardioGoalMin)} href="/training/cardio" />
-      </View>
-    </Screen>
+        {active ? (
+          <Card
+            title={active.name}
+            subtitle={`Bezig sinds ${sinceNl(new Date(active.startedAt), now)}`}
+            items={routines.find((r) => r.id === active.routineId)?.items ?? []}
+            exerciseName={(id) => nameOf(exercises, id)}
+            action={<Button title="Ga verder met training" onPress={() => router.push('/training/sessie')} />}
+          />
+        ) : today ? (
+          <TodayCard workout={today} next={nextRoutine(routines, now, workouts)?.routine ?? null} onStart={start} />
+        ) : featured ? (
+          <Card
+            title={featured.routine.name}
+            subtitle={duration(featured.when, estimateMinutes(featured.routine, restSecFor(featured.routine, settings.restSec)))}
+            items={featured.routine.items}
+            exerciseName={(id) => nameOf(exercises, id)}
+            action={
+              <Button
+                title="Start training"
+                disabled={featured.routine.items.length === 0}
+                onPress={() => start(featured.routine)}
+              />
+            }
+          />
+        ) : null}
+
+        {routines.length === 0 ? (
+          <EmptyState
+            title="Nog geen schema's"
+            hint="Maak een schema met je oefeningen, sets en gewichten. Daarna start je hier je training."
+            action={{ title: 'Schema maken', onPress: createRoutine }}
+          />
+        ) : (
+          <View style={styles.list}>
+            <View style={styles.listHead}>
+              <Txt muted size={15} accessibilityRole="header">
+                {"Schema's"}
+              </Txt>
+              <TextLink title="Schema maken" onPress={createRoutine} />
+            </View>
+            {routines.map((r) => (
+              <Row
+                key={r.id}
+                label={r.name || 'Naamloos schema'}
+                value={`${routineDay(r.weekday)}, ${exerciseCount(r.items.length)}`}
+                href={`/training/schema/${r.id}`}
+              />
+            ))}
+          </View>
+        )}
+
+        <AgendaSportdagen />
+
+        <View style={styles.cardio}>
+          <Row label="Cardio deze week" value={cardioGoalText(week, settings.cardioGoalMin)} href="/training/cardio" />
+        </View>
+      </Screen>
+      <RitKnoppen />
+    </View>
   );
 }
 
@@ -247,6 +251,7 @@ function TodayCard({ workout, next, onStart }: { workout: Workout; next: Routine
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
   todayStats: { paddingTop: space.xs },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
   links: { flexDirection: 'row', columnGap: 14 },
