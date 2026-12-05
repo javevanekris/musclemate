@@ -3,12 +3,13 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
+import { fanout } from './fanout';
 import { injectable } from './injectable';
 import type { Fix, LocationPermission, LocationService, RideKind } from './types';
 
 const TASK = 'musclemate-rit';
 
-const listeners = new Set<(fixes: Fix[]) => void>();
+const out = fanout();
 
 /** m/s van iOS naar km/u; iOS geeft een negatieve waarde als de snelheid onbekend is. */
 function toFix(l: Location.LocationObject): Fix {
@@ -22,11 +23,14 @@ function toFix(l: Location.LocationObject): Fix {
   };
 }
 
-// Moet op moduleniveau staan: iOS start de app op de achtergrond opnieuw en zoekt de taak dan op naam.
+// Moet op moduleniveau staan: iOS start de app op de achtergrond opnieuw en zoekt de taak dan op naam. Deze module
+// wordt daarom bij het opstarten geïmporteerd in app/_layout.tsx. Na zo'n herstart zijn er nog geen ontvangers: de
+// punten wachten in fanout (alleen in het geheugen) tot de eerste ontvanger zich aanmeldt. Moet een rit ook een
+// herstart van de app zelf overleven zonder ontvanger, dan hoort de opslag in deze taak; dat is aan de ritopslag.
 TaskManager.defineTask<{ locations?: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
   if (error || !data?.locations?.length) return;
   const fixes = data.locations.map(toFix);
-  listeners.forEach((l) => l(fixes));
+  out.emit(fixes);
 });
 
 const real: LocationService = {
@@ -56,12 +60,7 @@ const real: LocationService = {
   async stop() {
     if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
   },
-  subscribe(onFixes) {
-    listeners.add(onFixes);
-    return () => {
-      listeners.delete(onFixes);
-    };
-  },
+  subscribe: out.subscribe,
 };
 
 const slot = injectable(real);
