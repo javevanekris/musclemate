@@ -1,6 +1,6 @@
 import { renderHook } from 'expo-router/testing-library';
 
-import { clearAllData, flushRide, loadRoute, memoryStorage, setStorage, useRide, useSettings, useTraining } from '@/data';
+import { clearAllData, flushRide, loadRoute, memoryStorage, routeKey, setStorage, useRide, useSettings, useTraining } from '@/data';
 import { setHealth, type HealthService } from '@/services/health';
 import { fakeLocation } from '@/services/location/testing';
 import { setLocation } from '@/services/location';
@@ -58,7 +58,41 @@ describe('rit starten', () => {
   });
 });
 
+describe('metingen die niet starten', () => {
+  const failing = () => {
+    const fake = fakeLocation();
+    return { ...fake.service, start: () => Promise.reject(new Error('x')) };
+  };
+
+  it('start geen rit als de metingen niet starten', async () => {
+    setLocation(failing());
+    expect(await startRide('fietsen')).toBe('unsupported');
+    expect(useRide.getState().ride).toBeNull();
+  });
+
+  it('hervatten dat mislukt laat de rit gepauzeerd staan', async () => {
+    await ride('fietsen', 20, 5);
+    useRide.getState().pauseRide();
+    const before = useRide.getState().ride;
+    setLocation(failing());
+    await expect(resumeRide()).rejects.toThrow('x');
+    expect(useRide.getState().ride).toEqual(before);
+    expect(useRide.getState().ride!.paused).toBe(true);
+  });
+});
+
 describe('rit opslaan', () => {
+  it('de sessie staat er ook als de route nooit klaar komt', async () => {
+    const storage = memoryStorage();
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (k, v) => (k.startsWith(routeKey('')) ? new Promise(() => undefined) : setItem(k, v));
+    setStorage(storage);
+    await ride('fietsen', 20, 60);
+    void saveRide(true);
+    expect(useTraining.getState().cardio).toHaveLength(1);
+    expect(useRide.getState().ride).toBeNull();
+  });
+
   it('slaat een rit op als cardio, met route, en stuurt hem naar Apple Health', async () => {
     useSettings.getState().update({ healthEnabled: true });
     weigh(80);

@@ -22,8 +22,15 @@ export async function startRide(kind: RideKind, now: Date = new Date()): Promise
   const permission = await location.requestPermission();
   if (permission === 'denied') return 'denied';
   if (permission === 'unavailable') return 'unsupported';
+  const had = useRide.getState().ride !== null;
   useRide.getState().startRide(kind, now);
-  await location.start(kind);
+  try {
+    await location.start(kind);
+  } catch {
+    // Zonder metingen is een rit zinloos: niet laten staan (een rit die er al was blijft).
+    if (!had) useRide.getState().clearRide();
+    return 'unsupported';
+  }
   return 'started';
 }
 
@@ -32,7 +39,13 @@ export async function resumeRide(): Promise<void> {
   const ride = useRide.getState().ride;
   if (!ride?.paused) return;
   useRide.getState().resumeRide();
-  await location.start(ride.kind);
+  try {
+    await location.start(ride.kind);
+  } catch (e) {
+    // Terug naar de gepauzeerde stand van daarvoor, zodat Hervatten opnieuw kan; de aanroeper krijgt de fout.
+    useRide.setState({ ride });
+    throw e;
+  }
 }
 
 /** Gooit de lopende rit weg: metingen stoppen, de rit is weg. */
@@ -72,7 +85,6 @@ export async function saveRide(counts: boolean, now: Date = new Date()): Promise
   const id = newId();
   // Zonder punten is er geen route om te bewaren.
   const routeId = ride.points.length ? newId() : undefined;
-  if (routeId) await saveRoute(routeId, ride.points);
   useTraining.getState().addCardio({
     id,
     at: span.start.toISOString(),
@@ -88,6 +100,9 @@ export async function saveRide(counts: boolean, now: Date = new Date()): Promise
     ...(routeId ? { routeId } : {}),
     ...(counts ? {} : { counts: false }),
   });
+  // De sessie staat er eerst: wordt de app tijdens het wegschrijven van de route gestopt, dan is de rit niet kwijt
+  // (een ontbrekende route laadt als null).
+  if (routeId) await saveRoute(routeId, ride.points);
   shareRide({ kind: ride.kind, start: span.start, end: span.end, distanceKm: summary.distanceKm, kcal: summary.kcal });
   await location.stop();
   return id;
