@@ -47,6 +47,19 @@ describe('rit opslaan mislukt', () => {
     expect(useRide.getState().ride).toEqual(original);
     expect(useTraining.getState().cardio).toHaveLength(0);
   });
+
+  it('schrijft de teruggezette rit meteen weg', async () => {
+    const storage = memoryStorage();
+    setStorage(storage);
+    await ride('fietsen', 20, 60);
+    const add = jest.spyOn(useTraining.getState(), 'addCardio').mockImplementation(() => {
+      throw new Error('vol');
+    });
+    await expect(saveRide(true)).rejects.toThrow('vol');
+    add.mockRestore();
+    const saved = JSON.parse((await storage.getItem('hs.rit'))!).state.ride;
+    expect(saved?.points).toHaveLength(61);
+  });
 });
 
 describe('rit starten', () => {

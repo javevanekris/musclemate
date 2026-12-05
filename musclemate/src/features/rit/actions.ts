@@ -1,4 +1,4 @@
-import { newId, saveRoute, useBody, useRide, useTraining } from '@/data';
+import { flushRide, newId, saveRoute, useBody, useRide, useTraining } from '@/data';
 import type { ActiveRide } from '@/data';
 import { FALLBACK_WEIGHT_KG } from '@/domain/cardio';
 import { summarize } from '@/domain/ride';
@@ -108,6 +108,7 @@ export async function saveRide(counts: boolean, now: Date = new Date()): Promise
   } catch (e) {
     // Er is niets bewaard: de rit terug, zodat de gebruiker het opnieuw kan proberen.
     useRide.setState({ ride });
+    flushRide(); // clearRide schreef net null weg; zonder dit blijft de rit tot de volgende schrijfronde alleen in het geheugen
     throw e;
   }
   // De sessie staat er eerst: wordt de app tijdens het wegschrijven van de route gestopt, dan is de rit niet kwijt
