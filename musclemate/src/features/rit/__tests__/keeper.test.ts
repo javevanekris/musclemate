@@ -61,4 +61,32 @@ describe('useRideKeeper', () => {
     await renderHook(() => useRideKeeper());
     expect(fake.running()).toBeNull();
   });
+
+  it('stopt de locatie als de rit wegvalt', async () => {
+    const fake = fakeLocation();
+    setLocation(fake.service);
+    await renderHook(() => useRideKeeper());
+    useRide.getState().startRide('fietsen');
+    await fake.service.start('fietsen');
+    expect(fake.running()).toBe('fietsen');
+    useRide.setState({ ride: null });
+    expect(fake.running()).toBeNull();
+  });
+
+  it('stopt de locatie bij het openen zonder rit', async () => {
+    const fake = fakeLocation();
+    setLocation(fake.service);
+    await fake.service.start('wandelen');
+    await renderHook(() => useRideKeeper());
+    expect(fake.running()).toBeNull();
+  });
+
+  it('laat de locatie lopen bij het openen met een lopende rit', async () => {
+    const fake = fakeLocation();
+    setLocation(fake.service);
+    useRide.getState().startRide('wandelen');
+    await fake.service.start('wandelen');
+    await renderHook(() => useRideKeeper());
+    expect(fake.running()).toBe('wandelen');
+  });
 });
