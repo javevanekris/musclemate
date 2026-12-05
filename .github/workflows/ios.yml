@@ -201,7 +201,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="build-${GITHUB_SHA::7}"
-          gh release create "$TAG" build/MuscleMate.ipa \
+          gh release create "$TAG" "$GITHUB_WORKSPACE/build/MuscleMate.ipa" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "MuscleMate $TAG" \
