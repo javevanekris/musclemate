@@ -200,7 +200,6 @@ describe('ritten', () => {
     useTraining.setState({ cardio: [run] });
     await open('/training/cardio');
     await fireEvent.changeText(screen.getByLabelText('Weekdoel'), '150');
-    await fireEvent(screen.getByLabelText('Weekdoel'), 'submitEditing');
     expect(useSettings.getState().settings.cardioGoalMin).toBe(150);
     expect(screen.getByText('30 van 150 min deze week')).toBeTruthy();
   });

@@ -97,7 +97,8 @@ describe('Doelen', () => {
     await open('/voeding/doelen');
     await fireEvent.press(screen.getByText('Behouden 30/40/30'));
     await fireEvent.changeText(screen.getByLabelText('Calorieën'), '3000');
-    await fireEvent(screen.getByLabelText('Calorieën'), 'submitEditing');
+    // Het veld verlaten: wat daarna wordt getypt is een nieuwe invoer, die op de bewaarde 3000 terugvalt.
+    await fireEvent(screen.getByLabelText('Calorieën'), 'blur');
     expect(screen.getByText('225 g')).toBeTruthy();
     expect(screen.getByText('300 g')).toBeTruthy();
     expect(screen.getByText('100 g')).toBeTruthy();

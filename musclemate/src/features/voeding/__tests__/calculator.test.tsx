@@ -91,11 +91,9 @@ describe('Calculator', () => {
     expect(screen.getByText('Lichamelijk werk')).toBeTruthy();
     expect(screen.getByText('+963 kcal')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Krachttraining'), '5');
-    await fireEvent(screen.getByLabelText('Krachttraining'), 'submitEditing');
     expect(settings().workoutsPerWeek).toBe(5);
     expect(screen.getByText('+193 kcal')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Cardio'), '120');
-    await fireEvent(screen.getByLabelText('Cardio'), 'submitEditing');
     expect(settings().cardioMinPerWeek).toBe(120);
     // 6 MET boven rust x 90 kg x 2 uur per week.
     expect(screen.getByText('+154 kcal')).toBeTruthy();
@@ -148,9 +146,7 @@ describe('Calculator', () => {
     expect(screen.getByText(/Vul je lengte, geboortejaar en geslacht in/)).toBeTruthy();
     expect(screen.queryByText('Uitkomst')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Lengte'), '180');
-    await fireEvent(screen.getByLabelText('Lengte'), 'submitEditing');
     await fireEvent.changeText(screen.getByLabelText('Geboortejaar'), '1990');
-    await fireEvent(screen.getByLabelText('Geboortejaar'), 'submitEditing');
     await fireEvent.press(chip('Man'));
     expect(settings().profile).toEqual({ heightCm: 180, birthYear: 1990, sex: 'm' });
     expect(screen.getByText('1.850 kcal')).toBeTruthy();

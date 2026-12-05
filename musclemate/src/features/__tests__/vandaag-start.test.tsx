@@ -501,7 +501,6 @@ describe('Instellingen', () => {
     const input = screen.getByLabelText('Bedtijd');
     expect(input.props.keyboardType).toBe('numbers-and-punctuation');
     await fireEvent.changeText(input, '2330');
-    await fireEvent(input, 'submitEditing');
     expect(settings().bedtimeGoal).toBe('23:30');
     await fireEvent.changeText(input, '730');
     await fireEvent(input, 'blur');
