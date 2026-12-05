@@ -16,6 +16,7 @@ import { warnings } from '../gezondheid/warnings';
 import { latestEntry } from '../lichaam/body';
 import { activityText, useHealthToday } from '../start/healthSync';
 import { hoursText } from '../slaap/stats';
+import { HEALTH } from '@/platform/names';
 import { nameOf } from '../training/hooks';
 import { restSecFor } from '../training/session';
 import { estimateMinutes, exerciseCount, routineDay, weightText } from '../training/text';
@@ -45,6 +46,8 @@ export function Vandaag() {
   const weight = latestEntry(weights);
   const progress = weightProgress(weights, settings.goalWeightKg);
   const activity = settings.healthEnabled ? activityText(healthToday, now) : null;
+  // Verbrande calorieën en stappen van vandaag (horloge of telefoon), als eigen rij zodra er iets binnen is.
+  const moved = activity !== null && (healthToday.activeKcal !== null || healthToday.steps !== null) ? healthToday : null;
   // Buiten het slot staat alleen dat er iets is, niet wat.
   const attention = warnings({ labs, planned, pressures }, now).length > 0;
 
@@ -55,6 +58,9 @@ export function Vandaag() {
           {dateTitle(now)}
         </Txt>
         <Tap href="/instellingen" accessibilityLabel="Instellingen" style={styles.gear}>
+          <Txt size={15} weight={500}>
+            Instellingen
+          </Txt>
           <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.text} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
             <Path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
             <Circle cx={16} cy={7} r={2} />
@@ -105,10 +111,19 @@ export function Vandaag() {
             bar={{ value: 0, color: colors.text }}
           />
         )}
+        {moved ? (
+          <Metric
+            href="/start/health"
+            value={nl(moved.activeKcal ?? moved.steps ?? 0)}
+            unit={moved.activeKcal !== null ? 'kcal verbrand' : 'stappen'}
+            side={moved.activeKcal !== null && moved.steps !== null ? `${nl(moved.steps)} stappen` : `Uit ${HEALTH}`}
+            bar={{ value: (moved.steps ?? 0) / STEP_GOAL, color: colors.bar2 }}
+          />
+        ) : null}
       </View>
-      {activity ? (
-        <Txt muted size={15} style={styles.activity}>
-          {activity}
+      {moved ? (
+        <Txt muted size={13} style={styles.source}>
+          Beweging van vandaag uit {HEALTH}, balk tot {nl(STEP_GOAL)} stappen
         </Txt>
       ) : null}
       {attention ? (
@@ -254,9 +269,13 @@ function Metric({
   );
 }
 
+/** Richtwaarde voor de balk van beweging. */
+const STEP_GOAL = 10000;
+
 const styles = StyleSheet.create({
   top: { height: space.touch, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  gear: { width: space.touch, height: space.touch, marginRight: -space.md, alignItems: 'center', justifyContent: 'center' },
+  gear: { height: space.touch, flexDirection: 'row', columnGap: space.sm, alignItems: 'center', justifyContent: 'flex-end' },
+  source: { paddingTop: space.sm },
   block: { paddingTop: space.xs, paddingBottom: 18, rowGap: space.md },
   heading: { rowGap: 6 },
   rows: { paddingTop: space.sm },
@@ -264,7 +283,6 @@ const styles = StyleSheet.create({
   metricTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md },
   side: { flexShrink: 1, textAlign: 'right' },
   empty: { flexShrink: 1, lineHeight: 40 },
-  activity: { paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.line, lineHeight: 22 },
   attention: {
     minHeight: space.touch,
     marginTop: space.md,

@@ -16,6 +16,7 @@ import {
   restText,
 } from './numbers';
 import { HEALTH, PHONE } from '@/platform/names';
+import { openHealthPermissions } from '@/services/health/manage';
 
 const ALL_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
 
@@ -149,6 +150,9 @@ export function Instellingen() {
       {isArtifact() ? null : (
         <Section title="Koppelingen">
           <Row label={HEALTH} value={settings.healthEnabled ? 'Aan' : 'Uit'} href="/start/health" />
+          {openHealthPermissions ? (
+            <Row label="Rechten in Health Connect" value="Kies wat de app mag lezen" onPress={openHealthPermissions} />
+          ) : null}
           <Row
             label="Weegschaal"
             value={settings.scale ? `${settings.scale.name}, gekoppeld` : 'Niet gekoppeld'}

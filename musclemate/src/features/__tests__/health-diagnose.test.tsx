@@ -96,7 +96,11 @@ describe('Apple Health synchroniseren', () => {
       ['2026-12-04', 432],
     ]);
     expect(useBody.getState().weights).toEqual([expect.objectContaining({ id: 'health-u1', weightKg: 82.1 })]);
-    expect(screen.getByText('Vandaag 4.210 stappen en 312 kcal actief, uit Apple Health')).toBeTruthy();
+    // Beweging staat als eigen rij op Vandaag: verbrande kcal groot, stappen ernaast.
+    expect(screen.getByText('312')).toBeTruthy();
+    expect(screen.getByText('kcal verbrand')).toBeTruthy();
+    expect(screen.getByText('4.210 stappen')).toBeTruthy();
+    expect(screen.getByText(/Beweging van vandaag uit Apple Health/)).toBeTruthy();
     noNaN();
   });
 
