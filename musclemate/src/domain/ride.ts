@@ -46,7 +46,10 @@ function straightKmh(a: Fix, b: Fix): number {
   return dt > 0 ? (distanceM(a, b) / (dt / 1000)) * 3.6 : 0;
 }
 
-/** Voegt een punt toe als het meetelt; anders komt dezelfde array terug. */
+/**
+ * Voegt een punt toe als het meetelt; anders komt dezelfde array terug.
+ * afterPause: de aanroeper blijft `true` meegeven tot een punt is aangenomen, want een afgewezen punt geeft dezelfde array terug.
+ */
 export function addFix(kind: RideKind, points: RidePoint[], fix: Fix, afterPause = false): RidePoint[] {
   if (fix.acc > ACCURACY_M) return points;
   const last = points[points.length - 1];
@@ -61,15 +64,20 @@ export function addFix(kind: RideKind, points: RidePoint[], fix: Fix, afterPause
   return [...points, brk ? { ...fix, brk } : { ...fix }];
 }
 
-/** Gladde snelheid bij punt i: gemiddelde over de laatste SMOOTH_MS, binnen hetzelfde segment. */
-export function smoothKmh(points: RidePoint[], i: number): number {
+/** Gladde snelheid bij punt i, met de tijd die het venster beslaat (kort aan het begin van een segment). */
+function smooth(points: RidePoint[], i: number): { kmh: number; spanMs: number } {
   const end = points[i];
   let j = i;
   while (j > 0 && !points[j].brk && points[j - 1].t >= end.t - SMOOTH_MS) j--;
   const win = points.slice(j, i + 1);
-  if (win.every((p) => p.kmh !== null)) return win.reduce((sum, p) => sum + (p.kmh as number), 0) / win.length;
-  const first = win[0];
-  return win.length < 2 ? 0 : straightKmh(first, end);
+  const spanMs = end.t - win[0].t;
+  if (win.every((p) => p.kmh !== null)) return { kmh: win.reduce((sum, p) => sum + (p.kmh as number), 0) / win.length, spanMs };
+  return { kmh: win.length < 2 ? 0 : straightKmh(win[0], end), spanMs };
+}
+
+/** Gladde snelheid bij punt i: gemiddelde over de laatste SMOOTH_MS, binnen hetzelfde segment. */
+export function smoothKmh(points: RidePoint[], i: number): number {
+  return smooth(points, i).kmh;
 }
 
 const WALK_MET: [number, number][] = [[3.2, 2.8], [4.0, 3.0], [4.8, 3.5], [5.6, 4.3], [6.4, 5.0], [7.2, 7.0], [8.0, 8.3]];
@@ -122,7 +130,8 @@ export function segments(points: RidePoint[]): RidePoint[][] {
   return out;
 }
 
-interface Piece { ms: number; m: number; kcal: number; s: number }
+/** rec: telt mee voor de snelste snelheid (alleen een gladde snelheid over een vol genoeg venster). */
+interface Piece { ms: number; m: number; kcal: number; s: number; rec: boolean }
 
 export function summarize(kind: RideKind, points: RidePoint[], weightKg: number): RideSummary {
   const stopKmh = STOP_KMH[kind];
@@ -148,7 +157,7 @@ export function summarize(kind: RideKind, points: RidePoint[], weightKg: number)
     meters += p.m;
     movingMs += p.ms;
     kcal += p.kcal;
-    maxKmh = Math.max(maxKmh, p.s);
+    if (p.rec) maxKmh = Math.max(maxKmh, p.s);
   };
   const flush = () => {
     bin.forEach(move);
@@ -166,15 +175,17 @@ export function summarize(kind: RideKind, points: RidePoint[], weightKg: number)
       if (b.brk === 'pauze') continue;
       const v = straightKmh(a, b);
       if (v > stopKmh && v < JUMP_KMH[kind]) {
-        move({ ms: dt, m: distanceM(a, b), kcal: (rideMet(kind, v) * weightKg * dt) / 3600000, s: v });
+        move({ ms: dt, m: distanceM(a, b), kcal: (rideMet(kind, v) * weightKg * dt) / 3600000, s: v, rec: false });
       } else {
         stoppedMs += dt;
         stopped = true;
       }
       continue;
     }
-    const s = smoothKmh(points, i);
-    const piece: Piece = { ms: dt, m: distanceM(a, b), kcal: (rideMet(kind, s) * weightKg * dt) / 3600000, s };
+    const { kmh: s, spanMs } = smooth(points, i);
+    const piece: Piece = {
+      ms: dt, m: distanceM(a, b), kcal: (rideMet(kind, s) * weightKg * dt) / 3600000, s, rec: spanMs >= SMOOTH_MS / 2,
+    };
     if (s < stopKmh) {
       if (stopped) {
         stoppedMs += dt;

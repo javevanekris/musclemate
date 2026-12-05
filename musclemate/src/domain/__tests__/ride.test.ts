@@ -123,6 +123,41 @@ describe('ride', () => {
     const spike = addFix('fietsen', p, { ...last, lon: last.lon + 0.0002, t: last.t + 1000 }); // 14 m opzij
     expect(summarize('fietsen', spike, 80).maxKmh).toBeLessThan(25);
   });
+  describe('uitschieter wordt geen record', () => {
+    const M_LON = M_PER_DEG * Math.cos((52 * Math.PI) / 180);
+    /** Rijdt 20 km/u naar het noorden vanaf het laatste punt, één punt per seconde; dlon schuift de hele rij opzij. */
+    const ride = (p: RidePoint[], sec: number, dlon = 0): RidePoint[] => {
+      let out = p;
+      for (let i = 1; i <= sec; i++) {
+        const { brk: _brk, ...last } = out[out.length - 1];
+        out = addFix('fietsen', out, { ...last, lat: last.lat + 20 / 3.6 / M_PER_DEG, lon: last.lon + dlon, t: last.t + 1000 });
+        dlon = 0;
+      }
+      return out;
+    };
+    it('op het eerste punt van de rit', () => {
+      let p = addFix('fietsen', [], { lat: 52, lon: 5, t: T0, acc: 5, kmh: null });
+      p = addFix('fietsen', p, { lat: 52 + 20 / 3.6 / M_PER_DEG, lon: 5 + 15 / M_LON, t: T0 + 1000, acc: 5, kmh: null }); // 15 m opzij
+      expect(p).toHaveLength(2);
+      expect(summarize('fietsen', ride(p, 60), 80).maxKmh).toBeLessThan(25);
+    });
+    it('op het eerste punt na een handmatige pauze', () => {
+      const before = track('fietsen', [{ kmh: 20, sec: 60 }]);
+      const last = before[before.length - 1];
+      const p = addFix('fietsen', before, { ...last, lon: last.lon + 15 / M_LON, t: last.t + 120000, kmh: null }, true);
+      expect(p.at(-1)?.brk).toBe('pauze');
+      // de volgende punten liggen weer op de echte lijn: de eerste 15 m terug
+      expect(summarize('fietsen', ride(p, 60, -15 / M_LON), 80).maxKmh).toBeLessThan(25);
+    });
+    it('op het eerste punt na een gat, en het gat zelf telt niet', () => {
+      const before = track('fietsen', [{ kmh: 20, sec: 30 }]);
+      const last = before[before.length - 1];
+      // 16 s zonder punt: 88,9 m vooruit en 80 m opzij is 26,9 km/u rechte snelheid, hoger dan de echte 20.
+      const p = addFix('fietsen', before, { ...last, lat: last.lat + (20 / 3.6 * 16) / M_PER_DEG, lon: last.lon + 80 / M_LON, t: last.t + 16000 });
+      expect(p.at(-1)?.brk).toBe('gat');
+      expect(summarize('fietsen', ride(p, 60), 80).maxKmh).toBeLessThan(25);
+    });
+  });
   it('lege rit', () => {
     expect(summarize('fietsen', [], 80)).toMatchObject({ distanceKm: 0, movingSec: 0, avgKmh: 0, kcal: 0, splits: [] });
   });
