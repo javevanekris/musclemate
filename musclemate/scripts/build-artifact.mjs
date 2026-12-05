@@ -14,6 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
+import { userInfo } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -245,10 +246,11 @@ const html = [
 if (!html.startsWith('<!DOCTYPE html>')) fail('begint niet met <!DOCTYPE html>');
 
 // Persoonlijke gegevens en lokale paden mogen er niet in.
-for (const needle of ['eigen-gebruikersnaam', 'gmail', 'Users\\', 'Users/', 'scratch-workspaces']) {
+for (const needle of ['gmail', 'Users\\', 'Users/', 'scratch-workspaces']) {
   if (html.includes(needle)) fail(`de uitvoer bevat "${needle}"`);
 }
-if (/eigen-gebruikersnaam/i.test(html)) fail('de uitvoer bevat een variant van "eigen-gebruikersnaam"');
+const userName = userInfo().username;
+if (userName.length >= 3 && html.toLowerCase().includes(userName.toLowerCase())) fail('de uitvoer bevat je gebruikersnaam');
 
 // Niets mag een bestand van de server vragen.
 for (const needle of ['src="/', "src='/", 'href="/', "href='/"]) {

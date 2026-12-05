@@ -1,6 +1,6 @@
 # MuscleMate op je iPhone zetten
 
-Deze gids brengt de app van GitHub naar een iPhone 11 vanaf een Windows-pc, zonder Mac en zonder betaald Apple Developer-account.
+Deze gids brengt de app van GitHub naar een iPhone vanaf een Windows-pc, zonder Mac en zonder betaald Apple Developer-account.
 
 Stand 2026-12-04: de build in GitHub Actions is geslaagd en de app bevat na het ad hoc signeren de HealthKit-entitlement. De installatie met Impactor 2.7.3 en iTunes 12.13.12 is die dag gelukt op een iPhone 11: Impactor meldde "100% - Finished!". De stappen op de iPhone zelf zijn geschreven uit documentatie. Waar iets onzeker is, staat dat erbij. Of Apple Health blijft werken na het signeren met een gratis Apple ID is de grootste open vraag.
 
@@ -13,6 +13,8 @@ Stand 2026-12-04: de build in GitHub Actions is geslaagd en de app bevat na het 
 - Een Apple ID. Gebruik bij voorkeur een aparte, aanvullende Apple ID die je alleen hiervoor aanmaakt. Een externe tool logt namens jou in bij Apple en een eigen Apple ID houdt je hoofdaccount daarbuiten.
 
 ## De IPA ophalen
+
+De snelste weg: download `MuscleMate.ipa` bij de [nieuwste release](https://github.com/javevanekris/musclemate/releases/latest). Elke push naar `main` maakt er een. Wil je een build van een andere branch, volg dan de stappen hieronder.
 
 De code moet eerst op de branch `main` op GitHub staan. De knop Run workflow verschijnt pas als het bestand `.github/workflows/ios.yml` op `main` staat. Een push naar `main` die iets in `musclemate/` wijzigt, start een build vanzelf.
 

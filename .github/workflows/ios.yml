@@ -9,7 +9,7 @@ on:
       - ".github/workflows/ios.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -67,24 +67,6 @@ jobs:
       - name: Buildnummer meegeven
         run: |
           printf "EXPO_PUBLIC_BUILD='%s'\n" "${GITHUB_SHA::7}" > .env.local
-
-      # De ijking van de weegschaal komt uit het repository secret SCALE_REFERENCE
-      # (een ijkcode, zie src/domain/calibration.ts) en gaat via .env.local de
-      # bundel in. Zo staan de waarden van iemands rapport niet in de broncode.
-      # De stap staat na de tests, zodat die zonder ingebouwde ijking draaien.
-      - name: IJking meegeven
-        env:
-          SCALE_REFERENCE: ${{ secrets.SCALE_REFERENCE }}
-        run: |
-          set -euo pipefail
-          if [ -z "${SCALE_REFERENCE:-}" ]; then
-            echo "::warning::Geen secret SCALE_REFERENCE. De app rekent vet en spier met de algemene formule."
-            exit 0
-          fi
-          # Een code die de app niet kan lezen stopt de build hier al.
-          SCALE_REFERENCE_CHECK="$SCALE_REFERENCE" npx jest --ci src/domain/__tests__/reference-env.test.ts
-          printf "EXPO_PUBLIC_SCALE_REFERENCE='%s'\n" "$SCALE_REFERENCE" >> .env.local
-          echo "IJking meegegeven aan de build."
 
       - name: Native iOS-project genereren
         run: npx expo prebuild --platform ios --clean --no-install
@@ -188,30 +170,6 @@ jobs:
             echo "::warning::com.apple.developer.healthkit staat niet in de ondertekende app."
           fi
 
-      # Zonder deze controle zou een build waarin de ijking niet is aangekomen
-      # er goed uitzien en toch te veel vet tonen. De code zelf wordt niet
-      # afgedrukt.
-      - name: IJking in de app controleren
-        env:
-          SCALE_REFERENCE: ${{ secrets.SCALE_REFERENCE }}
-        run: |
-          set -euo pipefail
-          if [ -z "${SCALE_REFERENCE:-}" ]; then
-            echo "Geen ijking meegegeven, niets te controleren."
-            exit 0
-          fi
-          BUNDLE="$APP_PATH/main.jsbundle"
-          if [ ! -f "$BUNDLE" ]; then
-            echo "::error::Geen main.jsbundle in de app."
-            exit 1
-          fi
-          if grep -a -q -F -- "$SCALE_REFERENCE" "$BUNDLE"; then
-            echo "De ijking zit in de app."
-          else
-            echo "::error::De ijking staat niet in de gebouwde app. Vet en spier zouden met de algemene formule berekend worden."
-            exit 1
-          fi
-
       - name: IPA maken
         run: |
           set -euo pipefail
@@ -232,6 +190,23 @@ jobs:
           path: build/MuscleMate.ipa
           if-no-files-found: error
           retention-days: 30
+
+      # Een push naar main zet de IPA in een nieuwe release, zodat iedereen hem
+      # zonder GitHub-account kan downloaden (zie README.md). De IPA bevat geen
+      # persoonlijke gegevens: een ijking plakt de gebruiker zelf in de app.
+      - name: Release maken
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="build-${GITHUB_SHA::7}"
+          gh release create "$TAG" build/MuscleMate.ipa \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "MuscleMate $TAG" \
+            --notes "Installeer met iTunes en Impactor, zie README.md." \
+            --latest
 
       - name: Bouwlog uploaden bij een fout
         if: failure()
