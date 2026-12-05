@@ -16,6 +16,12 @@ import { RouteMap } from './RouteMap';
 import { rideTitle } from './text';
 import { Tussentijden } from './Tussentijden';
 
+/** Terug naar Training en dan Cardio, zodat onder Cardio geen rit-scherm blijft liggen. */
+function toCardio() {
+  router.dismissTo('/training');
+  router.push('/training/cardio');
+}
+
 /** Rit klaar: samenvatting van de lopende rit. Opslaan bewaart hem als cardiosessie, weggooien vraagt eerst. */
 export function Klaar() {
   const live = useRide((s) => s.ride);
@@ -40,7 +46,7 @@ export function Klaar() {
           <Cond size={42} accessibilityRole="header">
             Er loopt geen rit
           </Cond>
-          <Button title="Naar Training" onPress={() => router.replace('/training')} />
+          <Button title="Naar Training" onPress={() => router.dismissTo('/training')} />
         </View>
       </Screen>
     );
@@ -59,7 +65,7 @@ export function Klaar() {
       if (id === null) {
         setSnapshot(null);
         setProblem(true);
-      } else router.replace('/training/cardio');
+      } else toCardio();
     } catch {
       if (useRide.getState().ride) {
         // Er is niets bewaard en de rit staat er nog: opnieuw proberen kan.
@@ -67,7 +73,7 @@ export function Klaar() {
         setProblem(true);
       } else {
         // De sessie staat er al; alleen de route of het stoppen van de metingen mislukte.
-        router.replace('/training/cardio');
+        toCardio();
       }
     } finally {
       busy.current = false;

@@ -68,7 +68,7 @@ export function Bezig() {
           <Cond size={42} accessibilityRole="header">
             Er loopt geen rit
           </Cond>
-          <Button title="Naar Training" onPress={() => router.replace("/training")} />
+          <Button title="Naar Training" onPress={() => router.dismissTo("/training")} />
         </View>
       </Screen>
     );

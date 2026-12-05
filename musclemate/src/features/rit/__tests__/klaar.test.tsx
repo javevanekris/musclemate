@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { clearAllData, flushRide, memoryStorage, setStorage, useRide, useSettings, useTraining } from '@/data';
@@ -69,6 +70,17 @@ describe('Scherm Rit klaar', () => {
     expect(useTraining.getState().cardio).toHaveLength(1);
     expect(useTraining.getState().cardio[0].counts).toBe(false);
     expect(screen).toHavePathname('/training/cardio');
+  });
+
+  it('na Opslaan ligt er geen rit-scherm meer onder Cardio', async () => {
+    await rideWith('fietsen', 20, 600);
+    await open('/training');
+    await act(async () => router.push('/rit/bezig'));
+    await act(async () => router.push('/rit/klaar'));
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(screen).toHavePathname('/training/cardio');
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/training');
   });
 
   it('tweede tik op Opslaan start geen tweede opslag', async () => {
