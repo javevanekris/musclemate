@@ -74,7 +74,7 @@ function makeStore<S extends object>(
       const wait = lastWrite + opts.writeMs - Date.now();
       if (wait <= 0) return flush();
       clearTimeout(timer); // een oude handle (andere klok) mag het plannen niet blokkeren
-      timer = setTimeout(flush, wait);
+      timer = setTimeout(flush, Math.min(wait, opts.writeMs)); // een klok die terugsprong geeft geen uren wachten
     },
     removeItem: (k) => void storageProxy.removeItem(k),
   };

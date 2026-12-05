@@ -29,6 +29,14 @@ const session: CardioSession = {
 };
 
 describe('Lopende rit', () => {
+  it('wacht na een terugspringende klok hooguit een schrijfinterval', async () => {
+    useRide.getState().startRide('fietsen');
+    jest.setSystemTime(T0 - 3 * 3600 * 1000);
+    useRide.getState().addFixes(fixes(5));
+    jest.advanceTimersByTime(RIDE_WRITE_MS);
+    expect(storedPoints()).toHaveLength(5);
+  });
+
   it('bewaart een rit en schrijft punten gebundeld weg', async () => {
     useRide.getState().startRide('fietsen');
     expect(JSON.parse((await storage.getItem('hs.rit'))!).state.ride.kind).toBe('fietsen');
