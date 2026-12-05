@@ -436,6 +436,22 @@ describe('Instellingen', () => {
       expect(grams()).toEqual([2400, 160, 260, 75]);
     });
 
+    it('een afgebroken invoer via tussenstappen (2000, 20000, verlaten) eindigt precies op de oude doelen', async () => {
+      await open('/instellingen');
+      await fireEvent(screen.getByLabelText('Calorieën'), 'focus');
+      for (const text of ['2000', '20000']) await fireEvent.changeText(screen.getByLabelText('Calorieën'), text);
+      await fireEvent(screen.getByLabelText('Calorieën'), 'blur');
+      expect(grams()).toEqual([2400, 160, 260, 75]);
+    });
+
+    it('een afgebroken eiwitinvoer eindigt precies op de oude doelen', async () => {
+      await open('/instellingen');
+      await fireEvent(screen.getByLabelText('Eiwit'), 'focus');
+      for (const text of ['200', '2000']) await fireEvent.changeText(screen.getByLabelText('Eiwit'), text);
+      await fireEvent(screen.getByLabelText('Eiwit'), 'blur');
+      expect(grams()).toEqual([2400, 160, 260, 75]);
+    });
+
     it('hetzelfde eiwitdoel nog eens typen verandert niets', async () => {
       await open('/instellingen');
       await fireEvent(screen.getByLabelText('Eiwit'), 'focus');

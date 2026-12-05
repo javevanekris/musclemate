@@ -22,6 +22,8 @@ export type NumberRowProps = {
   inputMode?: ComponentProps<typeof TextInput>['inputMode'];
   /** Een eigen toetsenbord, bijvoorbeeld 'numbers-and-punctuation' voor een tijd met dubbele punt; gaat voor op inputMode. */
   keyboardType?: KeyboardTypeOptions;
+  /** Het veld krijgt de focus: een nieuwe invoer begint. */
+  onFocus?: () => void;
   /** Label gedempt en waarde in tekstkleur (overzichten), in plaats van andersom (instellingen). */
   mutedLabel?: boolean;
 };
@@ -31,7 +33,7 @@ export type NumberRowProps = {
  * op een tekst die niet klopt (klaar, verlaten of de rij verdwijnt), dan komt de foutmelding en staat de waarde van
  * vóór het typen er weer.
  */
-export function NumberRow({ label, value, unit, placeholder, error, onCommit, inputMode = 'decimal', keyboardType, mutedLabel = false }: NumberRowProps) {
+export function NumberRow({ label, value, unit, placeholder, error, onCommit, inputMode = 'decimal', keyboardType, mutedLabel = false, onFocus }: NumberRowProps) {
   // null: niet aan het typen.
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
@@ -92,6 +94,7 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
               saved.current = null;
               wrote.current = false;
               focusValue.current = value;
+              onFocus?.();
               setDraft(value);
             }}
             onBlur={commit}

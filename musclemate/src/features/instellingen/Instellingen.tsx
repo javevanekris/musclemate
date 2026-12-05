@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { clearAllData, loadDemoData, useSettings } from '@/data';
@@ -26,6 +26,14 @@ export function Instellingen() {
   const update = useSettings((s) => s.update);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [loaded, setLoaded] = useState(false);
+
+  // De doelen van bij het aantikken van Calorieën of Eiwit: alles wat tijdens die invoer wordt omgerekend, gaat vanuit hier,
+  // zodat terug naar de oude waarde ook precies de oude grammen geeft (afgeronde tussenstappen tellen niet mee).
+  const snapshot = useRef<{ kcal: number; proteinG: number; carbsG: number; fatG: number } | null>(null);
+  const takeSnapshot = () => {
+    snapshot.current = { kcal: settings.goalKcal, proteinG: settings.goalProteinG, carbsG: settings.goalCarbsG, fatG: settings.goalFatG };
+  };
+  const base = () => snapshot.current ?? { kcal: settings.goalKcal, proteinG: settings.goalProteinG, carbsG: settings.goalCarbsG, fatG: settings.goalFatG };
 
   const whole = (min: number, max: number, set: (n: number) => void) => (text: string) => {
     const n = parseWhole(text);
@@ -63,12 +71,14 @@ export function Instellingen() {
           inputMode="numeric"
           value={nl(settings.goalKcal)}
           error="Vul 500 tot 10.000 kcal in"
+          onFocus={takeSnapshot}
           onCommit={whole(500, 10000, (n) => {
             // Hetzelfde doel nog eens typen verandert niets (ook niet door afronden).
             if (n === settings.goalKcal) return;
             // Alle grammen schalen exact mee met het nieuwe kcal-doel.
-            const g = settings.goalKcal > 0
-              ? scaleGrams({ proteinG: settings.goalProteinG, carbsG: settings.goalCarbsG, fatG: settings.goalFatG }, n / settings.goalKcal)
+            const from = base();
+            const g = from.kcal > 0
+              ? scaleGrams({ proteinG: from.proteinG, carbsG: from.carbsG, fatG: from.fatG }, n / from.kcal)
               : gramsFromSplit(n, goalSplit(settings));
             update({ goalKcal: n, goalProteinG: g.proteinG, goalCarbsG: g.carbsG, goalFatG: g.fatG });
           })}
@@ -79,10 +89,15 @@ export function Instellingen() {
           inputMode="numeric"
           value={nl(settings.goalProteinG)}
           error="Vul 20 tot 500 gram in"
+          onFocus={takeSnapshot}
           onCommit={whole(20, 500, (n) => {
             if (n === settings.goalProteinG) return;
             // De kcal blijven: koolhydraten en vet delen de rest in hun huidige (exacte) verhouding.
-            const g = gramsFromProtein(settings.goalKcal, n, carbsFatWeights({ carbsG: settings.goalCarbsG, fatG: settings.goalFatG }));
+            const from = base();
+            // Terug naar het eiwit van bij het aantikken geeft precies de oude grammen terug.
+            const g = n === from.proteinG
+              ? from
+              : gramsFromProtein(settings.goalKcal, n, carbsFatWeights({ carbsG: from.carbsG, fatG: from.fatG }));
             update({ goalProteinG: n, goalCarbsG: g.carbsG, goalFatG: g.fatG });
           })}
         />
