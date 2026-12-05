@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { clearAllData, flushRide, memoryStorage, rehydrateAll, setStorage, useRide, useSettings } from '@/data';
@@ -18,6 +19,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   flushRide();
   setLocation(null);
   jest.useRealTimers();
@@ -90,6 +92,27 @@ describe('Scherm Rit bezig', () => {
     await open('/rit/bezig');
     expect(screen.getByText(/^De app was gesloten vanaf \d{1,2}:\d{2}$/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hervatten' })).toBeTruthy();
+  });
+
+  it('rekent en tekent niet opnieuw in de achtergrond en loopt bij als de app terugkomt', async () => {
+    const listeners: ((state: string) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: never, l: (state: string) => void) => {
+      listeners.push(l);
+      return { remove: () => undefined };
+    }) as never);
+    const fake = await riding();
+    await act(() => fake.emit(trackFixes('fietsen', 20, 120)));
+    expect(screen.getByText('0,67')).toBeTruthy();
+    const app = AppState as { currentState: unknown };
+    const original = app.currentState; // in jest een mockfunctie
+    app.currentState = 'background';
+    await act(() => fake.emit(trackFixes('fietsen', 20, 240, new Date(NOW.getTime() + 121000))));
+    expect(useRide.getState().ride!.points.length).toBeGreaterThan(200); // de store meet door
+    expect(screen.getByText('0,67')).toBeTruthy(); // het scherm houdt de laatste stand
+    app.currentState = original;
+    await act(async () => listeners.forEach((l) => l('active')));
+    expect(screen.queryByText('0,67')).toBeNull();
+    expect(screen.getByText('1,92')).toBeTruthy();
   });
 
   it('zonder rit een weg terug', async () => {

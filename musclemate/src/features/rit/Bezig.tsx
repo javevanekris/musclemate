@@ -13,6 +13,7 @@ import { Button, Cond, Screen, Tap, Txt } from "@/ui";
 import { location, type LocationPermissionState } from "@/services/location";
 
 import { resumeRide, rideWeight } from "./actions";
+import { useForegroundRide, useForegroundTick } from "./useForeground";
 import { RideIcon } from "./RitKnoppen";
 import { RouteMap } from "./RouteMap";
 import { gpsLabel, kindLabel, rideKm } from "./text";
@@ -26,19 +27,10 @@ function KeepAwake() {
 /** Zo vaak (ms) tekent het scherm opnieuw, voor "Geen GPS" na 15 s zonder punten. */
 const TICK_MS = 1000;
 
-function useTick(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
-
 /** Het scherm tijdens een rit: kaart bovenaan, snelheid en waarden in een paneel eronder. */
 export function Bezig() {
-  const ride = useRide((s) => s.ride);
-  const now = useTick();
+  const ride = useForegroundRide();
+  const now = useForegroundTick(TICK_MS);
   const insets = useSafeAreaInsets();
   const [permission, setPermission] = useState<LocationPermissionState | null>(null);
   const [problem, setProblem] = useState(false);

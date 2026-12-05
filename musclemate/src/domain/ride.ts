@@ -130,6 +130,33 @@ export function segments(points: RidePoint[]): RidePoint[][] {
   return out;
 }
 
+/** Voor het tekenen: punten dichter dan dit (m) bij het vorige getekende punt vallen weg. */
+export const DISPLAY_MIN_M = 5;
+
+/** Stand van een uitdunning, om bij nieuwe punten door te kunnen gaan: kept zijn de bewaarde punten, seen het aantal bekeken. */
+export interface Thinned { kept: RidePoint[]; seen: number }
+
+/**
+ * Dunt een lijn uit voor de kaart: elk punt dat minder dan minM van het vorige bewaarde punt ligt valt weg.
+ * Met prev gaat het verder bij de punten die erna kwamen (dezelfde lijn, alleen langer geworden). Het laatste
+ * punt hoort er voor de tekening altijd bij; zie withTail. Alleen voor weergave: afstand en tijden gebruiken alle punten.
+ */
+export function thinPoints(points: RidePoint[], minM: number = DISPLAY_MIN_M, prev?: Thinned): Thinned {
+  const kept = prev ? prev.kept.slice() : [];
+  for (let i = prev ? prev.seen : 0; i < points.length; i++) {
+    const p = points[i];
+    const before = kept[kept.length - 1];
+    if (!before || distanceM(before, p) >= minM) kept.push(p);
+  }
+  return { kept, seen: points.length };
+}
+
+/** De uitgedunde lijn met het laatste echte punt erbij, zodat de lijn tot je plek loopt. */
+export function withTail(thinned: Thinned, points: RidePoint[]): RidePoint[] {
+  const last = points[points.length - 1];
+  return last && thinned.kept[thinned.kept.length - 1] !== last ? [...thinned.kept, last] : thinned.kept;
+}
+
 /** rec: telt mee voor de snelste snelheid (alleen een gladde snelheid over een vol genoeg venster). */
 interface Piece { ms: number; m: number; kcal: number; s: number; rec: boolean }
 

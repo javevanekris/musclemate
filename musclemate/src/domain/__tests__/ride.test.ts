@@ -1,5 +1,5 @@
 import {
-  addFix, distanceM, fastestSplit, gpsQuality, rideIntensity, rideMet, segments, summarize,
+  addFix, distanceM, thinPoints, withTail, fastestSplit, gpsQuality, rideIntensity, rideMet, segments, summarize,
 } from '../ride';
 import type { RidePoint } from '../ride';
 import type { Fix, RideKind } from '../types';
@@ -169,5 +169,38 @@ describe('ride', () => {
     expect(gpsQuality(p, { ...p[4], acc: 25 }, t + 1000, false)).toBe('zwak');
     expect(gpsQuality(p, p[4], t + 16000, false)).toBe('geen');
     expect(gpsQuality(p, p[4], t + 16000, true)).not.toBe('geen');
+  });
+});
+
+describe('thinPoints', () => {
+  const line = (n: number, stepM: number): RidePoint[] =>
+    Array.from({ length: n }, (_, i) => ({ lat: 52 + (i * stepM) / M_PER_DEG, lon: 5, t: T0 + i * 1000, acc: 5, kmh: null }));
+
+  it('laat punten dichter dan 5 m bij het vorige getekende punt weg', () => {
+    const pts = line(21, 1); // 20 m, elke meter een punt
+    const out = thinPoints(pts).kept;
+    expect(out.length).toBeLessThan(6);
+    expect(out[0]).toBe(pts[0]);
+    for (let i = 1; i < out.length; i++) expect(distanceM(out[i - 1], out[i])).toBeGreaterThanOrEqual(5);
+  });
+
+  it('houdt alles bij punten die ver uit elkaar liggen', () => {
+    expect(thinPoints(line(10, 10)).kept).toHaveLength(10);
+  });
+
+  it('gaat verder waar hij was en geeft hetzelfde als in een keer', () => {
+    const pts = line(60, 1);
+    const part = thinPoints(pts.slice(0, 25));
+    const more = thinPoints(pts, 5, part);
+    expect(more.seen).toBe(60);
+    expect(more.kept).toEqual(thinPoints(pts).kept);
+    expect(part.kept.length).toBeLessThan(more.kept.length); // de oude stand blijft ongemoeid
+  });
+
+  it('withTail zet het laatste punt erbij als dat wegviel', () => {
+    const pts = line(8, 1);
+    const thin = thinPoints(pts);
+    expect(withTail(thin, pts).at(-1)).toBe(pts[7]);
+    expect(withTail(thinPoints(line(1, 1)), line(0, 1))).toEqual(thinPoints(line(1, 1)).kept);
   });
 });

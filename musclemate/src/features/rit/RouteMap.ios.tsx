@@ -1,9 +1,9 @@
 // iPhone: een echte kaart met react-native-maps. Wordt in jest niet geladen (daar geldt RouteMap.tsx).
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 
-import { segments } from '@/domain/ride';
+import { segments, thinPoints, withTail, type RidePoint, type Thinned } from '@/domain/ride';
 import { colors } from '@/theme/tokens';
 import { Tap, Txt } from '@/ui';
 
@@ -16,6 +16,24 @@ const EDGE = { top: 80, right: 40, bottom: 40, left: 40 };
 
 function Dot({ color }: { color: string }) {
   return <View style={[styles.dot, { backgroundColor: color }]} />;
+}
+
+/** Wat van een lijn al is uitgedund en getekend; een lijn die niet groeit geeft zijn elementen ongewijzigd terug. */
+interface Drawn { first: RidePoint; len: number; thin: Thinned; elements: ReactElement[] }
+
+function drawSegment(seg: RidePoint[], i: number, prev: Drawn | undefined): Drawn {
+  if (prev && prev.first === seg[0] && prev.len === seg.length) return prev;
+  const thin = thinPoints(seg, undefined, prev && prev.first === seg[0] ? prev.thin : undefined);
+  const coordinates = withTail(thin, seg).map(toCoord);
+  return {
+    first: seg[0],
+    len: seg.length,
+    thin,
+    elements: [
+      <Polyline key={`rand-${i}`} coordinates={coordinates} strokeColor={colors.dark} strokeWidth={9} lineCap="round" lineJoin="round" />,
+      <Polyline key={`lijn-${i}`} coordinates={coordinates} strokeColor={colors.yellow} strokeWidth={5} lineCap="round" lineJoin="round" />,
+    ],
+  };
 }
 
 /** Hoogte (m) van de camera bij volgen; Apple Maps kent geen zoom. */
@@ -37,18 +55,14 @@ function RouteMapView({ points, live, style }: RouteMapProps) {
     if (ready && !live && points.length) map.current?.fitToCoordinates(points.map(toCoord), { edgePadding: EDGE, animated: false });
   }, [ready, live, points]);
 
-  // Alleen opnieuw als de punten veranderen: elke andere render (Bezig tekent elke seconde) laat de kaart met rust.
-  const lines = useMemo(
-    () =>
-      segments(points).flatMap((seg, i) => {
-        const coordinates = seg.map(toCoord);
-        return [
-          <Polyline key={`rand-${i}`} coordinates={coordinates} strokeColor={colors.dark} strokeWidth={9} lineCap="round" lineJoin="round" />,
-          <Polyline key={`lijn-${i}`} coordinates={coordinates} strokeColor={colors.yellow} strokeWidth={5} lineCap="round" lineJoin="round" />,
-        ];
-      }),
-    [points],
-  );
+  // Afgesloten lijnen (na pauze of gat) blijven staan zoals ze waren; alleen de open laatste lijn groeit, en wordt
+  // voor de tekening uitgedund. Zo kost een nieuw punt geen werk dat met de hele rit meegroeit.
+  const drawn = useRef<Drawn[]>([]);
+  const lines = useMemo(() => {
+    const segs = segments(points);
+    drawn.current = segs.map((seg, i) => drawSegment(seg, i, drawn.current[i]));
+    return drawn.current.flatMap((d) => d.elements);
+  }, [points]);
   // Alleen de beginstand: daarna stuurt de kaart zichzelf.
   const initialCamera = useRef(
     first ? { center: toCoord(first), altitude: FOLLOW_ALTITUDE, zoom: 16, heading: 0, pitch: 0 } : undefined,
