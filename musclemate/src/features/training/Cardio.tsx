@@ -5,6 +5,7 @@ import { newId, useBody, useSettings, useTraining } from '@/data';
 import { CARDIO, cardioEntries, cardioKcal, cardioLabel, cardioWeek, FALLBACK_WEIGHT_KG, INTENSITIES } from '@/domain/cardio';
 import { addDays, sinceNl } from '@/domain/dates';
 import { kg, nl, parseDecimal } from '@/domain/format';
+import type { RidePoint } from '@/domain/ride';
 import type { CardioKind, CardioSession, Intensity, Ride } from '@/domain/types';
 import { latestEntry } from '@/domain/weight';
 import { colors, space } from '@/theme/tokens';
@@ -13,6 +14,10 @@ import { Button, Chip, Cond, Field, Header, ProgressBar, Screen, Tap, Toggle, Tx
 import { NumberRow } from '../instellingen/NumberRow';
 import { parseWhole } from '../instellingen/numbers';
 import { KeyboardView } from '../voeding/KeyboardView';
+import { RitWaarden } from '../rit/RitWaarden';
+import { RouteMap } from '../rit/RouteMap';
+import { Tussentijden } from '../rit/Tussentijden';
+import { useRoute } from '../rit/useRoute';
 import { AgendaRitten } from './AgendaRitten';
 import { cardioGoalText } from './cardioText';
 
@@ -347,9 +352,35 @@ function Entry({
           <Txt muted size={14}>
             {detail}
           </Txt>
+          {session.routeId !== undefined ? <RitDetail session={session} /> : null}
           <Button title="Verwijderen" variant="text" onPress={onRemove} />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+const EMPTY: RidePoint[] = [];
+
+/** Kaart, waarden en tussentijden van een opgeslagen rit; van een oude sessie alleen wat er bewaard is. */
+function RitDetail({ session }: { session: CardioSession }) {
+  const route = useRoute(session.routeId);
+  const { movingSec, distanceKm, splits } = session;
+  const full = movingSec !== undefined && distanceKm !== undefined;
+  const avgKmh = full && movingSec > 0 ? distanceKm / (movingSec / 3600) : 0;
+  return (
+    <View style={styles.ride}>
+      {route === null ? null : <RouteMap points={route === 'laden' ? EMPTY : route} live={false} style={styles.map} />}
+      {full ? (
+        <RitWaarden
+          distanceKm={distanceKm}
+          movingSec={movingSec}
+          stoppedSec={session.stoppedSec ?? 0}
+          avgKmh={avgKmh}
+          maxKmh={session.maxKmh ?? 0}
+        />
+      ) : null}
+      {full && splits ? <Tussentijden splits={splits} avgKmh={avgKmh} /> : null}
     </View>
   );
 }
@@ -373,4 +404,6 @@ const styles = StyleSheet.create({
   entryText: { flex: 1, minWidth: 0 },
   kcal: { minWidth: 48, textAlign: 'right' },
   detail: { paddingBottom: space.sm, alignItems: 'flex-start' },
+  ride: { alignSelf: 'stretch', rowGap: space.lg, paddingVertical: space.md },
+  map: { height: 200, borderRadius: 10 },
 });
