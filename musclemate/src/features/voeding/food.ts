@@ -80,8 +80,13 @@ export function foodEntry(food: Food, grams: number, now: Date): Omit<MealEntry,
   return { date: toISODate(now), time: timeHM(now), name: food.name, grams, ...unitOf(food), foodId: food.id, ...macrosFor(food, grams) };
 }
 
+/** Een gerecht als regel op een gekozen dag en tijd. */
+export function dishEntryAt(dish: Dish, date: ISODate, time: string): Omit<MealEntry, 'id'> {
+  return { date, time, name: dish.name, grams: dishGrams(dish), dishId: dish.id, ...dishTotals(dish) };
+}
+
 export function dishEntry(dish: Dish, now: Date): Omit<MealEntry, 'id'> {
-  return { date: toISODate(now), time: timeHM(now), name: dish.name, grams: dishGrams(dish), dishId: dish.id, ...dishTotals(dish) };
+  return dishEntryAt(dish, toISODate(now), timeHM(now));
 }
 
 /** Een portie van een product ingepland voor een dag: zoals foodEntry, zonder tijd. */
