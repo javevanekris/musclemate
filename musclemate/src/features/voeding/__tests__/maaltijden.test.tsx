@@ -219,4 +219,49 @@ describe('kiezen en maken', () => {
     expect(screen.queryByText('2 gekozen')).toBeNull();
     expect(screen.getByText('Selecteren')).toBeTruthy();
   });
+
+  it('de vinkvakken zijn dicht zolang de naamvraag open staat', async () => {
+    await open(false);
+    await kies();
+    await fireEvent.press(screen.getByText('Gerecht maken'));
+    await fireEvent.press(screen.getByLabelText('Brood, 175 kcal'));
+    await fireEvent.press(screen.getByLabelText('Kaas, 110 kcal'));
+    expect(screen.getByLabelText('Brood, 175 kcal').props.accessibilityState.checked).toBe(true);
+    await noem('Tosti');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(useNutrition.getState().dishes.find((d) => d.name === 'Tosti')?.ingredients).toHaveLength(2);
+    expect(useNutrition.getState().entries).toHaveLength(1);
+  });
+
+  it('Gerecht maken laat de kcal en de macros van de dag gelijk', async () => {
+    await open(false);
+    await kies();
+    await fireEvent.press(screen.getByText('Gerecht maken'));
+    await noem('Tosti');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(screen.getByText('2.115')).toBeTruthy();
+    expect(screen.getByText('285 gegeten van 2.400')).toBeTruthy();
+    const e = useNutrition.getState().entries[0];
+    expect([e.protein, e.carbs, e.fat]).toEqual([10, 20, 4]);
+  });
+
+  it('de gerechtregel krijgt de vroegste tijd, ook als je de latere regel eerst kiest', async () => {
+    await open(false);
+    await fireEvent.press(screen.getByText('Selecteren'));
+    await fireEvent.press(screen.getByLabelText('Kaas, 110 kcal'));
+    await fireEvent.press(screen.getByLabelText('Brood, 175 kcal'));
+    await fireEvent.press(screen.getByText('Gerecht maken'));
+    await noem('Tosti');
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(useNutrition.getState().entries[0].time).toBe('12:00');
+  });
+
+  it('een gerechtnaam van 70 tekens wordt 60 bij Gerecht maken', async () => {
+    await open(false);
+    await kies();
+    await fireEvent.press(screen.getByText('Gerecht maken'));
+    await noem('y'.repeat(70));
+    await fireEvent.press(screen.getByText('Opslaan'));
+    expect(useNutrition.getState().dishes[0].name).toBe('y'.repeat(60));
+  });
 });

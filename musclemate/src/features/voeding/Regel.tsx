@@ -14,12 +14,13 @@ export function Regel({
 }: {
   entry: MealEntry; open: boolean; onToggle: () => void; onRemove: () => void; indent?: boolean;
   /** In de kiesmodus: de rij is een vinkvak in plaats van uit te klappen. */
-  select?: { checked: boolean; onToggle: () => void };
+  select?: { checked: boolean; onToggle: () => void; disabled?: boolean };
 }) {
   return (
     <View style={[rowStyles.entry, indent && styles.indent]}>
       <Tap
         onPress={select ? select.onToggle : onToggle}
+        disabled={select?.disabled}
         accessibilityLabel={`${entry.name}, ${nl(entry.kcal)} kcal`}
         accessibilityRole={select ? 'checkbox' : undefined}
         accessibilityState={select ? { checked: select.checked } : { expanded: open }}

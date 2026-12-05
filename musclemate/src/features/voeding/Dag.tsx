@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { newId, useNutrition, useSettings } from '@/data';
@@ -55,12 +55,22 @@ export function Dag() {
     setPicked([]);
     setNaamFor(null);
   };
-  const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  const toggle = (id: string) => {
+    const ids = chosen.map((e) => e.id);
+    setPicked(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  };
+  // Er blijven minstens twee regels over: anders is er niets meer om te groeperen.
+  useEffect(() => {
+    if (picking && loose.length < 2) stopPicking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picking, loose.length]);
   const makeMeal = (name: string) => {
+    if (chosen.length < 2) return;
     groupEntries(chosen.map((e) => e.id), name);
     stopPicking();
   };
   const makeDish = (name: string, existing?: Dish) => {
+    if (chosen.length < 2) return;
     const dish = dishFromEntries(name, chosen, foods, newId, existing);
     const first = chosen.reduce((min, e) => (e.time < min ? e.time : min), chosen[0].time);
     convertToDish(chosen.map((e) => e.id), dish, dishEntryAt(dish, today, first));
@@ -167,7 +177,7 @@ export function Dag() {
                 key={it.entry.id}
                 entry={it.entry}
                 open={open === it.entry.id}
-                select={picking ? { checked: picked.includes(it.entry.id), onToggle: () => toggle(it.entry.id) } : undefined}
+                select={picking ? { checked: picked.includes(it.entry.id), onToggle: () => toggle(it.entry.id), disabled: naamFor !== null } : undefined}
                 onToggle={() => setOpen(open === it.entry.id ? null : it.entry.id)}
                 onRemove={() => {
                   setOpen(null);
