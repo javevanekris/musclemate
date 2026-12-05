@@ -420,17 +420,18 @@ describe('Instellingen', () => {
     expect(screen.getByText('Vul 20 tot 500 gram in')).toBeTruthy();
   });
 
-  it('een geldige waarde wordt pas bij klaar bewaard en een ongeldige eindtekst laat de oude staan', async () => {
+  it('typen bewaart een geldige waarde meteen; een ongeldige eindtekst zet de waarde van vóór het typen terug', async () => {
     await open('/instellingen');
-    await fireEvent.changeText(screen.getByLabelText('Calorieën'), '2600');
-    expect(settings().goalKcal).toBe(2400);
-    await fireEvent(screen.getByLabelText('Calorieën'), 'submitEditing');
+    const input = () => screen.getByLabelText('Calorieën');
+    await fireEvent(input(), 'focus');
+    await fireEvent.changeText(input(), '2600');
     expect(settings().goalKcal).toBe(2600);
-    for (const text of ['2', '25', '250', '2500', '25000']) await fireEvent.changeText(screen.getByLabelText('Calorieën'), text);
+    for (const text of ['2', '25', '250', '2500', '25000']) await fireEvent.changeText(input(), text);
+    expect(settings().goalKcal).toBe(2500);
     expect(screen.queryByText('Vul 500 tot 10.000 kcal in')).toBeNull();
-    await fireEvent(screen.getByLabelText('Calorieën'), 'submitEditing');
+    await fireEvent(input(), 'blur');
     expect(screen.getByText('Vul 500 tot 10.000 kcal in')).toBeTruthy();
-    expect(settings().goalKcal).toBe(2600);
+    expect(settings().goalKcal).toBe(2400);
   });
 
   it('Bedtijd is te typen met cijfers en wordt als uu:mm bewaard', async () => {

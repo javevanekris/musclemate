@@ -1,4 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
+
+import { nl } from '@/domain/format';
 
 import { NumberRow } from '../NumberRow';
 
@@ -8,29 +11,35 @@ function setup(onCommit: (text: string) => boolean) {
   return render(<NumberRow label="Calorieën" unit="kcal" value="2.400" error={ERROR} onCommit={onCommit} />);
 }
 
+/** Een rij met een echte opgeslagen waarde, zoals Instellingen: 500 tot 10.000. */
+function Stored({ log }: { log: { kcal: number } }) {
+  const [kcal, setKcal] = useState(log.kcal);
+  return (
+    <NumberRow
+      label="Calorieën"
+      value={nl(kcal)}
+      error={ERROR}
+      onCommit={(text) => {
+        const n = Number(text.replace(/\./g, ''));
+        if (!(Number.isInteger(n) && n >= 500 && n <= 10000)) return false;
+        log.kcal = n;
+        setKcal(n);
+        return true;
+      }}
+    />
+  );
+}
+
 describe('NumberRow typen', () => {
-  it('bewaart een geldige waarde pas bij klaar op het toetsenbord, niet tijdens het typen', async () => {
+  it('bewaart een geldige waarde terwijl je typt, zonder blur of klaar', async () => {
     const onCommit = jest.fn(() => true);
     await setup(onCommit);
     const input = screen.getByLabelText('Calorieën');
     await fireEvent(input, 'focus');
     await fireEvent.changeText(input, '2600');
-    expect(onCommit).not.toHaveBeenCalled();
+    expect(onCommit).toHaveBeenCalledWith('2600');
     // Het veld blijft de getypte tekst tonen.
     expect(screen.getByLabelText('Calorieën').props.value).toBe('2600');
-    await fireEvent(input, 'submitEditing');
-    expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(onCommit).toHaveBeenCalledWith('2600');
-  });
-
-  it('bewaart een geldige waarde ook bij verlaten van het veld', async () => {
-    const onCommit = jest.fn(() => true);
-    await setup(onCommit);
-    const input = screen.getByLabelText('Calorieën');
-    await fireEvent(input, 'focus');
-    await fireEvent.changeText(input, '2600');
-    await fireEvent(input, 'blur');
-    expect(onCommit).toHaveBeenCalledWith('2600');
   });
 
   it('bewaart niets en toont niets bij een ongeldige waarde tijdens het typen', async () => {
@@ -40,7 +49,8 @@ describe('NumberRow typen', () => {
     await fireEvent(input, 'focus');
     await fireEvent.changeText(input, '3x');
     expect(screen.queryByText(ERROR)).toBeNull();
-    expect(onCommit).not.toHaveBeenCalled();
+    // De aanroeper bewaart bij false niets (onCommit meldt false): de enige geslaagde aanroep zou een bewaring zijn.
+    expect(onCommit.mock.results.every((r) => r.value === false)).toBe(true);
   });
 
   it('toont de foutmelding pas bij blur', async () => {
@@ -60,8 +70,8 @@ describe('NumberRow typen', () => {
     const input = screen.getByLabelText('Calorieën');
     await fireEvent(input, 'focus');
     await fireEvent.changeText(input, '2600');
-    await fireEvent(input, 'submitEditing');
     await fireEvent(input, 'blur');
+    await fireEvent(input, 'submitEditing');
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(ERROR)).toBeNull();
   });
@@ -80,23 +90,50 @@ describe('NumberRow typen', () => {
 });
 
 describe('ongeldige eindtekst', () => {
-  it('laat de opgeslagen waarde staan en verwerkt alleen de eindtekst, niet de tussenstappen', async () => {
-    const stored = { kcal: 2400 };
-    const onCommit = jest.fn((text: string) => {
-      const n = Number(text);
-      if (!(n >= 500 && n <= 10000)) return false;
-      stored.kcal = n;
-      return true;
-    });
-    await setup(onCommit);
+  it('zet de waarde van vóór het typen terug: 2.400, typ 25000, verlaat het veld', async () => {
+    const log = { kcal: 2400 };
+    await render(<Stored log={log} />);
     const input = screen.getByLabelText('Calorieën');
     await fireEvent(input, 'focus');
     for (const text of ['2', '25', '250', '2500', '25000']) await fireEvent.changeText(input, text);
+    // Tijdens het typen is "2500" bewaard.
+    expect(log.kcal).toBe(2500);
     await fireEvent(input, 'blur');
-    expect(onCommit.mock.calls.map((c) => c[0])).toEqual(['25000']);
-    expect(stored.kcal).toBe(2400);
+    expect(log.kcal).toBe(2400);
     expect(screen.getByText(ERROR)).toBeTruthy();
     expect(screen.getByLabelText('Calorieën').props.value).toBe('2.400');
+  });
+
+  it('zet de waarde ook terug bij klaar op het toetsenbord', async () => {
+    const log = { kcal: 2400 };
+    await render(<Stored log={log} />);
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, '2500');
+    await fireEvent.changeText(input, '25000');
+    await fireEvent(input, 'submitEditing');
+    expect(log.kcal).toBe(2400);
+  });
+
+  it('bewaart een geldige tekst ook als het veld zonder blur verdwijnt', async () => {
+    const log = { kcal: 2400 };
+    const view = await render(<Stored log={log} />);
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, '2500');
+    await view.unmount();
+    expect(log.kcal).toBe(2500);
+  });
+
+  it('zet de oude waarde terug als het veld met een ongeldige tekst verdwijnt', async () => {
+    const log = { kcal: 2400 };
+    const view = await render(<Stored log={log} />);
+    const input = screen.getByLabelText('Calorieën');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, '2500');
+    await fireEvent.changeText(input, '25000');
+    await view.unmount();
+    expect(log.kcal).toBe(2400);
   });
 });
 

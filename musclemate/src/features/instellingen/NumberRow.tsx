@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
 import { colors, fonts, space } from '@/theme/tokens';
@@ -13,9 +13,10 @@ export type NumberRowProps = {
   /** Wat er onder de rij staat als de invoer niet klopt. */
   error: string;
   /**
-   * Verwerkt de getypte tekst en meldt of die klopte. Dit gebeurt één keer, bij klaar op het toetsenbord of bij verlaten
-   * van het veld, nooit per toets (een tussenstand als "250" van "25000" mag geen instelling worden); bij false bewaart
-   * de aanroeper niets en toont de rij weer de opgeslagen waarde.
+   * Verwerkt de getypte tekst en meldt of die klopte. Dit gebeurt al tijdens het typen zodra de tekst klopt (een
+   * cijfertoetsenbord heeft geen klaar-toets); bij false bewaart de aanroeper niets. Eindigt het typen op een tekst die
+   * niet klopt, dan roept de rij onCommit nog eens aan met de waarde van bij het aantikken, zodat een geldige
+   * tussenstand ("2500" van "25000") geen instelling blijft.
    */
   onCommit: (text: string) => boolean;
   inputMode?: ComponentProps<typeof TextInput>['inputMode'];
@@ -26,8 +27,9 @@ export type NumberRowProps = {
 };
 
 /**
- * Regel zoals Row, met een getal dat je op de plek zelf typt. De tekst wordt bewaard bij klaar op het toetsenbord of
- * verlaten van het veld; klopt hij niet, dan komt de foutmelding en blijft de oude waarde staan.
+ * Regel zoals Row, met een getal dat je op de plek zelf typt. Een tekst die klopt wordt meteen bewaard; eindigt het typen
+ * op een tekst die niet klopt (klaar, verlaten of de rij verdwijnt), dan komt de foutmelding en staat de waarde van
+ * vóór het typen er weer.
  */
 export function NumberRow({ label, value, unit, placeholder, error, onCommit, inputMode = 'decimal', keyboardType, mutedLabel = false }: NumberRowProps) {
   // null: niet aan het typen.
@@ -35,12 +37,28 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
   const [invalid, setInvalid] = useState(false);
   // Klaar op het toetsenbord laat het veld daarna ook nog vervagen: één keer verwerken.
   const done = useRef(false);
+  // De tekst die tijdens het typen al is bewaard, en de waarde van bij het aantikken om naar terug te gaan.
+  const saved = useRef<string | null>(null);
+  const focusValue = useRef(value);
+  const latest = useRef({ draft, onCommit });
+  latest.current = { draft, onCommit };
+
+  // Valt de rij weg terwijl er een tekst staat die niet klopt (tabblad, terugknop), dan blijft de oude waarde staan.
+  useEffect(
+    () => () => {
+      const { draft: text, onCommit: commitText } = latest.current;
+      if (text !== null && !done.current && saved.current !== text && text !== focusValue.current) commitText(focusValue.current);
+    },
+    [],
+  );
 
   const commit = () => {
     if (draft === null || done.current) return;
     done.current = true;
-    // Aantikken en weer verlaten zonder te typen is geen invoer: de getoonde waarde ("2.400") gaat niet opnieuw door de controle.
-    setInvalid(draft === value ? false : !onCommit(draft));
+    // Aantikken en weer verlaten zonder te typen is geen invoer; een bewaarde tekst is al verwerkt.
+    const ok = saved.current === draft || draft === focusValue.current;
+    if (!ok) onCommit(focusValue.current);
+    setInvalid(!ok);
     setDraft(null);
   };
 
@@ -56,10 +74,18 @@ export function NumberRow({ label, value, unit, placeholder, error, onCommit, in
             onChangeText={(text) => {
               done.current = false;
               setInvalid(false);
+              // Getypt zonder dat het aantikken is gemeld: de getoonde waarde is dan de waarde om naar terug te gaan.
+              if (draft === null) {
+                focusValue.current = value;
+                saved.current = null;
+              }
               setDraft(text);
+              saved.current = onCommit(text) ? text : null;
             }}
             onFocus={() => {
               done.current = false;
+              saved.current = null;
+              focusValue.current = value;
               setDraft(value);
             }}
             onBlur={commit}
