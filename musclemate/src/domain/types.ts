@@ -1,3 +1,5 @@
+import type { Split } from './ride';
+
 export type ID = string;
 export type ISODate = string;      // 'YYYY-MM-DD', lokale tijd
 export type ISODateTime = string;  // Date.toISOString()
@@ -43,7 +45,7 @@ export interface Fix { lat: number; lon: number; t: number; acc: number; kmh: nu
 export interface CardioBlock { kind: CardioKind; intensity: Intensity; minutes: number; distanceKm?: number; kcal: number }
 /** Cardio buiten een training, zoals een fietsrit. `counts: false` is een korte rit die los staat van het weekdoel. */
 /** sourceId: de agenda-afspraak waar de sessie uit komt, zodat dezelfde afspraak niet twee keer wordt gelogd. */
-export interface CardioSession extends CardioBlock { id: ID; at: ISODateTime; name?: string; counts?: boolean; sourceId?: string }
+export interface CardioSession extends CardioBlock { id: ID; at: ISODateTime; name?: string; counts?: boolean; sourceId?: string; routeId?: ID; movingSec?: number; stoppedSec?: number; maxKmh?: number; splits?: Split[] }
 /** Een vaste rit die je met één tik logt. */
 export interface Ride { id: ID; name: string; kind: CardioKind; intensity: Intensity; minutes: number; counts: boolean }
 // Gezondheid: bloedwaarden, bloeddruk en kuur. Deze gegevens staan in een eigen store en gaan nergens anders heen.

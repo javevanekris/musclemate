@@ -1,8 +1,9 @@
 import { addDays, startOfWeek, toISODate } from '../domain/dates';
 import { sleepMinutes } from '../domain/sleep';
 import type { LoggedSet, MealEntry, PlannedMeal, SleepNight, Supplement, WeightEntry, Workout } from '../domain/types';
+import { removeRoute } from './routes';
 import { defaultSettings, seedExercises, seedRoutines } from './seed';
-import { unlockFailedStores, useBody, useMedical, useNutrition, useSettings, useSleep, useTraining } from './stores';
+import { flushRide, unlockFailedStores, useBody, useMedical, useNutrition, useRide, useSettings, useSleep, useTraining } from './stores';
 
 const at = (d: Date, h: number, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
 
@@ -184,6 +185,9 @@ export function loadDemoData(now: Date): void {
 
 /** Wist alle gegevens; instellingen, oefeningen en schema's gaan terug naar de standaard. */
 export function clearAllData(): void {
+  // Routes staan los van de stores: eerst die van de huidige cardio, dan pas de lijst zelf.
+  for (const c of useTraining.getState().cardio) if (c.routeId) void removeRoute(c.routeId);
+  useRide.setState({ ride: null });
   // Na een leesfout schreef een store niets meer weg; een bewuste nieuwe start mag dat wel.
   unlockFailedStores();
   useSettings.setState({ settings: defaultSettings });
@@ -192,4 +196,5 @@ export function clearAllData(): void {
   useBody.setState({ weights: [] });
   useSleep.setState({ nights: [] });
   useMedical.setState({ labs: [], planned: [], pressures: [], compounds: [], intakes: [] });
+  flushRide();
 }
