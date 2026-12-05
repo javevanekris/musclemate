@@ -26,6 +26,8 @@ const READ: Permission[] = [
   { accessType: 'read', recordType: 'Weight' },
   { accessType: 'read', recordType: 'BodyFat' },
 ];
+// Zonder deze toestemming geeft Health Connect alleen de laatste 30 dagen voor de eerste koppeling.
+const HISTORY = { accessType: 'read', recordType: 'ReadHealthDataHistory' } as const;
 const WRITE: Permission[] = [
   { accessType: 'write', recordType: 'ExerciseSession' },
   { accessType: 'write', recordType: 'Weight' },
@@ -75,7 +77,7 @@ const real: HealthService = {
   requestAccess: async () => {
     if (!(await ready())) return 'unavailable';
     try {
-      const given = (await requestPermission([...READ, ...WRITE])) as Granted;
+      const given = (await requestPermission([...READ, ...WRITE, HISTORY])) as Granted;
       return given.some((p) => p.accessType === 'read') ? 'granted' : 'denied';
     } catch {
       return 'denied';

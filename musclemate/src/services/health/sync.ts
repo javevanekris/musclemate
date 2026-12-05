@@ -51,12 +51,15 @@ export interface HealthSnapshot {
 
 const orNull = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
 
-/** Leest wat de sync nodig heeft. Een fout bij één soort gegevens laat de rest staan. */
-export async function readHealth(service: HealthService, now: Date): Promise<HealthSnapshot> {
+/**
+ * Leest wat de sync nodig heeft. Een fout bij één soort gegevens laat de rest staan. Gewichten mogen verder terug
+ * (weightDays), zodat de geschiedenis van een weegschaal-app in het verloop komt.
+ */
+export async function readHealth(service: HealthService, now: Date, weightDays: number = SYNC_DAYS): Promise<HealthSnapshot> {
   const from = addDays(now, -SYNC_DAYS);
   const [nights, weights, steps, activeKcal] = await Promise.all([
     orNull(service.sleep(from, now), [] as SleepNight[]),
-    orNull(service.weights(from, now), [] as WeightEntry[]),
+    orNull(service.weights(addDays(now, -Math.max(weightDays, SYNC_DAYS)), now), [] as WeightEntry[]),
     orNull(service.steps(now), null),
     orNull(service.activeKcal(now), null),
   ]);

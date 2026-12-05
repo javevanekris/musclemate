@@ -7,6 +7,7 @@ import { toISODate } from '@/domain/dates';
 import { nl } from '@/domain/format';
 import type { WeightEntry, Workout } from '@/domain/types';
 import { health } from '@/services/health';
+import { WEIGHT_DAYS } from '@/services/health/history';
 import { nightsToImport, readHealth, weightsToImport } from '@/services/health/sync';
 import { HEALTH } from '@/platform/names';
 
@@ -39,7 +40,7 @@ export function syncHealth(now: Date = new Date()): Promise<void> {
   if (running) return running;
   running = (async () => {
     try {
-      const snapshot = await readHealth(health, now);
+      const snapshot = await readHealth(health, now, WEIGHT_DAYS);
       if (!enabled()) return;
       for (const night of nightsToImport(useSleep.getState().nights, snapshot.nights)) useSleep.getState().upsertNight(night);
       for (const w of weightsToImport(useBody.getState().weights, snapshot.weights, useBody.getState().removedWeights)) {

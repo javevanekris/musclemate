@@ -114,3 +114,28 @@ describe('readHealth', () => {
     });
   });
 });
+
+describe('readHealth met een langere gewichtsgeschiedenis', () => {
+  const NOW = new Date(2026, 11, 4, 9, 30);
+
+  it('haalt gewichten weightDays terug op, slaap blijft op SYNC_DAYS', async () => {
+    const calls: unknown[][] = [];
+    const service: HealthService = {
+      ...fallback,
+      sleep: (from, to) => (calls.push(['sleep', from, to]), Promise.resolve([])),
+      weights: (from, to) => (calls.push(['weights', from, to]), Promise.resolve([])),
+    };
+    await readHealth(service, NOW, 3650);
+    expect(calls).toEqual([
+      ['sleep', new Date(2026, 10, 6), NOW],
+      ['weights', new Date(2016, 11, 6), NOW],
+    ]);
+  });
+
+  it('een kortere weightDays dan SYNC_DAYS telt niet', async () => {
+    const calls: unknown[][] = [];
+    const service: HealthService = { ...fallback, weights: (from, to) => (calls.push([from, to]), Promise.resolve([])) };
+    await readHealth(service, NOW, 7);
+    expect(calls).toEqual([[new Date(2026, 10, 6), NOW]]);
+  });
+});
