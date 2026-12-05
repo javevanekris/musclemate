@@ -2,6 +2,7 @@ import {
   commitWith, GOAL_WEIGHT_ERROR, parseGoalWeight, parseHours, parseRest, parseTrainingsPerWeek, parseWhole,
   PER_WEEK_ERROR, restText,
 } from '@/features/instellingen/numbers';
+import { hoursText } from '@/features/slaap/stats';
 import { goalProposal } from '@/features/start/goal';
 import {
   dateTitle, kcalSummary, lastNight, todayRoutine, weightCaption, weightProgress,
@@ -24,7 +25,13 @@ describe('parseHours', () => {
   it.each([['8', 480], ['7,5', 450], ['7.5', 450], ['6', 360]])('%s wordt %s minuten', (text, min) =>
     expect(parseHours(text)).toBe(min),
   );
-  it.each(['', 'x', '0', '25', '-1'])('%s wordt geweigerd', (text) => expect(parseHours(text)).toBeNull());
+  it.each(['', 'x', '0', '0,04', '25', '-1'])('%s wordt geweigerd', (text) => expect(parseHours(text)).toBeNull());
+  it('rondt af op 0,1 uur (6 minuten), zodat de opgeslagen waarde de getoonde is', () => {
+    expect(parseHours('7,75')).toBe(468);
+    expect(hoursText(parseHours('7,75')!)).toBe('7,8');
+    expect(parseHours('7,8')).toBe(468);
+    expect(parseHours('7,24')).toBe(432);
+  });
 });
 
 describe('parseRest en restText', () => {
