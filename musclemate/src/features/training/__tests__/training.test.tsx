@@ -451,6 +451,18 @@ describe('schema bewerken en oefening kiezen', () => {
     expect(useTraining.getState().routines.find((r) => r.id === 'push-a')!.weekday).toBeNull();
   });
 
+  it('een dag die al bezet is gaat naar het gekozen schema; het schema dat er stond krijgt geen vaste dag', async () => {
+    const day = (id: string) => useTraining.getState().routines.find((r) => r.id === id)!.weekday;
+    expect(day('push-a')).toBe(4);
+    await open('/training/schema/pull-a');
+    await fireEvent.press(screen.getByLabelText('donderdag'));
+    expect(day('pull-a')).toBe(4);
+    expect(day('push-a')).toBeNull();
+    // Schema's op andere dagen blijven staan.
+    expect(day('push-b')).toBe(1);
+    expect(day('legs-a')).toBe(3);
+  });
+
   it('sets, herhalingen en gewicht van een oefening aanpassen', async () => {
     await open('/training/schema/push-a');
     await fireEvent.press(screen.getByLabelText('Bankdrukken: 4 sets'));

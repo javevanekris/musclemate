@@ -89,10 +89,10 @@ export function daysFromAgenda(events: AgendaEvent[], routines: Routine[], keywo
 }
 
 /**
- * De schema's met de dagen uit de agenda. Een schema dat niet in de agenda staat en op een dag zit die nu bezet raakt,
- * verliest zijn vaste dag: twee schema's op één dag kent de week niet.
+ * De schema's met de nieuwe dagen (uit de agenda of een gekozen dag). Een schema dat niet bij de wijzigingen hoort en op
+ * een dag zit die nu bezet raakt, verliest zijn vaste dag: twee schema's op één dag kent de week niet.
  */
-export function applyDays(routines: Routine[], moves: DayMove[]): Routine[] {
+export function applyDays<M extends Pick<DayMove, 'routineId' | 'to'>>(routines: Routine[], moves: M[]): Routine[] {
   const taken = new Set(moves.map((m) => m.to));
   return routines.map((r) => {
     const move = moves.find((m) => m.routineId === r.id);
